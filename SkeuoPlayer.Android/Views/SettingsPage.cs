@@ -1,0 +1,728 @@
+using System;
+using System.Collections.Generic;
+using Android.App;
+using Android.Content;
+using Android.Graphics;
+using Android.Graphics.Drawables;
+using Android.Text;
+using Android.Views;
+using Android.Widget;
+using SkeuoPlayer.Core.Model;
+using SkeuoPlayer.Core.Theme;
+
+namespace SkeuoPlayer.Android.Views;
+
+public sealed class SettingsPage : FrameLayout
+{
+    private static readonly int Mp = global::Android.Views.ViewGroup.LayoutParams.MatchParent;
+    private static readonly int Wc = global::Android.Views.ViewGroup.LayoutParams.WrapContent;
+
+    private enum TextRole { Primary, Secondary, Muted }
+
+    private sealed class TextItem
+    {
+        public TextView View = null!;
+        public TextRole Role;
+    }
+
+    private sealed class ChipRef
+    {
+        public TextView View = null!;
+        public Func<bool> IsOn = () => false;
+    }
+
+    public event Action? BackRequested;
+
+    public event Action? PickFolderRequested;
+
+    public event Action? RescanRequested;
+
+    public event Action? BatteryRequested;
+
+    public event Action? SettingsChanged;
+
+    public event Action<string>? RemoveFolderRequested;
+
+    public event Action<long>? StartSleepRequested;
+
+    public event Action? StopSleepRequested;
+
+    private readonly LinearLayout _content;
+    private readonly ScrollView _scroll;
+    private readonly TextView _titleView;
+    private readonly TextView _folderView;
+    private readonly TextView _countView;
+    private readonly GlassToggle _glassToggle;
+    private readonly GlassToggle _accentToggle;
+    private readonly GlassToggle _folderOnlyToggle;
+    private readonly LinearLayout _folderListContainer;
+    private readonly TextView _sleepStatus;
+    private readonly List<TextView> _sleepChips = new List<TextView>();
+    private long _sleepCustomMinutes = 30;
+    private long _sleepPresetMinutes;
+    private bool _sleepStateSubscribed;
+
+    private readonly List<LinearLayout> _cards = new List<LinearLayout>();
+    private readonly List<View> _dividers = new List<View>();
+    private readonly List<TextItem> _texts = new List<TextItem>();
+    private readonly List<ChipRef> _chips = new List<ChipRef>();
+    private readonly List<TextView> _themeChips = new List<TextView>();
+    private readonly List<TextView> _langChips = new List<TextView>();
+    private readonly List<Action> _chipLabelUpdaters = new List<Action>();
+
+    private readonly List<(TextView View, Func<string> Text)> _labels = new List<(TextView, Func<string>)>();
+
+    private AppSettings? _settings;
+    private ThemePalette? _palette;
+    private bool _glassOn;
+    private bool _syncing;
+    private string? _folderText;
+    private int _trackCount;
+
+    public SettingsPage(Context context) : base(context)
+    {
+        Clickable = true;
+
+        _content = new LinearLayout(context) { Orientation = global::Android.Widget.Orientation.Vertical };
+        AddView(_content, new FrameLayout.LayoutParams(Mp, Mp));
+
+        var header = new LinearLayout(context) { Orientation = global::Android.Widget.Orientation.Horizontal };
+        header.SetGravity(GravityFlags.CenterVertical);
+        header.SetPadding(Dp(10), Dp(12), Dp(16), Dp(8));
+
+        var back = new IconButton(context);
+        back.SetIcon(IconKind.Back);
+        back.StrokePx = Dp(1.6f);
+        back.Click += (_, _) => BackRequested?.Invoke();
+        header.AddView(back, new LinearLayout.LayoutParams(Dp(40), Dp(40)));
+
+        _titleView = NewText(I18n.SettingsTitle(), 21f, TextRole.Primary);
+        _titleView.Typeface = Typeface.DefaultBold;
+        Track(_titleView, I18n.SettingsTitle);
+        var titleLp = new LinearLayout.LayoutParams(0, Wc, 1f);
+        titleLp.LeftMargin = Dp(10);
+        header.AddView(_titleView, titleLp);
+
+        _content.AddView(header);
+
+        _scroll = new ScrollView(context) { VerticalScrollBarEnabled = false };
+        _content.AddView(_scroll, new LinearLayout.LayoutParams(Mp, 0, 1f));
+
+        var body = new LinearLayout(context) { Orientation = global::Android.Widget.Orientation.Vertical };
+        body.SetPadding(Dp(16), 0, Dp(16), Dp(28));
+        _scroll.AddView(body, new FrameLayout.LayoutParams(Mp, Wc));
+
+        Track(AddSectionLabel(body, I18n.SectionLibrary()), I18n.SectionLibrary);
+        var libCard = AddCard(body);
+
+        var folderRow = AddRow(libCard);
+        var folderCol = Column(folderRow);
+        Track(NewTextIn(folderCol, I18n.MusicFolder(), 15f, TextRole.Primary), I18n.MusicFolder);
+        _folderView = NewTextIn(folderCol, I18n.FolderUnset(), 11.5f, TextRole.Muted, topGap: 3);
+        _folderView.SetMaxLines(2);
+        _folderView.Ellipsize = global::Android.Text.TextUtils.TruncateAt.Middle;
+
+        AddDivider(libCard);
+
+        _folderOnlyToggle = new GlassToggle(context);
+        var onlyLabels = AddSwitchRow(libCard, I18n.FolderOnlyRow(), I18n.FolderOnlySub(), _folderOnlyToggle);
+        _labels.Add((onlyLabels.Title, I18n.FolderOnlyRow));
+        _labels.Add((onlyLabels.Sub, I18n.FolderOnlySub));
+        _folderOnlyToggle.CheckedChanged += on =>
+        {
+            if (_syncing || _settings == null) return;
+            _settings.FolderModeOnly = on;
+            Persist();
+            SettingsChanged?.Invoke();
+            RescanRequested?.Invoke();
+        };
+
+        AddDivider(libCard);
+
+        var addRow = AddRow(libCard);
+        var addCol = Column(addRow);
+        Track(NewTextIn(addCol, I18n.AddFolder(), 15f, TextRole.Primary), I18n.AddFolder);
+        var addBtn = NewChipButton(I18n.AddFolder());
+        _labels.Add((addBtn, I18n.AddFolder));
+        addBtn.Click += (_, _) => PickFolderRequested?.Invoke();
+        var addLp = new LinearLayout.LayoutParams(Dp(88), Dp(32));
+        addLp.LeftMargin = Dp(12);
+        addRow.AddView(addBtn, addLp);
+
+        _folderListContainer = new LinearLayout(context) { Orientation = global::Android.Widget.Orientation.Vertical };
+        var listLp = new LinearLayout.LayoutParams(Mp, Wc);
+        listLp.TopMargin = Dp(4);
+        libCard.AddView(_folderListContainer, listLp);
+
+        AddDivider(libCard);
+
+        var scanRow = AddRow(libCard);
+        var scanCol = Column(scanRow);
+        Track(NewTextIn(scanCol, I18n.RescanLibrary(), 15f, TextRole.Primary), I18n.RescanLibrary);
+        _countView = NewTextIn(scanCol, I18n.LoadedCount(0), 11.5f, TextRole.Muted, topGap: 3);
+        var scanBtn = NewChipButton(I18n.RescanShort());
+        _labels.Add((scanBtn, I18n.RescanShort));
+        scanBtn.Click += (_, _) => RescanRequested?.Invoke();
+        var scanLp = new LinearLayout.LayoutParams(Dp(64), Dp(32));
+        scanLp.LeftMargin = Dp(12);
+        scanRow.AddView(scanBtn, scanLp);
+
+        Track(AddSectionLabel(body, I18n.SectionAppearance()), I18n.SectionAppearance);
+        var lookCard = AddCard(body);
+
+        _glassToggle = new GlassToggle(context);
+        var glassLabels = AddSwitchRow(lookCard, I18n.GlassToggle(), I18n.GlassSub(), _glassToggle);
+        _labels.Add((glassLabels.Title, I18n.GlassToggle));
+        _labels.Add((glassLabels.Sub, I18n.GlassSub));
+        _glassToggle.CheckedChanged += on =>
+        {
+            if (_syncing || _settings == null) return;
+            _settings.GlassEnabled = on;
+            Persist();
+            SettingsChanged?.Invoke();
+        };
+
+        AddDivider(lookCard);
+
+        _accentToggle = new GlassToggle(context);
+        var accentLabels = AddSwitchRow(lookCard, I18n.AutoAccent(), I18n.AutoAccentSub(), _accentToggle);
+        _labels.Add((accentLabels.Title, I18n.AutoAccent));
+        _labels.Add((accentLabels.Sub, I18n.AutoAccentSub));
+        _accentToggle.CheckedChanged += on =>
+        {
+            if (_syncing || _settings == null) return;
+            _settings.AutoCoverAccent = on;
+            Persist();
+            SettingsChanged?.Invoke();
+        };
+
+        AddDivider(lookCard);
+
+        AddChipRow(lookCard, I18n.ThemeRow, () => new[] { I18n.ThemeSystem(), I18n.ThemeLight(), I18n.ThemeDark() },
+            i =>
+            {
+                if (_settings == null) return i == 0;
+                if (i == 0) return _settings.FollowSystemTheme;
+                return !_settings.FollowSystemTheme && _settings.IsDark == (i == 2);
+            },
+            i =>
+            {
+                if (_settings == null) return;
+                if (i == 0) _settings.FollowSystemTheme = true;
+                else
+                {
+                    _settings.FollowSystemTheme = false;
+                    _settings.IsDark = i == 2;
+                }
+                Persist();
+                RefreshChips();
+                SettingsChanged?.Invoke();
+            }, _themeChips);
+
+        AddDivider(lookCard);
+
+        AddChipRow(lookCard, I18n.LanguageRow, () => new[] { "中文", "English", "日本語" },
+            i =>
+            {
+                var cur = _settings?.Language ?? AppLanguage.ZhCn;
+                return i == 0 ? cur == AppLanguage.ZhCn
+                     : i == 1 ? cur == AppLanguage.EnUs
+                     : cur == AppLanguage.JaJp;
+            },
+            i =>
+            {
+                if (_settings == null) return;
+                _settings.Language = i == 1 ? AppLanguage.EnUs
+                                   : i == 2 ? AppLanguage.JaJp
+                                   : AppLanguage.ZhCn;
+                Persist();
+                I18n.Current = _settings.Language;
+                RefreshChips();
+                Relocalize();
+                SettingsChanged?.Invoke();
+            }, _langChips);
+
+        Track(AddSectionLabel(body, I18n.SectionPlayback()), I18n.SectionPlayback);
+        var playCard = AddCard(body);
+
+        var sleepRow = AddRow(playCard);
+        var sleepCol = Column(sleepRow);
+        Track(NewTextIn(sleepCol, I18n.SleepRow(), 15f, TextRole.Primary), I18n.SleepRow);
+        _sleepStatus = NewTextIn(sleepCol, I18n.SleepOffState(), 11.5f, TextRole.Muted, topGap: 3);
+        _labels.Add((_sleepStatus, I18n.SleepOffState));
+
+        var sleepChipsRow = new LinearLayout(Context!) { Orientation = global::Android.Widget.Orientation.Horizontal };
+        var sleepChipsLp = new LinearLayout.LayoutParams(Mp, Wc);
+        sleepChipsLp.TopMargin = Dp(8);
+        sleepCol.AddView(sleepChipsRow, sleepChipsLp);
+        BuildSleepChips(sleepChipsRow);
+
+        AddDivider(playCard);
+
+        var battRow = AddRow(playCard);
+        var battCol = Column(battRow);
+        Track(NewTextIn(battCol, I18n.BatteryRow(), 15f, TextRole.Primary), I18n.BatteryRow);
+        Track(NewTextIn(battCol, I18n.BatterySub(), 11.5f, TextRole.Muted, topGap: 3), I18n.BatterySub);
+        var battBtn = NewChipButton(I18n.BatteryOpen());
+        _labels.Add((battBtn, I18n.BatteryOpen));
+        battBtn.Click += (_, _) => BatteryRequested?.Invoke();
+        var battLp = new LinearLayout.LayoutParams(Dp(64), Dp(32));
+        battLp.LeftMargin = Dp(12);
+        battRow.AddView(battBtn, battLp);
+
+        Track(AddSectionLabel(body, I18n.SectionAbout()), I18n.SectionAbout);
+        var aboutCard = AddCard(body);
+        var aboutRow = AddRow(aboutCard);
+        var aboutCol = Column(aboutRow);
+        NewTextIn(aboutCol, "Skeuo Player", 15f, TextRole.Primary);
+        Track(NewTextIn(aboutCol, I18n.AboutDesc(), 11.5f, TextRole.Muted, topGap: 3), I18n.AboutDesc);
+
+        ApplyPalette(null);
+    }
+
+    public bool GlassEnabled
+    {
+        get => _glassOn;
+        set
+        {
+            if (_glassOn == value) return;
+            _glassOn = value;
+            ApplyPalette(_palette);
+        }
+    }
+
+    public void ApplyTopInset(int statusBarHeightPx)
+    {
+        if (statusBarHeightPx <= 0) return;
+        _content.SetPadding(0, statusBarHeightPx, 0, 0);
+    }
+
+    public void Bind(AppSettings settings, ThemePalette? palette)
+    {
+        _settings = settings;
+        ApplyPalette(palette);
+
+        if (!_sleepStateSubscribed)
+        {
+            _sleepStateSubscribed = true;
+            PlaybackHost.SleepStateChanged += () =>
+            {
+                try { Post(() => RefreshSleepState()); } catch { }
+            };
+        }
+
+        _syncing = true;
+        try
+        {
+            _glassToggle.SetCheckedSilently(settings.GlassEnabled);
+            _accentToggle.SetCheckedSilently(settings.AutoCoverAccent);
+            _folderOnlyToggle.SetCheckedSilently(settings.FolderModeOnly);
+        }
+        finally
+        {
+            _syncing = false;
+        }
+        RefreshFolderList();
+        RefreshSleepState();
+        RefreshChips();
+    }
+
+    private void Track(TextView view, Func<string> text) => _labels.Add((view, text));
+
+    public void Relocalize()
+    {
+        foreach (var (view, text) in _labels) view.Text = text();
+        foreach (var updater in _chipLabelUpdaters) updater();
+        RefreshFolderList();
+        RefreshSleepState();
+        RefreshLibraryInfo(_folderText, _trackCount);
+    }
+
+    public void SyncPlayMode(PlayMode mode)
+    {
+        if (_settings != null) _settings.Mode = mode;
+    }
+
+    public void RefreshLibraryInfo(string? folderText, int trackCount)
+    {
+        _folderText = folderText;
+        _trackCount = trackCount;
+        _folderView.Text = string.IsNullOrWhiteSpace(folderText)
+            ? I18n.FolderUnset()
+            : (folderText ?? string.Empty);
+        _countView.Text = I18n.LoadedCount(trackCount);
+    }
+
+    public void ApplyPalette(ThemePalette? palette)
+    {
+        _palette = palette;
+
+        var bg = palette?.WindowBg ?? RgbaColor.FromRgb(14, 14, 16);
+        bool dark = palette?.IsDark ?? true;
+        var textPrimary = palette?.TextPrimary ?? RgbaColor.FromRgb(240, 240, 244);
+        var textSecondary = palette?.TextSecondary ?? RgbaColor.FromRgb(178, 180, 188);
+        var textMuted = palette?.TextMuted ?? RgbaColor.FromRgb(136, 140, 148);
+        var accent = palette?.Accent ?? RgbaColor.FromRgb(224, 168, 74);
+
+        SetBackgroundColor(Color.Argb(_glassOn ? 238 : 255, bg.R, bg.G, bg.B));
+
+        var colPrimary = Color.Argb(textPrimary.A, textPrimary.R, textPrimary.G, textPrimary.B);
+        var colSecondary = Color.Argb(textSecondary.A, textSecondary.R, textSecondary.G, textSecondary.B);
+        var colMuted = Color.Argb(textMuted.A, textMuted.R, textMuted.G, textMuted.B);
+        var colAccent = Color.Argb(accent.A, accent.R, accent.G, accent.B);
+
+        foreach (var item in _texts)
+        {
+            item.View.SetTextColor(item.Role == TextRole.Primary ? colPrimary
+                                  : item.Role == TextRole.Secondary ? colSecondary
+                                  : colMuted);
+        }
+
+        foreach (var card in _cards)
+            card.Background = BuildCard(dark);
+
+        Color dividerColor = dark ? Color.Argb(30, 255, 255, 255) : Color.Argb(24, 0, 0, 0);
+        foreach (var dv in _dividers)
+            dv.SetBackgroundColor(dividerColor);
+
+        _glassToggle.OnColor = colAccent;
+        _glassToggle.OffColor = Color.Argb(dark ? 92 : 60, colMuted.R, colMuted.G, colMuted.B);
+        _glassToggle.RimColor = dark ? Color.Argb(66, 255, 255, 255) : Color.Argb(42, 0, 0, 0);
+        _glassToggle.Invalidate();
+
+        _accentToggle.OnColor = colAccent;
+        _accentToggle.OffColor = _glassToggle.OffColor;
+        _accentToggle.RimColor = _glassToggle.RimColor;
+        _accentToggle.Invalidate();
+
+        _folderOnlyToggle.OnColor = colAccent;
+        _folderOnlyToggle.OffColor = _glassToggle.OffColor;
+        _folderOnlyToggle.RimColor = _glassToggle.RimColor;
+        _folderOnlyToggle.Invalidate();
+
+        RefreshChips();
+    }
+
+    private TextView NewText(string text, float sizeSp, TextRole role)
+    {
+        var tv = new TextView(Context!) { Text = text, TextSize = sizeSp };
+        tv.SetMaxLines(1);
+        _texts.Add(new TextItem { View = tv, Role = role });
+        return tv;
+    }
+
+    private TextView NewTextIn(LinearLayout column, string text, float sizeSp, TextRole role, int topGap = 0)
+    {
+        var tv = new TextView(Context!) { Text = text, TextSize = sizeSp };
+        _texts.Add(new TextItem { View = tv, Role = role });
+        var lp = new LinearLayout.LayoutParams(Wc, Wc);
+        lp.TopMargin = Dp(topGap);
+        column.AddView(tv, lp);
+        return tv;
+    }
+
+    private TextView AddSectionLabel(LinearLayout body, string text)
+    {
+        var tv = new TextView(Context!) { Text = text, TextSize = 11.5f };
+        tv.SetMaxLines(1);
+        _texts.Add(new TextItem { View = tv, Role = TextRole.Muted });
+        var lp = new LinearLayout.LayoutParams(Wc, Wc);
+        lp.LeftMargin = Dp(4);
+        lp.TopMargin = Dp(18);
+        lp.BottomMargin = Dp(8);
+        body.AddView(tv, lp);
+        return tv;
+    }
+
+    private LinearLayout AddCard(LinearLayout body)
+    {
+        var card = new LinearLayout(Context!) { Orientation = global::Android.Widget.Orientation.Vertical };
+        card.SetPadding(Dp(10), Dp(4), Dp(10), Dp(4));
+        var lp = new LinearLayout.LayoutParams(Mp, Wc);
+        lp.BottomMargin = Dp(2);
+        body.AddView(card, lp);
+        _cards.Add(card);
+        return card;
+    }
+
+    private LinearLayout AddRow(LinearLayout card)
+    {
+        var row = new LinearLayout(Context!) { Orientation = global::Android.Widget.Orientation.Horizontal };
+        row.SetGravity(GravityFlags.CenterVertical);
+        row.SetPadding(Dp(6), Dp(12), Dp(6), Dp(12));
+        card.AddView(row, new LinearLayout.LayoutParams(Mp, Wc));
+        return row;
+    }
+
+    private LinearLayout Column(LinearLayout row)
+    {
+        var col = new LinearLayout(Context!) { Orientation = global::Android.Widget.Orientation.Vertical };
+        row.AddView(col, new LinearLayout.LayoutParams(0, Wc, 1f));
+        return col;
+    }
+
+    private void AddDivider(LinearLayout card)
+    {
+        var line = new View(Context!);
+        var lp = new LinearLayout.LayoutParams(Mp, Math.Max(1, Dp(1)));
+        lp.LeftMargin = Dp(6);
+        card.AddView(line, lp);
+        _dividers.Add(line);
+    }
+
+    private (TextView Title, TextView Sub) AddSwitchRow(LinearLayout card, string title, string sub, GlassToggle toggle)
+    {
+        var row = AddRow(card);
+        var col = Column(row);
+        var titleTv = NewTextIn(col, title, 15f, TextRole.Primary);
+        var subTv = NewTextIn(col, sub, 11.5f, TextRole.Muted, topGap: 3);
+
+        var lp = new LinearLayout.LayoutParams(Dp(46), Dp(27));
+        lp.LeftMargin = Dp(12);
+        row.AddView(toggle, lp);
+        toggle.Click += (_, _) => toggle.Toggle();
+        return (titleTv, subTv);
+    }
+
+    private void AddChipRow(LinearLayout card, Func<string> title, Func<string[]> labelProvider,
+                            Func<int, bool> isOn, Action<int> onPick, List<TextView> sink)
+    {
+        var row = AddRow(card);
+        var col = Column(row);
+
+        Track(NewTextIn(col, title(), 15f, TextRole.Primary), title);
+
+        var chipsRow = new LinearLayout(Context!) { Orientation = global::Android.Widget.Orientation.Horizontal };
+        var chipsLp = new LinearLayout.LayoutParams(Mp, Wc);
+        chipsLp.TopMargin = Dp(8);
+        col.AddView(chipsRow, chipsLp);
+
+        var labels = labelProvider();
+        var built = new List<TextView>();
+        for (int i = 0; i < labels.Length; i++)
+        {
+            int index = i;
+            var chip = new TextView(Context!)
+            {
+                Text = labels[i],
+                TextSize = 12f,
+                Gravity = GravityFlags.Center
+            };
+            chip.SetMaxLines(1);
+            chip.Clickable = true;
+            chip.Click += (_, _) => onPick(index);
+
+            var lp = new LinearLayout.LayoutParams(0, Dp(32), 1f);
+            if (i < labels.Length - 1) lp.RightMargin = Dp(8);
+            chipsRow.AddView(chip, lp);
+
+            sink.Add(chip);
+            built.Add(chip);
+            _chips.Add(new ChipRef { View = chip, IsOn = () => isOn(index) });
+        }
+
+        _chipLabelUpdaters.Add(() =>
+        {
+            var fresh = labelProvider();
+            for (int i = 0; i < built.Count; i++)
+                built[i].Text = fresh[i];
+        });
+    }
+
+    private TextView NewChipButton(string text)
+    {
+        var tv = new TextView(Context!)
+        {
+            Text = text,
+            TextSize = 12.5f,
+            Gravity = GravityFlags.Center
+        };
+        tv.SetMaxLines(1);
+        tv.Clickable = true;
+        _chips.Add(new ChipRef { View = tv, IsOn = () => true });
+        return tv;
+    }
+
+    private Drawable BuildCard(bool dark)
+    {
+        var gd = new GradientDrawable();
+        gd.SetCornerRadius(Dp(18));
+        gd.SetColor(dark ? Color.Argb(34, 255, 255, 255) : Color.Argb(158, 255, 255, 255));
+        gd.SetStroke(Math.Max(1, Dp(1)), dark ? Color.Argb(38, 255, 255, 255) : Color.Argb(28, 0, 0, 0));
+        return gd;
+    }
+
+    private void RefreshChips()
+    {
+        var pal = _palette;
+        bool dark = pal?.IsDark ?? true;
+        var textMut = pal?.TextMuted ?? RgbaColor.FromRgb(136, 140, 148);
+        var accent = pal?.Accent ?? RgbaColor.FromRgb(224, 168, 74);
+
+        var onBg = Color.Argb(255, accent.R, accent.G, accent.B);
+        var offBg = dark ? Color.Argb(46, 255, 255, 255) : Color.Argb(70, 0, 0, 0);
+        var onFg = dark ? Color.Argb(255, 26, 20, 12) : Color.Argb(255, 24, 20, 12);
+
+        foreach (var chip in _chips)
+        {
+            bool on = chip.IsOn();
+            var gd = new GradientDrawable();
+            gd.SetCornerRadius(Dp(16));
+            gd.SetColor(on ? onBg : offBg);
+            if (!on)
+                gd.SetStroke(Math.Max(1, Dp(1)),
+                    dark ? Color.Argb(44, 255, 255, 255) : Color.Argb(32, 0, 0, 0));
+            chip.View.Background = gd;
+            chip.View.SetTextColor(on ? onFg
+                : Color.Argb(textMut.A, textMut.R, textMut.G, textMut.B));
+            chip.View.SetPadding(Dp(10), 0, Dp(10), 0);
+        }
+    }
+
+    private void BuildSleepChips(LinearLayout row)
+    {
+        var labels = new[] { I18n.Sleep15(), I18n.Sleep30(), I18n.SleepCustom(), I18n.SleepOff() };
+        for (int i = 0; i < labels.Length; i++)
+        {
+            int index = i;
+            var chip = new TextView(Context!) { Text = labels[i], TextSize = 12f, Gravity = GravityFlags.Center };
+            chip.SetMaxLines(1);
+            chip.Clickable = true;
+            chip.Click += (_, _) => OnSleepChipPicked(index);
+            var lp = new LinearLayout.LayoutParams(0, Dp(32), 1f);
+            if (i < labels.Length - 1) lp.RightMargin = Dp(8);
+            row.AddView(chip, lp);
+            _sleepChips.Add(chip);
+            _chips.Add(new ChipRef { View = chip, IsOn = () => IsSleepChipOn(index) });
+        }
+
+        _chipLabelUpdaters.Add(() =>
+        {
+            var fresh = new[] { I18n.Sleep15(), I18n.Sleep30(), I18n.SleepCustom(), I18n.SleepOff() };
+            for (int i = 0; i < _sleepChips.Count; i++) _sleepChips[i].Text = fresh[i];
+        });
+    }
+
+    private bool IsSleepChipOn(int index)
+    {
+        bool active = PlaybackHost.SleepActive;
+        if (index == 3) return !active;
+        if (!active) return false;
+        return index switch
+        {
+            0 => _sleepPresetMinutes == 15,
+            1 => _sleepPresetMinutes == 30,
+            2 => _sleepPresetMinutes != 15 && _sleepPresetMinutes != 30,
+            _ => false
+        };
+    }
+
+    private void OnSleepChipPicked(int index)
+    {
+        switch (index)
+        {
+            case 0:
+                _sleepPresetMinutes = 15;
+                StartSleepRequested?.Invoke(15);
+                break;
+            case 1:
+                _sleepPresetMinutes = 30;
+                StartSleepRequested?.Invoke(30);
+                break;
+            case 2:
+                AskCustomMinutes();
+                break;
+            case 3:
+                StopSleepRequested?.Invoke();
+                break;
+        }
+        RefreshSleepState();
+    }
+
+    private void AskCustomMinutes()
+    {
+        var input = new EditText(Context!) { InputType = global::Android.Text.InputTypes.ClassNumber };
+        input.Text = _sleepCustomMinutes.ToString();
+        var dialog = new AlertDialog.Builder(Context!)
+            .SetTitle(I18n.SleepCustomTitle())
+            .SetView(input)
+            .SetPositiveButton(I18n.Pick(), (_, _) =>
+            {
+                if (int.TryParse(input.Text, out int m) && m >= 1 && m <= 600)
+                {
+                    _sleepCustomMinutes = m;
+                    _sleepPresetMinutes = m;
+                    StartSleepRequested?.Invoke(m);
+                }
+                else
+                {
+                    Toast.MakeText(Context!, I18n.SleepCustomBad(), ToastLength.Short)?.Show();
+                }
+                RefreshSleepState();
+            })
+            .SetNegativeButton(I18n.SleepOff(), (_, _) => { })
+            .Create();
+        dialog.Show();
+    }
+
+    public void RefreshSleepState()
+    {
+        if (_sleepStatus == null) return;
+        _sleepStatus.Text = PlaybackHost.SleepActive
+            ? I18n.SleepRemaining(PlaybackHost.RemainingMs)
+            : I18n.SleepOffState();
+        RefreshChips();
+    }
+
+    public void RefreshFolderList()
+    {
+        if (_settings == null || _folderListContainer == null) return;
+        _folderListContainer.RemoveAllViews();
+        if (_settings.MountedFolders.Count == 0)
+        {
+            NewTextIn(_folderListContainer, I18n.FolderEmpty(), 11.5f, TextRole.Muted);
+            return;
+        }
+
+        foreach (var folder in _settings.MountedFolders)
+        {
+            var row = AddRow(_folderListContainer);
+            var col = Column(row);
+            var name = NewTextIn(col, FolderName(folder), 13.5f, TextRole.Primary);
+            name.SetMaxLines(1);
+
+            var remove = new TextView(Context!) { Text = I18n.RemoveFolder(), TextSize = 12.5f, Gravity = GravityFlags.Center };
+            remove.SetMaxLines(1);
+            remove.Clickable = true;
+            remove.Click += (_, _) => RemoveFolderRequested?.Invoke(folder);
+            var lp = new LinearLayout.LayoutParams(Dp(64), Dp(30));
+            lp.LeftMargin = Dp(12);
+            row.AddView(remove, lp);
+            _chips.Add(new ChipRef { View = remove, IsOn = () => false });
+        }
+    }
+
+    private static string FolderName(string folder)
+    {
+        if (string.IsNullOrWhiteSpace(folder)) return string.Empty;
+        if (folder.StartsWith("content://"))
+        {
+            try
+            {
+                var last = folder.TrimEnd('/');
+                int slash = last.LastIndexOf('/');
+                return slash >= 0 && slash < last.Length - 1 ? last.Substring(slash + 1) : last;
+            }
+            catch { return folder; }
+        }
+        return System.IO.Path.GetFileName(folder.TrimEnd('/')) ?? folder;
+    }
+
+    private void Persist()
+    {
+        try { _settings?.Save(); } catch { }
+    }
+
+    private int Dp(float dp) =>
+        (int)((Resources?.DisplayMetrics?.Density ?? 1f) * dp);
+}
