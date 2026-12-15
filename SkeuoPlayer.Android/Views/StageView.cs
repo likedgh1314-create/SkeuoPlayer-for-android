@@ -36,13 +36,49 @@ public class StageView : View
     private const float TickSeconds = 0.03f;
 
     public PlaybackController? Controller { get; set; }
-    public TrackInfo? Track { get; set; }
-    public Bitmap? Cover { get; set; }
-    public ThemePalette? Palette { get; set; }
-    public PlayerThemeMode Mode { get; set; } = PlayerThemeMode.Cd;
-    public bool IsPlaying { get; set; }
 
-    public float ProgressFraction { get; set; }
+    private TrackInfo? _track;
+    private Bitmap? _cover;
+    private ThemePalette? _palette;
+    private PlayerThemeMode _mode = PlayerThemeMode.Cd;
+    private bool _isPlaying;
+    private float _progressFraction;
+
+    public TrackInfo? Track
+    {
+        get => _track;
+        set { _track = value; WakeTimer(); Invalidate(); }
+    }
+
+    public Bitmap? Cover
+    {
+        get => _cover;
+        set { _cover = value; Invalidate(); }
+    }
+
+    public ThemePalette? Palette
+    {
+        get => _palette;
+        set { _palette = value; Invalidate(); }
+    }
+
+    public PlayerThemeMode Mode
+    {
+        get => _mode;
+        set { _mode = value; WakeTimer(); Invalidate(); }
+    }
+
+    public bool IsPlaying
+    {
+        get => _isPlaying;
+        set { _isPlaying = value; WakeTimer(); }
+    }
+
+    public float ProgressFraction
+    {
+        get => _progressFraction;
+        set { _progressFraction = value; WakeTimer(); }
+    }
 
     private struct CassetteStyle
     {
@@ -96,32 +132,69 @@ public class StageView : View
     {
         base.OnAttachedToWindow();
         _timer?.Dispose();
-        _timer = new System.Threading.Timer(_ =>
+        _timer = new System.Threading.Timer(_ => Tick(), null, 100, 30);
+    }
+
+    protected override void OnVisibilityChanged(View? changedView, ViewStates visibility)
+    {
+        base.OnVisibilityChanged(changedView, visibility);
+        if (visibility == ViewStates.Visible)
         {
+            WakeTimer();
+        }
+        else
+        {
+            try { _timer?.Change(Timeout.Infinite, Timeout.Infinite); } catch { }
+        }
+    }
 
-            if (IsPlaying)
-            {
-                _discVelocity += (DiscTargetSpeed - _discVelocity) * 0.06f;
-                _reelVelocity += (ReelTargetSpeed - _reelVelocity) * 0.06f;
-            }
-            else
-            {
-                _discVelocity *= 0.94f;
-                _reelVelocity *= 0.94f;
-                if (Math.Abs(_discVelocity) < 0.05f) _discVelocity = 0f;
-                if (Math.Abs(_reelVelocity) < 0.05f) _reelVelocity = 0f;
-            }
+    internal void WakeTimer() => _timer?.Change(30, 30);
 
-            _discAngle += _discVelocity * TickSeconds;
-            _reelAngle += _reelVelocity * TickSeconds;
-            if (_discAngle >= 360f) _discAngle -= 360f;
-            if (_reelAngle >= 360f) _reelAngle -= 360f;
+    private void Tick()
+    {
+        if (!IsShown)
+        {
+            try { _timer?.Change(Timeout.Infinite, Timeout.Infinite); } catch { }
+            return;
+        }
 
-            float armTarget = Math.Max(0f, Math.Min(1f, ProgressFraction));
-            _armCurrent += (armTarget - _armCurrent) * 0.04f;
+        if (IsPlaying)
+        {
+            _discVelocity += (DiscTargetSpeed - _discVelocity) * 0.06f;
+            _reelVelocity += (ReelTargetSpeed - _reelVelocity) * 0.06f;
+        }
+        else
+        {
+            _discVelocity *= 0.94f;
+            _reelVelocity *= 0.94f;
+            if (Math.Abs(_discVelocity) < 0.05f) _discVelocity = 0f;
+            if (Math.Abs(_reelVelocity) < 0.05f) _reelVelocity = 0f;
+        }
 
+        _discAngle += _discVelocity * TickSeconds;
+        _reelAngle += _reelVelocity * TickSeconds;
+        if (_discAngle >= 360f) _discAngle -= 360f;
+        if (_reelAngle >= 360f) _reelAngle -= 360f;
+
+        float armTarget = Math.Max(0f, Math.Min(1f, ProgressFraction));
+        _armCurrent += (armTarget - _armCurrent) * 0.04f;
+
+        bool moving = IsPlaying
+                      || Math.Abs(_discVelocity) > 0.01f
+                      || Math.Abs(_reelVelocity) > 0.01f
+                      || Math.Abs(armTarget - _armCurrent) > 0.0004f;
+
+        if (!moving)
+        {
+            _discVelocity = 0f;
+            _reelVelocity = 0f;
+            _armCurrent = armTarget;
+            try { _timer?.Change(Timeout.Infinite, Timeout.Infinite); } catch { }
             Post(Invalidate);
-        }, null, 100, 30);
+            return;
+        }
+
+        Post(Invalidate);
     }
 
     protected override void OnDetachedFromWindow()
@@ -1496,7 +1569,14 @@ public class StageView : View
     {
         bool lit = ch >= '0' && ch <= '9';
         var paint = lit ? _ledOnPaint : _ledOffPaint;
-        if (!lit) { canvas.DrawText(ch.ToString(), x, y + h * 0.75f, _subPaint); return; }
+        if (!lit)
+        {
+            _subPaint.Color = _ledOnPaint.Color;
+            _subPaint.TextAlign = Paint.Align.Left;
+            _subPaint.TextSize = Math.Max(8f, h * 0.55f);
+            canvas.DrawText(ch.ToString(), x, y + h * 0.78f, _subPaint);
+            return;
+        }
 
         int d = ch - '0';
         float t = Math.Max(1.5f, h * 0.12f);

@@ -149,7 +149,7 @@ public sealed class AppSettings
                             s.LastTrackPath = val;
                             break;
                         case "LastPositionMs":
-                            if (long.TryParse(val, NumberStyles.Float, CultureInfo.InvariantCulture, out long pos))
+                            if (long.TryParse(val, NumberStyles.Integer, CultureInfo.InvariantCulture, out long pos))
                                 s.LastPositionMs = Math.Max(0, pos);
                             break;
                         case "LastPlaying":

@@ -1077,6 +1077,16 @@ namespace SkeuoPlayer.Core.Theme
             }
         }
 
+        public static string Cancel()
+        {
+            switch (Current)
+            {
+                case AppLanguage.EnUs: return "Cancel";
+                case AppLanguage.JaJp: return "キャンセル";
+                default: return "取消";
+            }
+        }
+
         public static string SleepOffState()
         {
             switch (Current)

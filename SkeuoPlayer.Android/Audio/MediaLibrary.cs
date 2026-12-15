@@ -3,9 +3,11 @@ using System.Collections.Generic;
 using System.IO;
 using Android.Content;
 using Android.Database;
+using Android.Graphics;
 using Android.Provider;
 using SkeuoPlayer.Core.Model;
 
+using Path = System.IO.Path;
 using Uri = global::Android.Net.Uri;
 
 namespace SkeuoPlayer.Android.Audio;
@@ -80,22 +82,31 @@ internal static class MediaLibrary
 
                 if (durationMs > 0 && durationMs < MinTrackDurationMs) continue;
 
-                if (!IsSupported(path))
+                bool supported = IsSupported(path) || IsSupported(displayName) || IsSupported(title);
+                if (!supported) continue;
+
+                if (id > 0)
                 {
-
-                    if (id <= 0 || (!IsSupported(displayName) && !IsSupported(title))) continue;
-
                     var rowUri = ContentUris.WithAppendedId(MediaStore.Audio.Media.ExternalContentUri!, id);
-                    if (rowUri == null) continue;
-                    path = rowUri.ToString();
-                    if (string.IsNullOrEmpty(path)) continue;
+                    if (rowUri != null)
+                    {
+                        string? uriText = rowUri.ToString();
+                        if (!string.IsNullOrEmpty(uriText)) path = uriText;
+                    }
                 }
+
+                if (string.IsNullOrEmpty(path)) continue;
+                string nameSource = !string.IsNullOrWhiteSpace(displayName)
+                    ? displayName!
+                    : (path!.StartsWith("content://", StringComparison.OrdinalIgnoreCase)
+                        ? (string.IsNullOrWhiteSpace(title) ? path : title)
+                        : path);
 
                 var track = new TrackInfo
                 {
                     FilePath = path!,
                     Title = string.IsNullOrWhiteSpace(title)
-                        ? (Path.GetFileNameWithoutExtension(displayName ?? path) ?? string.Empty)
+                        ? (Path.GetFileNameWithoutExtension(nameSource) ?? string.Empty)
                         : title,
                     Artist = iArtist >= 0 ? (cursor.GetString(iArtist) ?? string.Empty) : string.Empty,
                     Album = iAlbum >= 0 ? (cursor.GetString(iAlbum) ?? string.Empty) : string.Empty,
@@ -135,11 +146,77 @@ internal static class MediaLibrary
             using var ms = new MemoryStream();
             input.CopyTo(ms);
             byte[] bytes = ms.ToArray();
-            return bytes.Length > 0 ? bytes : null;
+            return bytes.Length > 0 ? NormalizeCover(bytes) : null;
         }
         catch
         {
             return null;
+        }
+    }
+
+    public const int CoverMaxSide = 512;
+
+    public const int CoverTargetBytes = 24000;
+
+    public static byte[]? NormalizeCover(byte[]? source)
+    {
+        if (source == null || source.Length == 0) return null;
+
+        Bitmap? bmp = null;
+        try
+        {
+            var bounds = new BitmapFactory.Options { InJustDecodeBounds = true };
+            BitmapFactory.DecodeByteArray(source, 0, source.Length, bounds);
+            int w = bounds.OutWidth;
+            int h = bounds.OutHeight;
+
+            bool oversize = source.Length > 256 * 1024 || w > CoverMaxSide || h > CoverMaxSide;
+            if (!oversize) return source;
+            if (w <= 0 || h <= 0) return source;
+
+            int srcSide = Math.Max(w, h);
+            int sample = 1;
+            while (srcSide / (sample * 2) >= CoverMaxSide) sample *= 2;
+
+            var opts = new BitmapFactory.Options { InSampleSize = sample };
+            bmp = BitmapFactory.DecodeByteArray(source, 0, source.Length, opts);
+            if (bmp == null) return source;
+
+            int longest = Math.Max(bmp.Width, bmp.Height);
+            float scale = longest > CoverMaxSide ? (float)CoverMaxSide / longest : 1f;
+            int tw = Math.Max(1, (int)(bmp.Width * scale));
+            int th = Math.Max(1, (int)(bmp.Height * scale));
+
+            Bitmap? scaled = null;
+            try
+            {
+                scaled = Bitmap.CreateScaledBitmap(bmp, tw, th, true) ?? bmp;
+                var format = scaled.HasAlpha ? Bitmap.CompressFormat.Png! : Bitmap.CompressFormat.Jpeg!;
+                int[] qualities = { 82, 75, 68, 60, 50 };
+                foreach (int q in qualities)
+                {
+                    using var outMs = new MemoryStream();
+                    scaled.Compress(format, q, outMs);
+                    byte[] result = outMs.ToArray();
+                    if (result.Length > 0 && result.Length <= CoverTargetBytes) return result;
+                }
+                using var lastMs = new MemoryStream();
+                scaled.Compress(format, 45, lastMs);
+                byte[] last = lastMs.ToArray();
+                return last.Length > 0 && last.Length <= CoverTargetBytes ? last : source;
+            }
+            finally
+            {
+                if (scaled != null && !ReferenceEquals(scaled, bmp) && !scaled.IsRecycled) scaled.Recycle();
+            }
+        }
+        catch
+        {
+            return source;
+        }
+        finally
+        {
+            try { if (bmp != null && !bmp.IsRecycled) bmp.Recycle(); } catch { }
         }
     }
 

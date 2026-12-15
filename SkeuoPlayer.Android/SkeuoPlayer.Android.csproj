@@ -25,9 +25,6 @@
     <PublishTrimmed>false</PublishTrimmed>
     <PublishReadyToRun>false</PublishReadyToRun>
 
-    
-    <JavaSdkDirectory>C:\Program Files\Microsoft\jdk-25.0.5.103-hotspot</JavaSdkDirectory>
-    
   </PropertyGroup>
 
   <ItemGroup>

@@ -83,11 +83,13 @@ internal static class PlaybackHost
 
     private static long _lastStateSaveMs;
     private static long _lastSessionSyncMs;
+    private static TrackInfo? _currentTrack;
 
     private static void HookSystemSurface(PlaybackController controller)
     {
         controller.TrackChanged += track =>
         {
+            _currentTrack = track;
             try
             {
                 long duration = controller.TotalDurationMs > 0 ? controller.TotalDurationMs : track.DurationMs;
@@ -131,11 +133,15 @@ internal static class PlaybackHost
         {
             var c = _controller;
             if (c == null) return;
-            int idx = c.CurrentIndex;
-            if (idx < 0 || idx >= Tracks.Count) return;
-            var track = Tracks[idx];
-            if (string.IsNullOrWhiteSpace(track.FilePath)) return;
-            var s = AppSettings.Load();
+            var track = _currentTrack;
+            if (track == null)
+            {
+                int idx = c.CurrentIndex;
+                if (idx < 0 || idx >= Tracks.Count) return;
+                track = Tracks[idx];
+            }
+            if (track == null || string.IsNullOrWhiteSpace(track.FilePath)) return;
+            var s = MainActivity.Current?.Settings ?? AppSettings.Load();
             s.LastTrackPath = track.FilePath;
             s.LastPositionMs = Math.Max(0, c.GetCurrentPositionMs());
             s.LastWasPlaying = c.IsPlaying;
@@ -197,6 +203,7 @@ internal static class PlaybackHost
         PersistState();
         StopSleepTimer();
         _resumeOnFocus = false;
+        _currentTrack = null;
         try { PlaybackKeepAliveService.StopKeepAlive(ctx); } catch { }
         try { PlaybackMediaSession.Release(); } catch { }
         try { _controller?.Dispose(); } catch { }

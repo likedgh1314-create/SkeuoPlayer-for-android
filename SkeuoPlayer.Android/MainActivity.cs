@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Net;
 using Android.App;
 using Android.Content;
 using Android.Content.PM;
@@ -45,6 +46,8 @@ public class MainActivity : Activity
     private LibraryPage? _libraryPage;
     private SettingsPage? _settingsPage;
     private ImageView? _glassBackdrop;
+
+    private Bitmap? _lastBackdropShown;
     private LinearLayout? _contentRoot;
     private LinearLayout? _bottomBar;
 
@@ -76,14 +79,16 @@ public class MainActivity : Activity
     private long _lastStateSaveMs;
     private string? _restoreTrackPath;
     private long _restorePositionMs;
+    private int _restoreTries;
+    private readonly global::Android.OS.Handler _ui = new global::Android.OS.Handler(global::Android.OS.Looper.MainLooper!);
     private bool _restoreAutoPlay;
     private bool _restoreApplied;
-
-    private PlaybackControlReceiver? _controlReceiver;
 
     internal bool IsSeeking;
 
     internal static MainActivity? Current { get; private set; }
+
+    internal AppSettings? Settings => _settings;
 
     protected override void OnCreate(Bundle? savedInstanceState)
     {
@@ -102,6 +107,7 @@ public class MainActivity : Activity
         _theme!.AutoCoverAccent = _settings.AutoCoverAccent;
 
         _controller = PlaybackHost.Ensure(this, _settings?.Mode ?? PlayMode.RepeatAll);
+        if (_controller != null) _controller.Volume = _settings.Volume;
 
         BuildLayout();
 
@@ -109,7 +115,6 @@ public class MainActivity : Activity
         PlaybackMediaSession.Mode = _controller?.Mode ?? PlayMode.RepeatAll;
         ApplyStatusBarPadding();
         WireControllerEvents();
-        RegisterControlReceiver();
 
         RestorePlaybackView();
         EnsureAudioPermission();
@@ -130,9 +135,10 @@ public class MainActivity : Activity
         base.OnRequestPermissionsResult(requestCode, permissions, grantResults);
         if (requestCode != ReqAudio) return;
 
-        if (grantResults.Length > 0 && grantResults[0] == Permission.Granted)
-            LoadLibrary();
+        if (HasAudioPermission || HasMountedSource()) LoadLibrary();
     }
+
+    private bool HasMountedSource() => _settings?.MountedFolders.Count > 0;
 
     private bool _scanRunning;
 
@@ -208,20 +214,42 @@ public class MainActivity : Activity
                 try
                 {
                     if (string.IsNullOrWhiteSpace(folder)) continue;
+                    List<TrackInfo> part;
                     if (folder.StartsWith("content://", StringComparison.OrdinalIgnoreCase))
                     {
                         var treeUri = global::Android.Net.Uri.Parse(folder);
-                        if (treeUri != null) collected.AddRange(MediaLibrary.ScanTree(this, treeUri));
+                        part = treeUri == null ? new List<TrackInfo>() : MediaLibrary.ScanTree(this, treeUri);
                     }
                     else
                     {
-                        collected.AddRange(new LibraryManager().ScanFolder(folder));
+                        part = new LibraryManager().ScanFolder(folder);
+                    }
+
+                    foreach (var t in part)
+                    {
+                        if (IsUnderSource(t.FilePath, folder)) collected.Add(t);
                     }
                 }
                 catch { }
             }
 
+            foreach (var t in collected)
+            {
+                var cover = t.CoverBytes;
+                if (cover == null || cover.Length == 0) continue;
+                if (cover.Length <= 256 * 1024) continue;
+                try { t.CoverBytes = MediaLibrary.NormalizeCover(cover); } catch { }
+            }
+
+            if (folderOnly)
+            {
+                collected.RemoveAll(t => t.FilePath != null &&
+                                         t.FilePath.StartsWith("content://media/", StringComparison.OrdinalIgnoreCase));
+            }
+
             if (generation != _scanGeneration) { _scanRunning = false; return; }
+
+            try { LibraryCache.Save(cacheDir, collected); } catch { }
 
             RunOnUiThread(() =>
             {
@@ -229,22 +257,59 @@ public class MainActivity : Activity
                 if (generation != _scanGeneration) return;
 
                 if (folderOnly)
-                    _tracks.Clear();
+                {
+                    ApplyFolderOnlyResult(collected);
+                }
+                else
+                {
+                    if (collected.Count == 0)
+                    {
+                        RefreshLibraryAfterClear();
+                        return;
+                    }
+                    MergeTracks(collected, persist: true);
+                }
 
-                if (collected.Count == 0)
+                if (_tracks.Count == 0)
                 {
                     RefreshLibraryAfterClear();
                     return;
                 }
-
-                LibraryCache.Save(cacheDir, collected);
-                MergeTracks(collected, persist: true);
 
                 StartAlbumArtPass();
 
                 ProbeMissingSpecs(generation);
             });
         });
+    }
+
+    private void ApplyFolderOnlyResult(List<TrackInfo> collected)
+    {
+        int curIdx = _controller?.CurrentIndex ?? -1;
+        TrackInfo? cur = curIdx >= 0 && curIdx < _tracks.Count ? _tracks[curIdx] : null;
+        string? curPath = cur?.FilePath;
+
+        _tracks.Clear();
+        if (cur != null && !string.IsNullOrWhiteSpace(curPath)) _tracks.Add(cur);
+        _controller?.RebaseIndex(curPath);
+
+        MergeTracks(collected, persist: true);
+    }
+
+    private static bool IsUnderSource(string? filePath, string? source)
+    {
+        if (string.IsNullOrWhiteSpace(filePath) || string.IsNullOrWhiteSpace(source)) return false;
+
+        if (source.StartsWith("content://", StringComparison.OrdinalIgnoreCase))
+            return filePath!.StartsWith(source, StringComparison.OrdinalIgnoreCase);
+
+        string root = source!.TrimEnd('/');
+        if (root.Length == 0) return false;
+        if (!filePath!.StartsWith(root, StringComparison.OrdinalIgnoreCase)) return false;
+        if (filePath.Length == root.Length) return true;
+
+        char next = filePath[root.Length];
+        return next == '/' || next == '\\';
     }
 
     private void ProbeMissingSpecs(int generation)
@@ -459,6 +524,8 @@ public class MainActivity : Activity
         _contentRoot.SetBackgroundColor(Color.Argb(alpha, bg.R, bg.G, bg.B));
     }
 
+    private int _basePadTop = -1;
+
     private void ApplyStatusBarPadding()
     {
         if (_contentRoot == null || Resources == null) return;
@@ -467,9 +534,11 @@ public class MainActivity : Activity
         int statusBarHeight = Resources.GetDimensionPixelSize(resId);
         if (statusBarHeight <= 0) return;
 
+        if (_basePadTop < 0) _basePadTop = _contentRoot.PaddingTop;
+
         _contentRoot.SetPadding(
             _contentRoot.PaddingLeft,
-            _contentRoot.PaddingTop + statusBarHeight,
+            _basePadTop + statusBarHeight,
             _contentRoot.PaddingRight,
             _contentRoot.PaddingBottom);
 
@@ -501,10 +570,20 @@ public class MainActivity : Activity
         if (backdrop == null)
         {
             _glassBackdrop.SetImageBitmap(null);
+            var stale = _lastBackdropShown;
+            _lastBackdropShown = null;
+            DisposeBackdropBitmap(ref stale, null);
             _glassBackdrop.Visibility = ViewStates.Gone;
             return;
         }
-        _glassBackdrop.SetImageBitmap(backdrop);
+
+        if (!ReferenceEquals(_lastBackdropShown, backdrop))
+        {
+            _glassBackdrop.SetImageBitmap(backdrop);
+            var previous = _lastBackdropShown;
+            _lastBackdropShown = backdrop;
+            DisposeBackdropBitmap(ref previous, backdrop);
+        }
         try
         {
             if (_glassBackdrop.Drawable is BitmapDrawable bd)
@@ -523,6 +602,15 @@ public class MainActivity : Activity
         _glassBackdrop.Visibility = ViewStates.Visible;
     }
 
+    private static void DisposeBackdropBitmap(ref Bitmap? target, Bitmap? keep)
+    {
+        var old = target;
+        target = null;
+        if (old == null) return;
+        if (ReferenceEquals(old, keep)) return;
+        try { if (!old.IsRecycled) old.Recycle(); } catch { }
+    }
+
     internal void PersistPlayMode(PlayMode mode)
     {
         if (_settings != null)
@@ -539,6 +627,15 @@ public class MainActivity : Activity
         if (_controller == null) return;
         _controller.Mode = mode;
         PlaybackMediaSession.Mode = mode;
+        PersistPlayMode(mode);
+    }
+
+    internal void ApplyExternalMode(PlayMode mode)
+    {
+        if (_controller == null) return;
+        _controller.Mode = mode;
+        PlaybackMediaSession.Mode = mode;
+        try { PlaybackMediaSession.UpdateState(_controller.IsPlaying, _controller.GetCurrentPositionMs()); } catch { }
         PersistPlayMode(mode);
     }
 
@@ -607,6 +704,21 @@ public class MainActivity : Activity
         ApplyGlassBackground();
     }
 
+    protected override void OnResume()
+    {
+        base.OnResume();
+        _uiVisible = true;
+    }
+
+    protected override void OnPause()
+    {
+        _uiVisible = false;
+        PersistPlaybackState();
+        base.OnPause();
+    }
+
+    private bool _uiVisible = true;
+
     private Action<TrackInfo>? _hTrack;
     private Action<bool>? _hPlay;
     private Action<long, long>? _hProgress;
@@ -640,18 +752,68 @@ public class MainActivity : Activity
 
     private bool UiGone => IsFinishing || IsDestroyed;
 
+    private void PersistTrackSwitch(TrackInfo track)
+    {
+        if (_settings == null || string.IsNullOrWhiteSpace(track.FilePath)) return;
+        if (!string.IsNullOrEmpty(_restoreTrackPath)) return;
+
+        _settings.LastTrackPath = track.FilePath;
+        _settings.LastPositionMs = 0;
+        _settings.LastWasPlaying = _controller?.IsPlaying ?? false;
+        try { _settings.Save(); } catch { }
+    }
+
     private void OnTrackChanged(TrackInfo track)
     {
         if (UiGone) return;
 
-        PersistPlaybackState();
-        FormatProbe.Fill(this, track);
+        PersistTrackSwitch(track);
 
-        if (track.CoverBytes == null || track.CoverBytes.Length == 0)
+        bool needProbe = track.SourceSampleRate <= 0
+                         || track.DurationMs <= 0
+                         || string.IsNullOrEmpty(track.SourceCodec)
+                         || track.CoverBytes == null
+                         || track.CoverBytes.Length == 0;
+
+        if (needProbe)
         {
-            var embeddedCover = ExtractEmbeddedCover(this, track.FilePath);
-            if (embeddedCover != null && embeddedCover.Length > 0)
-                track.CoverBytes = embeddedCover;
+            var target = track;
+            System.Threading.Tasks.Task.Run(() =>
+            {
+                try
+                {
+                    FormatProbe.Fill(this, target);
+                    if (target.CoverBytes == null || target.CoverBytes.Length == 0)
+                    {
+                        var embedded = ExtractEmbeddedCover(this, target.FilePath);
+                        if (embedded != null && embedded.Length > 0)
+                            target.CoverBytes = MediaLibrary.NormalizeCover(embedded);
+                    }
+                }
+                catch { }
+
+                RunOnUiThread(() =>
+                {
+                    if (UiGone) return;
+                    if (!ReferenceEquals(_stage?.Track, target)) return;
+                    try
+                    {
+                        _stage!.Cover = DecodeCover(target.CoverBytes);
+                        _stage.Palette = _theme?.Palette;
+                        _stage.Invalidate();
+                        UpdateTrackInfo(target);
+                        if (target.CoverBytes != null && target.CoverBytes.Length > 0)
+                        {
+                            long dur = _controller != null && _controller.TotalDurationMs > 0
+                                ? _controller.TotalDurationMs
+                                : target.DurationMs;
+                            PlaybackKeepAliveService.UpdateNowPlaying(
+                                target.DisplayTitle, target.DisplayArtist, target.Album, dur, target.CoverBytes);
+                        }
+                    }
+                    catch { }
+                });
+            });
         }
 
         var theme = _theme;
@@ -687,20 +849,62 @@ public class MainActivity : Activity
     private void ApplyPendingRestore()
     {
         if (string.IsNullOrEmpty(_restoreTrackPath) || _controller == null) return;
-        int idx = _controller.CurrentIndex;
-        if (idx < 0 || idx >= _tracks.Count) return;
-        if (!string.Equals(_tracks[idx].FilePath, _restoreTrackPath, StringComparison.OrdinalIgnoreCase)) return;
-        if (PlaybackHost.Player?.IsLoaded != true) return;
 
-        if (_restorePositionMs > 0)
+        int idx = _controller.CurrentIndex;
+        if (idx < 0 || idx >= _tracks.Count)
         {
-            try { _controller.SeekTo(_restorePositionMs); } catch { }
+            _restoreTrackPath = null;
+            _restoreTries = 0;
+            return;
         }
+        if (!string.Equals(_tracks[idx].FilePath, _restoreTrackPath, StringComparison.OrdinalIgnoreCase))
+        {
+            ScheduleRestoreRetry();
+            return;
+        }
+        if (PlaybackHost.Player?.IsLoaded != true)
+        {
+            ScheduleRestoreRetry();
+            return;
+        }
+
+        long pos = _restorePositionMs;
+        if (pos > 0)
+        {
+            try { _controller.SeekTo(pos); } catch { }
+            if (_seekBar != null) _seekBar.Progress = (int)Math.Min(int.MaxValue, pos);
+            if (_curTime != null) _curTime.Text = FormatClock(pos);
+            long total = _controller.TotalDurationMs;
+            if (_stage != null) _stage.ProgressFraction = total > 0 ? (float)pos / total : 0f;
+        }
+
+        _restoreTrackPath = null;
+        _restoreTries = 0;
+
         if (!_restoreAutoPlay)
         {
-            try { _controller.TogglePlayPause(); } catch { }
+            _ui.PostDelayed(() =>
+            {
+                try
+                {
+                    if (_controller != null && _controller.IsPlaying) _controller.TogglePlayPause();
+                }
+                catch { }
+            }, 300);
         }
-        _restoreTrackPath = null;
+
+        PersistPlaybackState();
+    }
+
+    private void ScheduleRestoreRetry()
+    {
+        if (++_restoreTries > 40)
+        {
+            _restoreTries = 0;
+            _restoreTrackPath = null;
+            return;
+        }
+        _ui.PostDelayed(() => ApplyPendingRestore(), 120);
     }
 
     private void OnPlayStateChanged(bool playing)
@@ -726,6 +930,15 @@ public class MainActivity : Activity
     {
         if (UiGone) return;
 
+        long now = global::Android.OS.SystemClock.ElapsedRealtime();
+        if (now - _lastStateSaveMs >= 5000)
+        {
+            _lastStateSaveMs = now;
+            PersistPlaybackState();
+        }
+
+        if (!_uiVisible) return;
+
         if (_seekBar != null && !IsSeeking)
         {
             int max = (int)Math.Max(0, total);
@@ -737,19 +950,9 @@ public class MainActivity : Activity
         if (_countLabel != null && _controller != null)
             _countLabel.Text = $"{_controller.CurrentIndex + 1}/{_tracks.Count}";
         if (_stage != null)
-        {
             _stage.ProgressFraction = total > 0 ? (float)pos / total : 0f;
-            _stage.Invalidate();
-        }
 
         if (IsLibraryVisible) _libraryPage?.SyncProgress(pos, total);
-
-        long now = global::Android.OS.SystemClock.ElapsedRealtime();
-        if (now - _lastStateSaveMs >= 5000)
-        {
-            _lastStateSaveMs = now;
-            PersistPlaybackState();
-        }
     }
 
     private void RefreshLibraryAfterClear()
@@ -827,29 +1030,6 @@ public class MainActivity : Activity
         if (_totalTime != null) _totalTime.Text = FormatClock(total);
         if (_countLabel != null) _countLabel.Text = $"{idx + 1}/{_tracks.Count}";
         if (_stage != null) _stage.ProgressFraction = total > 0 ? (float)pos / total : 0f;
-    }
-
-    private void RegisterControlReceiver()
-    {
-        if (_controller == null) return;
-        _controlReceiver = new PlaybackControlReceiver(_controller);
-
-        var filter = new IntentFilter();
-        filter.AddAction(PlaybackKeepAliveService.ActionPrev);
-        filter.AddAction(PlaybackKeepAliveService.ActionNext);
-        filter.AddAction(PlaybackKeepAliveService.ActionToggle);
-        filter.AddAction(PlaybackKeepAliveService.ActionPlay);
-        filter.AddAction(PlaybackKeepAliveService.ActionPause);
-        filter.AddAction(PlaybackKeepAliveService.ActionStop);
-        filter.AddAction(PlaybackKeepAliveService.ActionSeek);
-        filter.AddAction(PlaybackKeepAliveService.ActionRepeatMode);
-        filter.AddAction(PlaybackKeepAliveService.ActionShuffleMode);
-
-        try { RegisterReceiver(_controlReceiver, filter, global::Android.Content.ReceiverFlags.NotExported); }
-        catch
-        {
-            try { RegisterReceiver(_controlReceiver, filter); } catch { }
-        }
     }
 
     private void UpdateTrackInfo(TrackInfo track)
@@ -1273,7 +1453,7 @@ public class MainActivity : Activity
             var uri = global::Android.Net.Uri.Parse(raw);
             string? seg = uri?.LastPathSegment;
             if (!string.IsNullOrWhiteSpace(seg))
-                return global::Android.Net.Uri.Decode(seg!);
+                return WebUtility.UrlDecode(seg!);
         }
         catch
         {
@@ -1416,7 +1596,14 @@ public class MainActivity : Activity
             int cw = Math.Min(w - minX, maxX - minX + step);
             int ch = Math.Min(h - minY, maxY - minY + step);
             if (cw <= 0 || ch <= 0) return src;
-            return Bitmap.CreateBitmap(src, minX, minY, cw, ch);
+
+            var cropped = Bitmap.CreateBitmap(src, minX, minY, cw, ch);
+            if (cropped != null && !ReferenceEquals(cropped, src))
+            {
+                try { src.Recycle(); } catch { }
+                return cropped;
+            }
+            return src;
         }
         catch
         {
@@ -1442,13 +1629,26 @@ public class MainActivity : Activity
         if (coverBytes == null || coverBytes.Length == 0) return null;
         try
         {
-            return BitmapFactory.DecodeByteArray(coverBytes, 0, coverBytes.Length);
+            var bounds = new BitmapFactory.Options { InJustDecodeBounds = true };
+            BitmapFactory.DecodeByteArray(coverBytes, 0, coverBytes.Length, bounds);
+            int w = bounds.OutWidth;
+            int h = bounds.OutHeight;
+            if (w <= 0 || h <= 0)
+                return BitmapFactory.DecodeByteArray(coverBytes, 0, coverBytes.Length);
+
+            int sample = 1;
+            while (Math.Max(w, h) / (sample * 2) >= CoverDecodeSide) sample *= 2;
+
+            var opts = new BitmapFactory.Options { InSampleSize = sample };
+            return BitmapFactory.DecodeByteArray(coverBytes, 0, coverBytes.Length, opts);
         }
         catch
         {
             return null;
         }
     }
+
+    private const int CoverDecodeSide = 1024;
 
     private static byte[]? ExtractEmbeddedCover(Context ctx, string? path)
     {
@@ -1489,24 +1689,33 @@ public class MainActivity : Activity
         Bitmap? bmp = null;
         try
         {
-            bmp = BitmapFactory.DecodeByteArray(coverBytes, 0, coverBytes.Length);
+            var bounds = new BitmapFactory.Options { InJustDecodeBounds = true };
+            BitmapFactory.DecodeByteArray(coverBytes, 0, coverBytes.Length, bounds);
+            int sample = 1;
+            while (Math.Max(bounds.OutWidth, bounds.OutHeight) / (sample * 2) >= 96) sample *= 2;
+
+            bmp = BitmapFactory.DecodeByteArray(coverBytes, 0, coverBytes.Length,
+                new BitmapFactory.Options { InSampleSize = sample });
             if (bmp == null) return null;
 
             int w = bmp.Width;
             int h = bmp.Height;
             if (w <= 0 || h <= 0) return null;
 
-            int step = Math.Max(1, Math.Min(w, h) / 24);
-            float sumH = 0f, sumS = 0f, sumV = 0f;
-            int count = 0;
+            const int Bins = 36;
+            var weight = new float[Bins];
+            var sumS = new float[Bins];
+            var sumV = new float[Bins];
             var row = new int[w];
 
-            for (int y = 0; y < h; y += step)
+            for (int y = 0; y < h; y++)
             {
                 bmp.GetPixels(row, 0, w, 0, y, w, 1);
-                for (int x = 0; x < w; x += step)
+                for (int x = 0; x < w; x++)
                 {
                     int p = row[x];
+                    if (((p >> 24) & 0xFF) < 128) continue;
+
                     var c = RgbaColor.FromRgb(
                         (byte)((p >> 16) & 0xFF),
                         (byte)((p >> 8) & 0xFF),
@@ -1515,17 +1724,36 @@ public class MainActivity : Activity
                     ColorUtil.RgbToHsv(c, out float hh, out float ss, out float vv);
                     if (ss < 0.18f || vv < 0.12f) continue;
 
-                    sumH += hh; sumS += ss; sumV += vv;
-                    count++;
+                    float hueDeg = hh;
+                    if (hueDeg < 0f) hueDeg += 360f;
+                    int bin = (int)(hueDeg / (360f / Bins)) % Bins;
+                    if (bin < 0) bin += Bins;
+
+                    float weightOfPixel = ss * vv;
+                    weight[bin] += weightOfPixel;
+                    sumS[bin] += ss * weightOfPixel;
+                    sumV[bin] += vv * weightOfPixel;
                 }
             }
 
-            if (count == 0) return null;
+            int best = -1;
+            float bestWeight = 0f;
+            for (int i = 0; i < Bins; i++)
+            {
+                if (weight[i] <= bestWeight) continue;
+                bestWeight = weight[i];
+                best = i;
+            }
+            if (best < 0 || bestWeight <= 0f) return null;
 
-            float hue = sumH / count;
-            float sat = Math.Max(0.55f, Math.Min(0.95f, sumS / count * 1.3f));
-            float val = Math.Max(0.65f, Math.Min(0.98f, sumV / count * 1.1f));
-            return ColorUtil.HsvToRgb(hue, sat, val);
+            float binWidth = 360f / Bins;
+            float dominantHue = (best + 0.5f) * binWidth;
+            float avgS = sumS[best] / bestWeight;
+            float avgV = sumV[best] / bestWeight;
+
+            float sat = Math.Max(0.55f, Math.Min(0.95f, avgS * 1.3f));
+            float val = Math.Max(0.65f, Math.Min(0.98f, avgV * 1.1f));
+            return ColorUtil.HsvToRgb(dominantHue, sat, val);
         }
         catch
         {
@@ -1580,11 +1808,6 @@ public class MainActivity : Activity
 
         PersistPlaybackState();
 
-        if (_controlReceiver != null)
-        {
-            try { UnregisterReceiver(_controlReceiver); } catch { }
-            _controlReceiver = null;
-        }
         try { _settings?.Save(); } catch { }
 
         if (_tracks.Count > 0)
@@ -1595,52 +1818,5 @@ public class MainActivity : Activity
         if (ReferenceEquals(Current, this)) Current = null;
         _controller = null;
         base.OnDestroy();
-    }
-
-    private sealed class PlaybackControlReceiver : BroadcastReceiver
-    {
-        private readonly PlaybackController? _controller;
-
-        public PlaybackControlReceiver(PlaybackController? controller) => _controller = controller;
-
-        public override void OnReceive(Context? context, Intent? intent)
-        {
-            if (intent?.Action == null || _controller == null) return;
-            switch (intent.Action)
-            {
-                case PlaybackKeepAliveService.ActionPrev:
-                    _controller.Previous();
-                    break;
-                case PlaybackKeepAliveService.ActionNext:
-                    _controller.Next(false);
-                    break;
-                case PlaybackKeepAliveService.ActionToggle:
-                    _controller.TogglePlayPause();
-                    break;
-
-                case PlaybackKeepAliveService.ActionPlay:
-                    if (!_controller.IsPlaying) _controller.TogglePlayPause();
-                    break;
-                case PlaybackKeepAliveService.ActionPause:
-                    if (_controller.IsPlaying) _controller.TogglePlayPause();
-                    break;
-
-                case PlaybackKeepAliveService.ActionRepeatMode:
-                case PlaybackKeepAliveService.ActionShuffleMode:
-                    var mode = _controller.CycleMode();
-                    PlaybackMediaSession.Mode = mode;
-                    PlaybackMediaSession.UpdateState(_controller.IsPlaying, _controller.GetCurrentPositionMs());
-                    MainActivity.Current?.PersistPlayMode(mode);
-                    break;
-                case PlaybackKeepAliveService.ActionStop:
-                    _controller.Stop();
-
-                    PlaybackKeepAliveService.StopKeepAlive(context);
-                    break;
-                case PlaybackKeepAliveService.ActionSeek:
-                    _controller.SeekTo(intent!.GetLongExtra(PlaybackKeepAliveService.ExtraSeekMs, 0));
-                    break;
-            }
-        }
     }
 }

@@ -23,9 +23,9 @@ public sealed class PlaybackKeepAliveService : Service
     public const string ActionSeek = "skeuo.player.SEEK";
     public const string ActionRepeatMode = "skeuo.player.REPEAT";
     public const string ActionShuffleMode = "skeuo.player.SHUFFLE";
+    public const string ActionSetMode = "skeuo.player.SET_MODE";
+    public const string ExtraModeValue = "skeuo.player.MODE_VALUE";
     public const string ExtraSeekMs = "skeuo.player.SEEK_MS";
-
-    public static string PackageNameOfApp { get; private set; } = "com.skeuo.player";
 
     private static PlaybackKeepAliveService? _instance;
     private static bool _playing;
@@ -34,6 +34,8 @@ public sealed class PlaybackKeepAliveService : Service
     private static string _album = string.Empty;
     private static long _durationMs;
     private static byte[]? _cover;
+    private static byte[]? _cachedCoverRef;
+    private static Bitmap? _cachedCoverBmp;
 
     private PowerManager.WakeLock? _wakeLock;
 
@@ -95,17 +97,30 @@ public sealed class PlaybackKeepAliveService : Service
 
     public override StartCommandResult OnStartCommand(Intent? intent, StartCommandFlags flags, int startId)
     {
-
         if (intent == null)
         {
             StopSelf();
             return StartCommandResult.NotSticky;
         }
 
+        string? action = intent.Action;
+        bool control = !string.IsNullOrEmpty(action) && IsControlAction(action);
+
         _instance = this;
+        EnsureForeground();
+
+        if (control)
+        {
+            PlaybackControlDispatcher.Post(intent, this);
+        }
+
+        return StartCommandResult.Sticky;
+    }
+
+    private void EnsureForeground()
+    {
         try
         {
-            if (!string.IsNullOrEmpty(PackageName)) PackageNameOfApp = PackageName!;
             CreateChannel();
             StartForeground(NotificationId, BuildNotification());
             ApplyPlayState();
@@ -114,8 +129,26 @@ public sealed class PlaybackKeepAliveService : Service
         {
 
         }
+    }
 
-        return StartCommandResult.Sticky;
+    private static bool IsControlAction(string action)
+    {
+        switch (action)
+        {
+            case ActionPrev:
+            case ActionNext:
+            case ActionToggle:
+            case ActionPlay:
+            case ActionPause:
+            case ActionStop:
+            case ActionSeek:
+            case ActionRepeatMode:
+            case ActionShuffleMode:
+            case ActionSetMode:
+                return true;
+            default:
+                return false;
+        }
     }
 
     public override void OnTaskRemoved(Intent? rootIntent)
@@ -131,6 +164,18 @@ public sealed class PlaybackKeepAliveService : Service
         if (_instance == this) _instance = null;
         try { StopForeground(true); } catch { }
         base.OnDestroy();
+    }
+
+    private static Bitmap? CoverBitmap(byte[]? cover)
+    {
+        if (cover == null || cover.Length == 0) return null;
+        if (ReferenceEquals(_cachedCoverRef, cover) && _cachedCoverBmp != null && !_cachedCoverBmp.IsRecycled)
+            return _cachedCoverBmp;
+
+        var decoded = PlaybackMediaSession.DecodeCoverBitmap(cover);
+        _cachedCoverRef = cover;
+        _cachedCoverBmp = decoded;
+        return decoded;
     }
 
     private void ApplyPlayState()
@@ -179,7 +224,7 @@ public sealed class PlaybackKeepAliveService : Service
                .SetOngoing(true)
                .SetOnlyAlertOnce(true);
 
-        var large = PlaybackMediaSession.DecodeCoverBitmap(_cover);
+        var large = CoverBitmap(_cover);
         if (large != null) builder.SetLargeIcon(large);
 
         builder.AddAction(global::Android.Resource.Drawable.IcMediaPrevious,
@@ -227,9 +272,9 @@ public sealed class PlaybackKeepAliveService : Service
 
     private PendingIntent BuildActionPendingIntent(string action, int requestCode)
     {
-        var intent = new Intent(action);
-        intent.SetPackage(PackageName);
-        return PendingIntent.GetBroadcast(this, requestCode, intent,
+        var intent = new Intent(this, typeof(PlaybackKeepAliveService));
+        intent.SetAction(action);
+        return PendingIntent.GetService(this, requestCode, intent,
             PendingIntentFlags.UpdateCurrent | PendingIntentFlags.Immutable)!;
     }
 

@@ -307,7 +307,12 @@ public sealed class SettingsPage : FrameLayout
             _sleepStateSubscribed = true;
             PlaybackHost.SleepStateChanged += () =>
             {
-                try { Post(() => RefreshSleepState()); } catch { }
+                try
+                {
+                    if (Visibility != ViewStates.Visible) return;
+                    Post(() => RefreshSleepState());
+                }
+                catch { }
             };
         }
 
@@ -660,7 +665,7 @@ public sealed class SettingsPage : FrameLayout
                 }
                 RefreshSleepState();
             })
-            .SetNegativeButton(I18n.SleepOff(), (_, _) => { })
+            .SetNegativeButton(I18n.Cancel(), (_, _) => { })
             .Create();
         dialog.Show();
     }

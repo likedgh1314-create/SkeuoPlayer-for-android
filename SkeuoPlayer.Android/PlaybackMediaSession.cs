@@ -209,9 +209,8 @@ internal static class PlaybackMediaSession
             try
             {
                 var intent = new Intent(PlaybackKeepAliveService.ActionSeek);
-                intent.SetPackage(PlaybackKeepAliveService.PackageNameOfApp);
                 intent.PutExtra(PlaybackKeepAliveService.ExtraSeekMs, pos);
-                global::Android.App.Application.Context.SendBroadcast(intent);
+                PlaybackControlDispatcher.Post(intent, global::Android.App.Application.Context);
             }
             catch { }
         }
@@ -222,15 +221,16 @@ internal static class PlaybackMediaSession
             {
                 if (string.Equals(command, CommandSetRepeatMode, StringComparison.Ordinal))
                 {
-
-                    _ = args?.GetInt(ExtraRepeatMode, 2);
-                    Send(PlaybackKeepAliveService.ActionRepeatMode);
+                    int repeat = args?.GetInt(ExtraRepeatMode, 2) ?? 2;
+                    int shuffle = Mode == PlayMode.Shuffle ? 2 : 0;
+                    SendSetMode(repeat, shuffle);
                     return;
                 }
                 if (string.Equals(command, CommandSetShuffleMode, StringComparison.Ordinal))
                 {
-                    _ = args?.GetInt(ExtraShuffleMode, 0);
-                    Send(PlaybackKeepAliveService.ActionShuffleMode);
+                    int shuffle = args?.GetInt(ExtraShuffleMode, 0) ?? 0;
+                    int repeat = (int)ToPlatformRepeatMode(Mode);
+                    SendSetMode(repeat, shuffle);
                     return;
                 }
             }
@@ -239,13 +239,29 @@ internal static class PlaybackMediaSession
             base.OnCommand(command, args, cb);
         }
 
+        private static void SendSetMode(int repeat, int shuffle)
+        {
+            try
+            {
+                var intent = new Intent(PlaybackKeepAliveService.ActionSetMode);
+                intent.PutExtra(PlaybackKeepAliveService.ExtraModeValue, ResolveMode(repeat, shuffle));
+                PlaybackControlDispatcher.Post(intent, global::Android.App.Application.Context);
+            }
+            catch { }
+        }
+
+        private static int ResolveMode(int repeat, int shuffle)
+        {
+            if (shuffle == 2) return (int)PlayMode.Shuffle;
+            if (repeat == 1) return (int)PlayMode.RepeatOne;
+            return (int)PlayMode.RepeatAll;
+        }
+
         private static void Send(string action)
         {
             try
             {
-                var intent = new Intent(action);
-                intent.SetPackage(PlaybackKeepAliveService.PackageNameOfApp);
-                global::Android.App.Application.Context.SendBroadcast(intent);
+                PlaybackControlDispatcher.PostAction(action, global::Android.App.Application.Context);
             }
             catch { }
         }

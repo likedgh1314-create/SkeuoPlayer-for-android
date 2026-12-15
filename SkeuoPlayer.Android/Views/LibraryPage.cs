@@ -61,6 +61,8 @@ public sealed class LibraryPage : FrameLayout
     private readonly List<Row> _rows = new List<Row>();
     private TrackAdapter? _adapter;
 
+    private readonly Action _debounceRefresh;
+
     private List<TrackInfo> _tracks = new List<TrackInfo>();
     private AppSettings? _settings;
     private ThemePalette? _palette;
@@ -81,6 +83,7 @@ public sealed class LibraryPage : FrameLayout
     public LibraryPage(Context context) : base(context)
     {
         Clickable = true;
+        _debounceRefresh = Refresh;
 
         var content = new LinearLayout(context) { Orientation = global::Android.Widget.Orientation.Vertical };
         _content = content;
@@ -293,7 +296,7 @@ public sealed class LibraryPage : FrameLayout
         _palette = palette;
 
         _adapter ??= new TrackAdapter(this, _rows);
-        _list.Adapter = _adapter;
+        if (!ReferenceEquals(_list.Adapter, _adapter)) _list.Adapter = _adapter;
 
         ApplyPalette(palette);
         Refresh();
@@ -506,21 +509,53 @@ public sealed class LibraryPage : FrameLayout
         string kw = (raw ?? string.Empty).Trim();
         if (string.Equals(kw, _keyword, StringComparison.Ordinal)) return;
         _keyword = kw;
-        Refresh();
+        ScheduleRefresh();
+    }
+
+    private const int SearchDebounceMs = 180;
+
+    private void ScheduleRefresh()
+    {
+        try
+        {
+            RemoveCallbacks(_debounceRefresh);
+            PostDelayed(_debounceRefresh, SearchDebounceMs);
+        }
+        catch
+        {
+            Refresh();
+        }
+    }
+
+    private void CancelScheduledRefresh()
+    {
+        try { RemoveCallbacks(_debounceRefresh); } catch { }
     }
 
     private void CommitKeyword()
     {
+        CancelScheduledRefresh();
         string kw = (_searchBox.Text ?? string.Empty).Trim();
         if (kw.Length == 0) return;
-        _settings?.RememberSearch(kw);
-        try { _settings?.Save(); } catch { }
+        SettingsRememberSearch(kw);
         _keyword = kw;
         Refresh();
     }
 
+    private void SettingsRememberSearch(string kw)
+    {
+        if (_settings == null) return;
+        try
+        {
+            _settings.RememberSearch(kw);
+            _settings.Save();
+        }
+        catch { }
+    }
+
     private void ClearKeyword()
     {
+        CancelScheduledRefresh();
         if (_searchBox.Text != null && _searchBox.Text!.Length > 0) _searchBox.Text = string.Empty;
         _keyword = string.Empty;
         Refresh();
@@ -528,6 +563,7 @@ public sealed class LibraryPage : FrameLayout
 
     private void ApplyHistoryKeyword(string keyword)
     {
+        CancelScheduledRefresh();
         _keyword = keyword;
         if (!string.Equals(_searchBox.Text, keyword, StringComparison.Ordinal))
             _searchBox.Text = keyword;

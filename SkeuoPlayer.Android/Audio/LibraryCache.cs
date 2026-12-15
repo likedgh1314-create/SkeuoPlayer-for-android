@@ -91,7 +91,7 @@ internal static class LibraryCache
             if (!string.IsNullOrEmpty(folder) && !Directory.Exists(folder))
                 Directory.CreateDirectory(folder);
 
-            var coverText = new Dictionary<byte[], string>();
+            var coverText = new Dictionary<string, string>(StringComparer.Ordinal);
 
             var sb = new StringBuilder(tracks.Count * 96 + 64);
             sb.Append(Header).Append('\n');
@@ -105,10 +105,12 @@ internal static class LibraryCache
                 var bytes = t.CoverBytes;
                 if (bytes != null && bytes.Length > 0 && bytes.Length <= MaxCoverBytes)
                 {
-                    if (!coverText.TryGetValue(bytes, out string b64))
+                    string key = bytes.Length.ToString(CultureInfo.InvariantCulture) + ":"
+                        + Convert.ToBase64String(bytes, 0, Math.Min(64, bytes.Length));
+                    if (!coverText.TryGetValue(key, out string b64))
                     {
                         b64 = Convert.ToBase64String(bytes);
-                        coverText[bytes] = b64;
+                        coverText[key] = b64;
                     }
                     cover = b64;
                 }

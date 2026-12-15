@@ -118,7 +118,7 @@ namespace SkeuoPlayer.Core.Metadata
                     ScanMp4Atoms(fs, childStart, payloadEnd, t);
                     fs.Position = savedPos;
                 }
-                else if (type == "\u00A9nam" || type == "\u00A9ART" || type == "\u00A9alb" || type == "covr")
+                else if (type == "\u00A9nam" || type == "\u00A9ART" || type == "\u00A9alb" || type == "\u00A9day" || type == "covr")
                 {
                     long len = payloadEnd - payloadStart;
                     if (len > 0 && len <= 16 * 1024 * 1024)

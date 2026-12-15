@@ -61,6 +61,7 @@ public class PlaybackController : IDisposable
         _timer.Tick += OnTick;
         _player.PlaybackCompleted += () =>
         {
+            _completedHandled = true;
             int gen = _loadGeneration;
             RunOnUi(() =>
             {
@@ -84,8 +85,22 @@ public class PlaybackController : IDisposable
 
     private void RunOnUi(Action action)
     {
-        if (_syncCtx != null) _syncCtx.Post(_ => action(), null);
-        else action();
+        if (action == null) return;
+        if (_syncCtx != null)
+        {
+            _syncCtx.Post(_ =>
+            {
+                try { action(); }
+                catch (ObjectDisposedException) { }
+                catch (InvalidOperationException) { }
+            }, null);
+        }
+        else
+        {
+            try { action(); }
+            catch (ObjectDisposedException) { }
+            catch (InvalidOperationException) { }
+        }
     }
 
     public async void PlayAt(int index)
@@ -159,6 +174,21 @@ public class PlaybackController : IDisposable
         }
     }
 
+    public void RebaseIndex(string? currentPath)
+    {
+        _index = -1;
+        if (_playlist.Count == 0 || string.IsNullOrEmpty(currentPath)) return;
+
+        for (int i = 0; i < _playlist.Count; i++)
+        {
+            if (string.Equals(_playlist[i].FilePath, currentPath, StringComparison.OrdinalIgnoreCase))
+            {
+                _index = i;
+                return;
+            }
+        }
+    }
+
     public void TogglePlayPause()
     {
         if (_playlist.Count == 0) return;
@@ -169,32 +199,25 @@ public class PlaybackController : IDisposable
             _player.Pause();
             _timer.Stop();
             PlayStateChanged?.Invoke(false);
+            return;
         }
-        else if (_player.IsPaused)
+
+        if (!_player.IsLoaded)
         {
-            try
-            {
-                _player.PlayOrResume();
-                _timer.Start();
-                PlayStateChanged?.Invoke(true);
-            }
-            catch (Exception ex)
-            {
-                StatusMessage?.Invoke(I18n.PlayFailed(ex.Message));
-            }
+            PlayAt(_index);
+            return;
         }
-        else
+
+        try
         {
-            try
-            {
-                _player.PlayOrResume();
-                _timer.Start();
-                PlayStateChanged?.Invoke(true);
-            }
-            catch
-            {
-                PlayAt(_index);
-            }
+            _player.PlayOrResume();
+            _timer.Start();
+            PlayStateChanged?.Invoke(true);
+        }
+        catch (Exception ex)
+        {
+            StatusMessage?.Invoke(I18n.PlayFailed(ex.Message));
+            PlayAt(_index);
         }
     }
 

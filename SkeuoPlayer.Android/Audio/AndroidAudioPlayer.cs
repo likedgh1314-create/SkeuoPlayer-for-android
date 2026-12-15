@@ -106,12 +106,20 @@ public sealed class AndroidAudioPlayer : IAudioPlayer
         mp.SetVolume(_volume, _volume);
 
         _mp = mp;
+        RequestAudioFocus();
+        try
+        {
+            mp.Start();
+        }
+        catch
+        {
+            try { mp.Release(); } catch { }
+            _mp = null;
+            throw;
+        }
         _loaded = true;
         _playing = true;
         _paused = false;
-
-        RequestAudioFocus();
-        mp.Start();
 
         onFormat(ActiveSampleRate, 16, 0, ActiveSampleRate, ActiveChannels, ActiveGain);
     }
@@ -125,8 +133,11 @@ public sealed class AndroidAudioPlayer : IAudioPlayer
 
     public void PlayOrResume()
     {
+        var mp = _mp;
+        if (mp == null) throw new InvalidOperationException("播放器尚未加载");
+
         RequestAudioFocus();
-        try { _mp?.Start(); } catch { }
+        mp.Start();
         _playing = true;
         _paused = false;
     }
@@ -158,16 +169,7 @@ public sealed class AndroidAudioPlayer : IAudioPlayer
         {
             _noisyReceiver = new NoisyReceiver(this);
             var filter = new IntentFilter(AudioManager.ActionAudioBecomingNoisy);
-            try
-            {
-
-                _context.RegisterReceiver(_noisyReceiver, filter, ReceiverFlags.NotExported);
-            }
-            catch
-            {
-
-                _context.RegisterReceiver(_noisyReceiver, filter);
-            }
+            try { _context.RegisterReceiver(_noisyReceiver, filter); } catch { }
         }
         catch
         {
@@ -185,11 +187,6 @@ public sealed class AndroidAudioPlayer : IAudioPlayer
     private void HandleBecomingNoisy()
     {
 
-        try
-        {
-            if (_playing) Pause();
-        }
-        catch { }
         try { HeadphonesUnplugged?.Invoke(); } catch { }
     }
 

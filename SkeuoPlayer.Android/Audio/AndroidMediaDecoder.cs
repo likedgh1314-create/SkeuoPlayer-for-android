@@ -1,6 +1,7 @@
 using System;
 using System.Threading;
 using Android.Media;
+using Java.Nio;
 using SkeuoPlayer.Core.Model;
 
 namespace SkeuoPlayer.Android.Audio;
@@ -102,7 +103,7 @@ public sealed class AndroidMediaDecoder : IDisposable
             var outBuf = _codec.GetOutputBuffer(outIndex);
             if (outBuf != null && info.Size > 0)
             {
-                outBuf.Order(Java.Nio.ByteOrder.LittleEndian);
+                outBuf.Order(ByteOrder.LittleEndian);
 
                 int baseOffset = info.Offset;
                 outBuf.Position(baseOffset);
