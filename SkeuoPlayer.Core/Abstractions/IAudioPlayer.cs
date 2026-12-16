@@ -20,7 +20,7 @@ public interface IAudioPlayer : IDisposable
     event Action PlaybackCompleted;
     event Action<string> PlaybackFailed;
 
-    void StartStream(string path, AudioNormalizer normalizer, FormatAppliedCallback onFormat, AudioEffectPipeline pipeline);
+    void StartStream(string path, AudioNormalizer normalizer, FormatAppliedCallback onFormat, AudioEffectPipeline pipeline, bool autoPlay = true);
     void Pause();
     void PlayOrResume();
     void Stop();

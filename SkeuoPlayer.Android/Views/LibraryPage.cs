@@ -33,7 +33,6 @@ public sealed class LibraryPage : FrameLayout
     private sealed class Row
     {
         public TrackInfo Track = null!;
-        public int QueueIndex;
     }
 
     private readonly IconButton _backButton;
@@ -69,16 +68,19 @@ public sealed class LibraryPage : FrameLayout
 
     private Category _category = Category.All;
     private SortOrder _sort = SortOrder.Title;
-    private int _currentQueueIndex = -1;
+    private string? _currentPath;
+    private string? _currentTitle;
     private bool _glassEnabled;
 
     private string _keyword = string.Empty;
 
-    public event Action<int>? TrackSelected;
+    public event Action<List<TrackInfo>, int>? TrackSelected;
 
     public event Action? BackRequested;
 
     public event Action<string>? FavoriteToggled;
+
+    public event Action<string>? AddToPlaylistRequested;
 
     public LibraryPage(Context context) : base(context)
     {
@@ -214,7 +216,9 @@ public sealed class LibraryPage : FrameLayout
         {
             int pos = e.Position;
             if (pos < 0 || pos >= _rows.Count) return;
-            TrackSelected?.Invoke(_rows[pos].QueueIndex);
+            var queue = new List<TrackInfo>(_rows.Count);
+            for (int i = 0; i < _rows.Count; i++) queue.Add(_rows[i].Track);
+            TrackSelected?.Invoke(queue, pos);
         };
         listHolder.AddView(_list, new FrameLayout.LayoutParams(
             global::Android.Views.ViewGroup.LayoutParams.MatchParent, global::Android.Views.ViewGroup.LayoutParams.MatchParent));
@@ -351,16 +355,14 @@ public sealed class LibraryPage : FrameLayout
         _adapter?.NotifyDataSetChanged();
     }
 
-    public void SyncPlayback(int queueIndex, bool playing)
+    public void SyncPlayback(string? currentPath, string? currentTitle, bool playing)
     {
-        _currentQueueIndex = queueIndex;
+        _currentPath = currentPath;
+        _currentTitle = currentTitle;
 
-        string title = string.Empty;
-        if (queueIndex >= 0 && queueIndex < _tracks.Count)
-        {
-            var t = _tracks[queueIndex];
-            title = (playing ? "▶  " : "Ⅱ  ") + t.DisplayTitle;
-        }
+        string title = string.IsNullOrEmpty(currentTitle)
+            ? string.Empty
+            : (playing ? "▶  " : "Ⅱ  ") + currentTitle;
         _nowTitle.Text = string.IsNullOrEmpty(title) ? I18n.NotPlaying() : title;
 
         _adapter?.NotifyDataSetChanged();
@@ -396,7 +398,7 @@ public sealed class LibraryPage : FrameLayout
 
             if (_keyword.Length > 0 && !MatchKeyword(t, _keyword)) continue;
 
-            _rows.Add(new Row { Track = t, QueueIndex = i });
+            _rows.Add(new Row { Track = t });
         }
 
         SortRows();
@@ -679,8 +681,10 @@ public sealed class LibraryPage : FrameLayout
         public TextView Badge = null!;
         public TextView Duration = null!;
         public IconButton Star = null!;
+        public IconButton Playlist = null!;
         public TextView AccentBar = null!;
         public EventHandler? StarClickHandler;
+        public EventHandler? PlaylistClickHandler;
     }
 
     private sealed class TrackAdapter : BaseAdapter
@@ -763,6 +767,12 @@ public sealed class LibraryPage : FrameLayout
                 durParams.RightMargin = _owner.Dp(4);
                 row.AddView(holder.Duration, durParams);
 
+                holder.Playlist = new IconButton(ctx);
+                holder.Playlist.SetIcon(IconKind.Playlist);
+                holder.Playlist.StrokePx = _owner.Dp(1.4f);
+                row.AddView(holder.Playlist, new LinearLayout.LayoutParams(
+                    _owner.Dp(32), _owner.Dp(32)));
+
                 holder.Star = new IconButton(ctx);
                 holder.Star.SetIcon(IconKind.Star);
                 holder.Star.StrokePx = _owner.Dp(1.4f);
@@ -789,7 +799,8 @@ public sealed class LibraryPage : FrameLayout
             var textMuted = pal?.TextMuted ?? RgbaColor.FromRgb(140, 140, 148);
             var accent = pal?.Accent ?? RgbaColor.FromRgb(224, 168, 74);
 
-            bool isCurrent = entry.QueueIndex == _owner._currentQueueIndex;
+            bool isCurrent = !string.IsNullOrEmpty(_owner._currentPath)
+                             && string.Equals(track.FilePath, _owner._currentPath, StringComparison.OrdinalIgnoreCase);
             bool isFav = _owner._settings?.Favorites.Contains(track.FilePath) == true;
 
             holder.Title.Text = track.DisplayTitle;
@@ -828,11 +839,16 @@ public sealed class LibraryPage : FrameLayout
             holder.Star.SetTint(isFav
                 ? Color.Argb(255, 224, 124, 48)
                 : Color.Argb(textMuted.A, textMuted.R, textMuted.G, textMuted.B));
+            holder.Playlist.SetTint(Color.Argb(textMuted.A, textMuted.R, textMuted.G, textMuted.B));
 
             holder.Star.Click -= holder.StarClickHandler;
             string path = track.FilePath;
             holder.StarClickHandler = (_, _) => _owner.FavoriteToggled?.Invoke(path);
             holder.Star.Click += holder.StarClickHandler;
+
+            holder.Playlist.Click -= holder.PlaylistClickHandler;
+            holder.PlaylistClickHandler = (_, _) => _owner.AddToPlaylistRequested?.Invoke(path);
+            holder.Playlist.Click += holder.PlaylistClickHandler;
         }
     }
 

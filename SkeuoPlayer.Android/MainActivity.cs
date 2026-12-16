@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Net;
 using Android.App;
 using Android.Content;
@@ -45,7 +46,12 @@ public class MainActivity : Activity
     private StageView? _stage;
     private LibraryPage? _libraryPage;
     private SettingsPage? _settingsPage;
+    private PlaylistsPage? _playlistsPage;
+    private AlbumsPage? _albumsPage;
     private ImageView? _glassBackdrop;
+    private FrameLayout? _contentFrame;
+    private AboutPage? _aboutPage;
+    private AboutPage? _onboardingView;
 
     private Bitmap? _lastBackdropShown;
     private LinearLayout? _contentRoot;
@@ -65,6 +71,8 @@ public class MainActivity : Activity
     private IconButton? _nextButton;
     private IconButton? _themeButton;
     private IconButton? _queueButton;
+    private IconButton? _playlistButton;
+    private IconButton? _albumButton;
     private IconButton? _stageButton;
     private IconButton? _settingsButton;
     private IconButton? _favoriteButton;
@@ -74,9 +82,11 @@ public class MainActivity : Activity
 
     private readonly List<TrackInfo> _tracks = PlaybackHost.Tracks;
 
+    private List<CustomPlaylist> _playlists = new List<CustomPlaylist>();
+
     private int _scanGeneration;
 
-    private long _lastStateSaveMs;
+    private long _lastErrorToastMs = -10000;
     private string? _restoreTrackPath;
     private long _restorePositionMs;
     private int _restoreTries;
@@ -99,6 +109,7 @@ public class MainActivity : Activity
         Current = this;
         AppSettings.SettingsDirectory = FilesDir!.AbsolutePath;
         _settings = AppSettings.Load();
+        _playlists = PlaylistStore.Load(FilesDir!.AbsolutePath);
         I18n.Current = _settings.Language;
 
         _theme = new ThemeEngine();
@@ -118,7 +129,61 @@ public class MainActivity : Activity
 
         RestorePlaybackView();
         EnsureAudioPermission();
+        ShowOnboardingIfNeeded();
     }
+
+    private void ShowOnboardingIfNeeded()
+    {
+        if (_settings == null || _settings.AboutSeen || _contentFrame == null) return;
+
+        var page = new AboutPage(this, true);
+        page.ApplyPalette(_theme?.Palette);
+        page.ApplyTopInset(StatusBarHeightPx());
+        page.CloseRequested += () =>
+        {
+            if (_settings != null)
+            {
+                _settings.AboutSeen = true;
+                try { _settings.Save(); } catch { }
+            }
+            CloseOnboarding();
+        };
+        _contentFrame.AddView(page, new FrameLayout.LayoutParams(
+            LinearLayout.LayoutParams.MatchParent, LinearLayout.LayoutParams.MatchParent));
+        _onboardingView = page;
+    }
+
+    private int StatusBarHeightPx()
+    {
+        if (Resources == null) return 0;
+        int resId = Resources.GetIdentifier("status_bar_height", "dimen", "android");
+        return resId > 0 ? Resources.GetDimensionPixelSize(resId) : 0;
+    }
+
+    private void CloseOnboarding()
+    {
+        if (_onboardingView == null) return;
+        if (_onboardingView.Parent is ViewGroup parent) parent.RemoveView(_onboardingView);
+        _onboardingView.Dispose();
+        _onboardingView = null;
+    }
+
+    private void OpenAbout()
+    {
+        if (_aboutPage == null || _theme == null) return;
+        _aboutPage.ApplyPalette(_theme.Palette);
+        _aboutPage.Relocalize();
+        _aboutPage.Visibility = ViewStates.Visible;
+        _aboutPage.BringToFront();
+    }
+
+    private void CloseAbout()
+    {
+        if (_aboutPage == null) return;
+        _aboutPage.Visibility = ViewStates.Gone;
+    }
+
+    private bool IsAboutVisible => _aboutPage?.Visibility == ViewStates.Visible;
 
     private bool HasAudioPermission =>
         CheckSelfPermission(PermMediaAudio) == Permission.Granted
@@ -182,22 +247,19 @@ public class MainActivity : Activity
         }
         else
         {
-
             LibraryCache.Invalidate(cacheDir);
-
-            if (!(_controller?.IsPlaying ?? false) && !(_controller?.IsPaused ?? false))
-                _tracks.Clear();
         }
 
-        ScanInBackground(cacheDir);
+        ScanInBackground(cacheDir, forceScan);
     }
 
-    private void ScanInBackground(string? cacheDir)
+    private void ScanInBackground(string? cacheDir, bool manual)
     {
         var mounted = _settings?.MountedFolders ?? new List<string>();
         bool folderOnly = _settings?.FolderModeOnly ?? false;
         int generation = ++_scanGeneration;
         _scanRunning = true;
+        _settingsPage?.SetScanning(true);
 
         System.Threading.Tasks.Task.Run(() =>
         {
@@ -247,53 +309,72 @@ public class MainActivity : Activity
                                          t.FilePath.StartsWith("content://media/", StringComparison.OrdinalIgnoreCase));
             }
 
-            if (generation != _scanGeneration) { _scanRunning = false; return; }
+            if (generation != _scanGeneration) return;
 
             try { LibraryCache.Save(cacheDir, collected); } catch { }
 
             RunOnUiThread(() =>
             {
-                _scanRunning = false;
                 if (generation != _scanGeneration) return;
+                _scanRunning = false;
+                _settingsPage?.SetScanning(false);
 
-                if (folderOnly)
-                {
-                    ApplyFolderOnlyResult(collected);
-                }
-                else
-                {
-                    if (collected.Count == 0)
-                    {
-                        RefreshLibraryAfterClear();
-                        return;
-                    }
-                    MergeTracks(collected, persist: true);
-                }
+                ReplaceTracks(collected);
 
                 if (_tracks.Count == 0)
                 {
                     RefreshLibraryAfterClear();
+                    if (manual) ShowToast(I18n.ScanComplete(0));
                     return;
                 }
 
                 StartAlbumArtPass();
 
                 ProbeMissingSpecs(generation);
+
+                if (manual) ShowToast(I18n.ScanComplete(_tracks.Count));
             });
         });
     }
 
-    private void ApplyFolderOnlyResult(List<TrackInfo> collected)
+    private void ReplaceTracks(List<TrackInfo> collected)
     {
-        int curIdx = _controller?.CurrentIndex ?? -1;
-        TrackInfo? cur = curIdx >= 0 && curIdx < _tracks.Count ? _tracks[curIdx] : null;
+        var cur = _controller?.CurrentTrack;
         string? curPath = cur?.FilePath;
 
-        _tracks.Clear();
-        if (cur != null && !string.IsNullOrWhiteSpace(curPath)) _tracks.Add(cur);
-        _controller?.RebaseIndex(curPath);
+        if (cur != null) _restoreApplied = true;
 
+        _tracks.Clear();
+        _controller?.ResetPlaylist(_tracks);
+        _controller?.RebaseIndex(curPath);
         MergeTracks(collected, persist: true);
+
+        if (string.IsNullOrWhiteSpace(curPath) || cur == null || _controller == null) return;
+
+        bool curPresent = false;
+        for (int i = 0; i < _tracks.Count; i++)
+        {
+            if (string.Equals(_tracks[i].FilePath, curPath, StringComparison.OrdinalIgnoreCase))
+            {
+                curPresent = true;
+                break;
+            }
+        }
+        if (!curPresent) _tracks.Add(cur);
+
+        _controller.ResetPlaylist(_tracks);
+        _controller.RebaseIndex(curPath);
+        if (_controller.CurrentIndex >= 0)
+        {
+            RestorePlaybackView();
+            var nowTrack = _controller.CurrentTrack;
+            if (nowTrack != null)
+            {
+                long dur = _controller.TotalDurationMs > 0 ? _controller.TotalDurationMs : nowTrack.DurationMs;
+                PlaybackKeepAliveService.UpdateNowPlaying(
+                    nowTrack.DisplayTitle, nowTrack.DisplayArtist, nowTrack.Album, dur, nowTrack.CoverBytes);
+            }
+        }
     }
 
     private static bool IsUnderSource(string? filePath, string? source)
@@ -342,10 +423,10 @@ public class MainActivity : Activity
                 PruneShortTracks();
                 StartAlbumArtPass();
 
-                int curIndex = _controller?.CurrentIndex ?? -1;
-                if (curIndex >= 0 && curIndex < _tracks.Count)
+                var cur = _controller?.CurrentTrack;
+                if (cur != null)
                 {
-                    UpdateTrackInfo(_tracks[curIndex]);
+                    UpdateTrackInfo(cur);
                     if (_stage != null) _stage.Invalidate();
                 }
 
@@ -469,10 +550,7 @@ public class MainActivity : Activity
         if (_codecLabel != null)
         {
 
-            TrackInfo? curTrack = null;
-            int idx = _controller?.CurrentIndex ?? -1;
-            if (idx >= 0 && idx < _tracks.Count) curTrack = _tracks[idx];
-            else if (_stage != null) curTrack = _stage.Track;
+            TrackInfo? curTrack = _controller?.CurrentTrack ?? _stage?.Track;
             _codecLabel.SetTextColor(curTrack != null && curTrack.IsHiRes
                 ? Color.Argb(255, 214, 172, 66)
                 : PC(pal.TextMuted));
@@ -489,6 +567,8 @@ public class MainActivity : Activity
 
         Color topTint = PC(pal.TextPrimary);
         if (_themeButton != null) _themeButton.SetTint(topTint);
+        if (_playlistButton != null) _playlistButton.SetTint(topTint);
+        if (_albumButton != null) _albumButton.SetTint(topTint);
         if (_queueButton != null) _queueButton.SetTint(topTint);
         if (_stageButton != null) _stageButton.SetTint(topTint);
         if (_settingsButton != null) _settingsButton.SetTint(topTint);
@@ -544,6 +624,9 @@ public class MainActivity : Activity
 
         _libraryPage?.ApplyTopInset(statusBarHeight);
         _settingsPage?.ApplyTopInset(statusBarHeight);
+        _aboutPage?.ApplyTopInset(statusBarHeight);
+        _playlistsPage?.ApplyTopInset(statusBarHeight);
+        _albumsPage?.ApplyTopInset(statusBarHeight);
     }
 
     private void ApplyGlassBackground()
@@ -554,6 +637,8 @@ public class MainActivity : Activity
         bool glassOn = _settings?.GlassEnabled ?? false;
         if (_libraryPage != null) _libraryPage.GlassEnabled = glassOn;
         if (_settingsPage != null) _settingsPage.GlassEnabled = glassOn;
+        if (_playlistsPage != null) _playlistsPage.GlassEnabled = glassOn;
+        if (_albumsPage != null) _albumsPage.GlassEnabled = glassOn;
 
         if (!glassOn)
         {
@@ -708,6 +793,7 @@ public class MainActivity : Activity
     {
         base.OnResume();
         _uiVisible = true;
+        SyncProgressUiNow();
     }
 
     protected override void OnPause()
@@ -722,6 +808,7 @@ public class MainActivity : Activity
     private Action<TrackInfo>? _hTrack;
     private Action<bool>? _hPlay;
     private Action<long, long>? _hProgress;
+    private Action<string>? _hError;
 
     private void WireControllerEvents()
     {
@@ -731,10 +818,12 @@ public class MainActivity : Activity
         _hTrack = track => RunOnUiThread(() => OnTrackChanged(track));
         _hPlay = playing => RunOnUiThread(() => OnPlayStateChanged(playing));
         _hProgress = (pos, total) => RunOnUiThread(() => OnProgress(pos, total));
+        _hError = msg => RunOnUiThread(() => ShowPlaybackError(msg));
 
         _controller.TrackChanged += _hTrack;
         _controller.PlayStateChanged += _hPlay;
         _controller.ProgressChanged += _hProgress;
+        _controller.PlaybackError += _hError;
     }
 
     private void UnwireControllerEvents()
@@ -744,10 +833,12 @@ public class MainActivity : Activity
             if (_hTrack != null) _controller.TrackChanged -= _hTrack;
             if (_hPlay != null) _controller.PlayStateChanged -= _hPlay;
             if (_hProgress != null) _controller.ProgressChanged -= _hProgress;
+            if (_hError != null) _controller.PlaybackError -= _hError;
         }
         _hTrack = null;
         _hPlay = null;
         _hProgress = null;
+        _hError = null;
     }
 
     private bool UiGone => IsFinishing || IsDestroyed;
@@ -836,11 +927,12 @@ public class MainActivity : Activity
         }
         UpdateTrackInfo(track);
         RefreshFavoriteTint();
+        if (_albumsPage != null) _albumsPage.CurrentPath = track.FilePath;
 
         if (IsLibraryVisible)
         {
             _libraryPage?.Refresh();
-            _libraryPage?.SyncPlayback(_controller?.CurrentIndex ?? -1, _controller?.IsPlaying ?? false);
+            SyncLibraryPlayback();
         }
 
         ApplyPendingRestore();
@@ -850,14 +942,14 @@ public class MainActivity : Activity
     {
         if (string.IsNullOrEmpty(_restoreTrackPath) || _controller == null) return;
 
-        int idx = _controller.CurrentIndex;
-        if (idx < 0 || idx >= _tracks.Count)
+        var cur = _controller.CurrentTrack;
+        if (cur == null)
         {
             _restoreTrackPath = null;
             _restoreTries = 0;
             return;
         }
-        if (!string.Equals(_tracks[idx].FilePath, _restoreTrackPath, StringComparison.OrdinalIgnoreCase))
+        if (!string.Equals(cur.FilePath, _restoreTrackPath, StringComparison.OrdinalIgnoreCase))
         {
             ScheduleRestoreRetry();
             return;
@@ -869,29 +961,23 @@ public class MainActivity : Activity
         }
 
         long pos = _restorePositionMs;
+        long total = _controller.TotalDurationMs;
         if (pos > 0)
         {
             try { _controller.SeekTo(pos); } catch { }
-            if (_seekBar != null) _seekBar.Progress = (int)Math.Min(int.MaxValue, pos);
-            if (_curTime != null) _curTime.Text = FormatClock(pos);
-            long total = _controller.TotalDurationMs;
-            if (_stage != null) _stage.ProgressFraction = total > 0 ? (float)pos / total : 0f;
         }
+        if (_seekBar != null)
+        {
+            int max = (int)Math.Max(0, total);
+            if (_seekBar.Max != max) _seekBar.Max = max;
+            _seekBar.Progress = (int)Math.Max(0, Math.Min(pos, max));
+        }
+        if (_curTime != null) _curTime.Text = FormatClock(pos);
+        if (_totalTime != null) _totalTime.Text = FormatClock(total);
+        if (_stage != null) _stage.ProgressFraction = total > 0 ? (float)pos / total : 0f;
 
         _restoreTrackPath = null;
         _restoreTries = 0;
-
-        if (!_restoreAutoPlay)
-        {
-            _ui.PostDelayed(() =>
-            {
-                try
-                {
-                    if (_controller != null && _controller.IsPlaying) _controller.TogglePlayPause();
-                }
-                catch { }
-            }, 300);
-        }
 
         PersistPlaybackState();
     }
@@ -922,37 +1008,89 @@ public class MainActivity : Activity
             _playButton.SetIcon(playing ? IconKind.Pause : IconKind.Play);
 
         if (IsLibraryVisible)
-            _libraryPage?.SyncPlayback(_controller?.CurrentIndex ?? -1, playing);
-
+            SyncLibraryPlayback();
     }
 
     private void OnProgress(long pos, long total)
     {
         if (UiGone) return;
-
-        long now = global::Android.OS.SystemClock.ElapsedRealtime();
-        if (now - _lastStateSaveMs >= 5000)
-        {
-            _lastStateSaveMs = now;
-            PersistPlaybackState();
-        }
-
         if (!_uiVisible) return;
 
-        if (_seekBar != null && !IsSeeking)
+        if (!IsSeeking)
         {
-            int max = (int)Math.Max(0, total);
-            if (_seekBar.Max != max) _seekBar.Max = max;
-            _seekBar.Progress = (int)Math.Max(0, pos);
+            if (_seekBar != null)
+            {
+                int max = (int)Math.Max(0, total);
+                if (_seekBar.Max != max) _seekBar.Max = max;
+                _seekBar.Progress = (int)Math.Max(0, pos);
+            }
+            if (_curTime != null) _curTime.Text = FormatClock(pos);
+            if (_stage != null)
+                _stage.ProgressFraction = total > 0 ? (float)pos / total : 0f;
         }
-        if (_curTime != null) _curTime.Text = FormatClock(pos);
         if (_totalTime != null) _totalTime.Text = FormatClock(total);
         if (_countLabel != null && _controller != null)
-            _countLabel.Text = $"{_controller.CurrentIndex + 1}/{_tracks.Count}";
-        if (_stage != null)
-            _stage.ProgressFraction = total > 0 ? (float)pos / total : 0f;
+        {
+            int qi = _controller.CurrentIndex;
+            int qn = _controller.Playlist.Count;
+            if (qi >= 0 && qn > 0) _countLabel.Text = $"{qi + 1}/{qn}";
+        }
 
         if (IsLibraryVisible) _libraryPage?.SyncProgress(pos, total);
+    }
+
+    private void SyncProgressUiNow()
+    {
+        if (_controller == null || UiGone) return;
+        long pos = _controller.GetCurrentPositionMs();
+        long total = _controller.TotalDurationMs;
+        if (!IsSeeking)
+        {
+            if (_seekBar != null && total > 0)
+            {
+                int max = (int)Math.Max(0, total);
+                if (_seekBar.Max != max) _seekBar.Max = max;
+                _seekBar.Progress = (int)Math.Max(0, pos);
+            }
+            if (_curTime != null) _curTime.Text = FormatClock(pos);
+            if (_stage != null)
+                _stage.ProgressFraction = total > 0 ? (float)pos / total : 0f;
+        }
+        if (_totalTime != null) _totalTime.Text = FormatClock(total);
+        if (_countLabel != null)
+        {
+            int qi = _controller.CurrentIndex;
+            int qn = _controller.Playlist.Count;
+            if (qi >= 0 && qn > 0) _countLabel.Text = $"{qi + 1}/{qn}";
+        }
+        if (_playButton != null)
+            _playButton.SetIcon(_controller.IsPlaying ? IconKind.Pause : IconKind.Play);
+        if (IsLibraryVisible)
+        {
+            _libraryPage?.SyncProgress(pos, total);
+            SyncLibraryPlayback();
+        }
+    }
+
+    private void SyncLibraryPlayback()
+    {
+        if (_libraryPage == null || _controller == null) return;
+        var cur = _controller.CurrentTrack;
+        _libraryPage.SyncPlayback(cur?.FilePath, cur?.DisplayTitle, _controller.IsPlaying);
+    }
+
+    private void ShowPlaybackError(string message)
+    {
+        if (UiGone || string.IsNullOrWhiteSpace(message)) return;
+        long now = global::Android.OS.SystemClock.ElapsedRealtime();
+        if (now - _lastErrorToastMs < 1500) return;
+        _lastErrorToastMs = now;
+        ShowToast(message, ToastLength.Long);
+    }
+
+    private void ShowToast(string message, ToastLength length = ToastLength.Short)
+    {
+        try { Toast.MakeText(this, message, length)?.Show(); } catch { }
     }
 
     private void RefreshLibraryAfterClear()
@@ -966,10 +1104,8 @@ public class MainActivity : Activity
     {
         if (_controller == null || _settings == null) return;
         if (!string.IsNullOrEmpty(_restoreTrackPath)) return;
-        int idx = _controller.CurrentIndex;
-        if (idx < 0 || idx >= _tracks.Count) return;
-        var track = _tracks[idx];
-        if (string.IsNullOrWhiteSpace(track.FilePath)) return;
+        var track = _controller.CurrentTrack;
+        if (track == null || string.IsNullOrWhiteSpace(track.FilePath)) return;
 
         _settings.LastTrackPath = track.FilePath;
         _settings.LastPositionMs = Math.Max(0, _controller.GetCurrentPositionMs());
@@ -995,17 +1131,15 @@ public class MainActivity : Activity
         _restoreTrackPath = path;
         _restorePositionMs = Math.Max(0, _settings.LastPositionMs);
         _restoreAutoPlay = _settings.LastWasPlaying;
-        try { _controller.PlayAt(idx); } catch { }
+        try { _controller.PlayAt(idx, _restoreAutoPlay); } catch { }
     }
 
     private void RestorePlaybackView()
     {
         if (_controller == null) return;
 
-        int idx = _controller.CurrentIndex;
-        if (idx < 0 || idx >= _tracks.Count) return;
-
-        var track = _tracks[idx];
+        var track = _controller.CurrentTrack;
+        if (track == null) return;
         if (_stage != null)
         {
             _stage.Track = track;
@@ -1028,7 +1162,8 @@ public class MainActivity : Activity
         }
         if (_curTime != null) _curTime.Text = FormatClock(pos);
         if (_totalTime != null) _totalTime.Text = FormatClock(total);
-        if (_countLabel != null) _countLabel.Text = $"{idx + 1}/{_tracks.Count}";
+        if (_countLabel != null)
+            _countLabel.Text = $"{_controller.CurrentIndex + 1}/{_controller.Playlist.Count}";
         if (_stage != null) _stage.ProgressFraction = total > 0 ? (float)pos / total : 0f;
     }
 
@@ -1056,6 +1191,7 @@ public class MainActivity : Activity
     private void BuildLayout()
     {
         var frame = new FrameLayout(this);
+        _contentFrame = frame;
 
         _glassBackdrop = new ImageView(this);
         _glassBackdrop.SetScaleType(ImageView.ScaleType.CenterCrop);
@@ -1071,13 +1207,17 @@ public class MainActivity : Activity
             LinearLayout.LayoutParams.MatchParent, LinearLayout.LayoutParams.MatchParent));
 
         _libraryPage = new LibraryPage(this) { Visibility = ViewStates.Gone };
-        _libraryPage.TrackSelected += index =>
+        _libraryPage.TrackSelected += (queue, position) =>
         {
-            _controller?.PlayAt(index);
+            if (_controller == null || queue == null || queue.Count == 0) return;
+            if (position < 0 || position >= queue.Count) return;
+            _controller.SetQueue(queue, position);
+            _controller.PlayAt(position);
             CloseLibrary();
         };
         _libraryPage.BackRequested += CloseLibrary;
         _libraryPage.FavoriteToggled += path => ToggleFavoritePath(path);
+        _libraryPage.AddToPlaylistRequested += AddTrackToPlaylistRequested;
         frame.AddView(_libraryPage, new FrameLayout.LayoutParams(
             LinearLayout.LayoutParams.MatchParent, LinearLayout.LayoutParams.MatchParent));
 
@@ -1091,7 +1231,43 @@ public class MainActivity : Activity
         _settingsPage.RemoveFolderRequested += RemoveMountedFolder;
         _settingsPage.StartSleepRequested += minutes => PlaybackHost.StartSleepTimer(minutes);
         _settingsPage.StopSleepRequested += () => PlaybackHost.StopSleepTimer();
+        _settingsPage.AboutRequested += OpenAbout;
         frame.AddView(_settingsPage, new FrameLayout.LayoutParams(
+            LinearLayout.LayoutParams.MatchParent, LinearLayout.LayoutParams.MatchParent));
+
+        _aboutPage = new AboutPage(this, false) { Visibility = ViewStates.Gone };
+        _aboutPage.CloseRequested += CloseAbout;
+        frame.AddView(_aboutPage, new FrameLayout.LayoutParams(
+            LinearLayout.LayoutParams.MatchParent, LinearLayout.LayoutParams.MatchParent));
+
+        _playlistsPage = new PlaylistsPage(this) { Visibility = ViewStates.Gone };
+        _playlistsPage.TrackSelected += (queue, position) =>
+        {
+            if (_controller == null || queue == null || queue.Count == 0) return;
+            if (position < 0 || position >= queue.Count) return;
+            _controller.SetQueue(queue, position);
+            _controller.PlayAt(position);
+            ClosePlaylists();
+        };
+        _playlistsPage.BackRequested += ClosePlaylists;
+        _playlistsPage.CreateRequested += CreatePlaylistRequested;
+        _playlistsPage.RemoveTrackRequested += RemoveTrackFromPlaylist;
+        _playlistsPage.AddTracksRequested += AddTracksToPlaylistRequested;
+        _playlistsPage.PlaylistLongPressed += ShowPlaylistMenu;
+        frame.AddView(_playlistsPage, new FrameLayout.LayoutParams(
+            LinearLayout.LayoutParams.MatchParent, LinearLayout.LayoutParams.MatchParent));
+
+        _albumsPage = new AlbumsPage(this) { Visibility = ViewStates.Gone };
+        _albumsPage.TrackSelected += (queue, position) =>
+        {
+            if (_controller == null || queue == null || queue.Count == 0) return;
+            if (position < 0 || position >= queue.Count) return;
+            _controller.SetQueue(queue, position);
+            _controller.PlayAt(position);
+            CloseAlbums();
+        };
+        _albumsPage.BackRequested += CloseAlbums;
+        frame.AddView(_albumsPage, new FrameLayout.LayoutParams(
             LinearLayout.LayoutParams.MatchParent, LinearLayout.LayoutParams.MatchParent));
 
         var topBar = new LinearLayout(this) { Orientation = LayoutOrientation.Horizontal };
@@ -1103,19 +1279,19 @@ public class MainActivity : Activity
         if (logo != null) logo = CropTransparentBitmap(logo);
         iconView.SetImageBitmap(logo);
 
-        int iconSize = (int)Dp(22);
-        var logoLp = new LinearLayout.LayoutParams(iconSize, iconSize) { MarginStart = (int)Dp(10) };
+        int iconSize = (int)Dp(26);
+        var logoLp = new LinearLayout.LayoutParams(iconSize, iconSize) { MarginStart = (int)Dp(4) };
         topBar.AddView(iconView, logoLp);
 
         var title = new TextView(this)
         {
             Text = "Skeuo Player",
-            TextSize = 18f,
+            TextSize = 21f,
             Gravity = GravityFlags.CenterVertical
         };
         var titleParams = new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WrapContent, 1f)
         {
-            MarginStart = (int)Dp(12)
+            MarginStart = (int)Dp(10)
         };
         topBar.AddView(title, titleParams);
 
@@ -1125,6 +1301,20 @@ public class MainActivity : Activity
         _queueButton.SetTint(TopTint());
         _queueButton.Click += (_, _) => OpenLibrary();
         topBar.AddView(_queueButton, TopButtonSize());
+
+        _playlistButton = new IconButton(this);
+        _playlistButton.SetIcon(IconKind.Playlist);
+        _playlistButton.StrokePx = Dp(1.4f);
+        _playlistButton.SetTint(TopTint());
+        _playlistButton.Click += (_, _) => OpenPlaylists();
+        topBar.AddView(_playlistButton, TopButtonSize());
+
+        _albumButton = new IconButton(this);
+        _albumButton.SetIcon(IconKind.Album);
+        _albumButton.StrokePx = Dp(1.4f);
+        _albumButton.SetTint(TopTint());
+        _albumButton.Click += (_, _) => OpenAlbums();
+        topBar.AddView(_albumButton, TopButtonSize());
 
         _themeButton = new IconButton(this);
         _themeButton.SetIcon(IconKind.SunMoon);
@@ -1320,9 +1510,11 @@ public class MainActivity : Activity
     {
         if (_libraryPage == null || _settings == null) return;
 
+        ClosePlaylists();
+        CloseAlbums();
         _libraryPage.GlassEnabled = _settings.GlassEnabled;
         _libraryPage.Bind(_tracks, _settings, _theme?.Palette);
-        _libraryPage.SyncPlayback(_controller?.CurrentIndex ?? -1, _controller?.IsPlaying ?? false);
+        SyncLibraryPlayback();
         if (_controller != null)
             _libraryPage.SyncProgress(_controller.GetCurrentPositionMs(), _controller.TotalDurationMs);
 
@@ -1338,6 +1530,51 @@ public class MainActivity : Activity
         _contentRoot?.Post(() => ApplyGlassBackground());
     }
 
+    private void OpenPlaylists()
+    {
+        if (_playlistsPage == null || _settings == null) return;
+
+        CloseLibrary();
+        CloseAlbums();
+        _playlistsPage.GlassEnabled = _settings.GlassEnabled;
+        _playlistsPage.NavigateToRoot();
+        _playlistsPage.Bind(_tracks, _playlists, _theme?.Palette);
+        _playlistsPage.Visibility = ViewStates.Visible;
+        _playlistsPage.BringToFront();
+    }
+
+    private void ClosePlaylists()
+    {
+        if (_playlistsPage == null) return;
+        _playlistsPage.Visibility = ViewStates.Gone;
+        _contentRoot?.Post(() => ApplyGlassBackground());
+    }
+
+    private bool IsPlaylistsVisible => _playlistsPage?.Visibility == ViewStates.Visible;
+
+    private void OpenAlbums()
+    {
+        if (_albumsPage == null || _settings == null) return;
+
+        CloseLibrary();
+        ClosePlaylists();
+        _albumsPage.GlassEnabled = _settings.GlassEnabled;
+        _albumsPage.NavigateToRoot();
+        _albumsPage.CurrentPath = _controller?.CurrentTrack?.FilePath;
+        _albumsPage.Bind(_tracks, _theme?.Palette);
+        _albumsPage.Visibility = ViewStates.Visible;
+        _albumsPage.BringToFront();
+    }
+
+    private void CloseAlbums()
+    {
+        if (_albumsPage == null) return;
+        _albumsPage.Visibility = ViewStates.Gone;
+        _contentRoot?.Post(() => ApplyGlassBackground());
+    }
+
+    private bool IsAlbumsVisible => _albumsPage?.Visibility == ViewStates.Visible;
+
     private bool IsLibraryVisible => _libraryPage?.Visibility == ViewStates.Visible;
 
     private void ToggleFavoritePath(string path)
@@ -1349,16 +1586,261 @@ public class MainActivity : Activity
 
         RefreshFavoriteTint();
         _libraryPage?.Refresh();
-        if (_controller != null)
-            _libraryPage?.SyncPlayback(_controller.CurrentIndex, _controller.IsPlaying);
+        SyncLibraryPlayback();
+    }
+
+    private void SavePlaylists()
+    {
+        try { PlaylistStore.Save(FilesDir?.AbsolutePath, _playlists); } catch { }
+    }
+
+    private void RefreshPlaylistPages()
+    {
+        if (IsPlaylistsVisible) _playlistsPage?.Bind(_tracks, _playlists, _theme?.Palette);
+        if (IsAlbumsVisible) _albumsPage?.Bind(_tracks, _theme?.Palette);
+    }
+
+    private static bool AddPathToPlaylist(CustomPlaylist playlist, string path)
+    {
+        foreach (var existing in playlist.Paths)
+        {
+            if (string.Equals(existing, path, StringComparison.OrdinalIgnoreCase)) return false;
+        }
+        playlist.Paths.Add(path);
+        return true;
+    }
+
+    private bool PlaylistNameExists(string name, CustomPlaylist? exclude)
+    {
+        foreach (var existing in _playlists)
+        {
+            if (existing == null) continue;
+            if (exclude != null && ReferenceEquals(existing, exclude)) continue;
+            if (string.Equals((existing.Name ?? string.Empty).Trim(), name, StringComparison.OrdinalIgnoreCase))
+                return true;
+        }
+        return false;
+    }
+
+    private void PromptPlaylistName(string title, string current, Action<string> onDone, CustomPlaylist? exclude = null)
+    {
+        var input = new EditText(this) { Text = current };
+        new AlertDialog.Builder(this)
+            .SetTitle(title)
+            .SetView(input)
+            .SetPositiveButton(I18n.Pick(), (_, _) =>
+            {
+                var name = (input.Text ?? string.Empty).Trim();
+                if (name.Length == 0) return;
+                if (PlaylistNameExists(name, exclude))
+                {
+                    ShowToast(I18n.PlaylistNameDuplicate());
+                    PromptPlaylistName(title, name, onDone, exclude);
+                    return;
+                }
+                onDone(name);
+            })
+            .SetNegativeButton(I18n.Cancel(), (_, _) => { })
+            .Create().Show();
+    }
+
+    private void CreatePlaylistRequested()
+    {
+        PromptPlaylistName(I18n.NewPlaylist(), string.Empty, name =>
+        {
+            var playlist = new CustomPlaylist
+            {
+                Id = PlaylistStore.NewId(),
+                Name = name,
+                CreatedUtcTicks = DateTime.UtcNow.Ticks
+            };
+            _playlists.Add(playlist);
+            SavePlaylists();
+            RefreshPlaylistPages();
+        });
+    }
+
+    private void RenamePlaylistRequested(CustomPlaylist playlist)
+    {
+        if (playlist == null) return;
+        PromptPlaylistName(I18n.RenamePlaylist(), playlist.Name, name =>
+        {
+            playlist.Name = name;
+            SavePlaylists();
+            RefreshPlaylistPages();
+        }, playlist);
+    }
+
+    private void DeletePlaylistRequested(CustomPlaylist playlist)
+    {
+        if (playlist == null) return;
+        new AlertDialog.Builder(this)
+            .SetMessage(I18n.DeletePlaylistConfirm())
+            .SetPositiveButton(I18n.DeletePlaylist(), (_, _) =>
+            {
+                _playlists.Remove(playlist);
+                SavePlaylists();
+                RefreshPlaylistPages();
+            })
+            .SetNegativeButton(I18n.Cancel(), (_, _) => { })
+            .Create().Show();
+    }
+
+    private void RemoveTrackFromPlaylist(CustomPlaylist playlist, string path)
+    {
+        if (playlist == null || string.IsNullOrWhiteSpace(path)) return;
+        playlist.Paths.RemoveAll(p => string.Equals(p, path, StringComparison.OrdinalIgnoreCase));
+        SavePlaylists();
+        RefreshPlaylistPages();
+    }
+
+    private void ShowPlaylistMenu(CustomPlaylist playlist)
+    {
+        if (playlist == null) return;
+        string[] labels = { I18n.RenamePlaylist(), I18n.DeletePlaylist() };
+        new AlertDialog.Builder(this)
+            .SetItems(labels, (_, e) =>
+            {
+                if (e.Which == 0) RenamePlaylistRequested(playlist);
+                else DeletePlaylistRequested(playlist);
+            })
+            .Create().Show();
+    }
+
+    private void AddTracksToPlaylistRequested(CustomPlaylist playlist)
+    {
+        if (playlist == null) return;
+
+        var candidates = new List<TrackInfo>();
+        foreach (var track in _tracks)
+        {
+            if (track == null || string.IsNullOrWhiteSpace(track.FilePath)) continue;
+            candidates.Add(track);
+        }
+        if (candidates.Count == 0) return;
+
+        var labels = new Java.Lang.ICharSequence[candidates.Count];
+        var states = new bool[candidates.Count];
+        for (int i = 0; i < candidates.Count; i++)
+        {
+            var track = candidates[i];
+            string title = track.DisplayTitle;
+            string artist = track.DisplayArtist;
+            labels[i] = new Java.Lang.String(string.IsNullOrWhiteSpace(artist) ? title : title + " - " + artist);
+            states[i] = PlaylistHasPath(playlist, track.FilePath);
+        }
+
+        new AlertDialog.Builder(this)
+            .SetTitle(I18n.AddTracks())
+            .SetMultiChoiceItems(labels, states, (_, e) =>
+            {
+                if (e.Which >= 0 && e.Which < states.Length) states[e.Which] = e.IsChecked;
+            })
+            .SetPositiveButton(I18n.Pick(), (_, _) =>
+            {
+                bool changed = false;
+                for (int i = 0; i < candidates.Count; i++)
+                {
+                    string path = candidates[i].FilePath;
+                    bool has = PlaylistHasPath(playlist, path);
+                    if (states[i] && !has)
+                    {
+                        playlist.Paths.Add(path);
+                        changed = true;
+                    }
+                    else if (!states[i] && has)
+                    {
+                        playlist.Paths.RemoveAll(p => string.Equals(p, path, StringComparison.OrdinalIgnoreCase));
+                        changed = true;
+                    }
+                }
+                if (!changed) return;
+                SavePlaylists();
+                RefreshPlaylistPages();
+            })
+            .SetNegativeButton(I18n.Cancel(), (_, _) => { })
+            .Create().Show();
+    }
+
+    private static bool PlaylistHasPath(CustomPlaylist playlist, string path)
+    {
+        foreach (var existing in playlist.Paths)
+        {
+            if (string.Equals(existing, path, StringComparison.OrdinalIgnoreCase)) return true;
+        }
+        return false;
+    }
+
+    private void AddTrackToPlaylistRequested(string path)
+    {
+        if (string.IsNullOrWhiteSpace(path)) return;
+
+        var names = _playlists.Select(p => p.Name).ToList();
+        names.Add(I18n.NewPlaylist());
+
+        new AlertDialog.Builder(this)
+            .SetTitle(I18n.AddToPlaylist())
+            .SetItems(names.ToArray(), (_, e) =>
+            {
+                if (e.Which < _playlists.Count)
+                {
+                    var playlist = _playlists[e.Which];
+                    AddPathToPlaylist(playlist, path);
+                    SavePlaylists();
+                    RefreshPlaylistPages();
+                    return;
+                }
+
+                PromptPlaylistName(I18n.NewPlaylist(), string.Empty, name =>
+                {
+                    var playlist = new CustomPlaylist
+                    {
+                        Id = PlaylistStore.NewId(),
+                        Name = name,
+                        CreatedUtcTicks = DateTime.UtcNow.Ticks
+                    };
+                    AddPathToPlaylist(playlist, path);
+                    _playlists.Add(playlist);
+                    SavePlaylists();
+                    RefreshPlaylistPages();
+                });
+            })
+            .Create().Show();
     }
 
     public override void OnBackPressed()
     {
 
+        if (_onboardingView != null)
+        {
+            if (_settings != null)
+            {
+                _settings.AboutSeen = true;
+                try { _settings.Save(); } catch { }
+            }
+            CloseOnboarding();
+            return;
+        }
+
+        if (IsAboutVisible)
+        {
+            CloseAbout();
+            return;
+        }
+
         if (IsSettingsVisible)
         {
             CloseSettings();
+            return;
+        }
+        if (IsPlaylistsVisible)
+        {
+            if (_playlistsPage?.NavigateBack() != true) ClosePlaylists();
+            return;
+        }
+        if (IsAlbumsVisible)
+        {
+            if (_albumsPage?.NavigateBack() != true) CloseAlbums();
             return;
         }
         if (IsLibraryVisible)
@@ -1430,7 +1912,10 @@ public class MainActivity : Activity
 
         I18n.Current = _settings.Language;
         _settingsPage?.Relocalize();
+        _aboutPage?.Relocalize();
         _libraryPage?.Relocalize();
+        _playlistsPage?.Relocalize();
+        _albumsPage?.Relocalize();
 
         ApplyTheme();
         ApplyGlassBackground();
@@ -1541,10 +2026,7 @@ public class MainActivity : Activity
 
     private string? CurrentTrackPath()
     {
-        if (_controller == null) return null;
-        int i = _controller.CurrentIndex;
-        if (i < 0 || i >= _tracks.Count) return null;
-        return _tracks[i].FilePath;
+        return _controller?.CurrentTrack?.FilePath;
     }
 
     private void ToggleFavorite()

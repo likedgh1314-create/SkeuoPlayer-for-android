@@ -525,6 +525,36 @@ namespace SkeuoPlayer.Core.Theme
             }
         }
 
+        public static string ScanningState()
+        {
+            switch (Current)
+            {
+                case AppLanguage.EnUs: return "Scanning...";
+                case AppLanguage.JaJp: return "スキャン中...";
+                default: return "正在扫描…";
+            }
+        }
+
+        public static string ScanComplete(int count)
+        {
+            switch (Current)
+            {
+                case AppLanguage.EnUs: return $"Scan complete: {count} track(s)";
+                case AppLanguage.JaJp: return $"スキャン完了：{count} 曲";
+                default: return $"扫描完成：共 {count} 首";
+            }
+        }
+
+        public static string FolderOnlyNeedFolder()
+        {
+            switch (Current)
+            {
+                case AppLanguage.EnUs: return "Add and mount a folder before enabling folder-only scan";
+                case AppLanguage.JaJp: return "「マウントフォルダのみ」を有効にする前にフォルダを追加してください";
+                default: return "请先添加并挂载文件夹，再开启仅扫描挂载文件夹";
+            }
+        }
+
         public static string GlassToggle()
         {
             switch (Current)
@@ -655,13 +685,86 @@ namespace SkeuoPlayer.Core.Theme
             }
         }
 
-        public static string AboutDesc()
+        public static string CloseButton()
         {
             switch (Current)
             {
-                case AppLanguage.EnUs: return "Native .NET for Android skeuomorphic player · Canvas-drawn UI";
-                case AppLanguage.JaJp: return "純 .NET for Android ネイティブ擬似播放器 · Canvas 自描 UI";
-                default: return "纯 .NET for Android 原生拟物播放器 · Canvas 自绘界面";
+                case AppLanguage.EnUs: return "Close";
+                case AppLanguage.JaJp: return "閉じる";
+                default: return "关闭";
+            }
+        }
+
+        public static string AboutUrlLabel()
+        {
+            switch (Current)
+            {
+                case AppLanguage.EnUs: return "Project address";
+                case AppLanguage.JaJp: return "プロジェクトURL";
+                default: return "项目地址";
+            }
+        }
+
+        public static string AboutEntry()
+        {
+            switch (Current)
+            {
+                case AppLanguage.EnUs: return "About this app";
+                case AppLanguage.JaJp: return "このアプリについて";
+                default: return "关于本应用";
+            }
+        }
+
+        public static string AboutEntrySub()
+        {
+            switch (Current)
+            {
+                case AppLanguage.EnUs: return "Project address, usage, icons, permissions and copyright";
+                case AppLanguage.JaJp: return "プロジェクトURL、使い方、アイコン、権限、著作権";
+                default: return "项目地址、用法、图标含义、权限说明与版权";
+            }
+        }
+
+        public static string AboutUrl() =>
+            "https://github.com/likedgh1314-create/SkeuoPlayer-for-android/releases";
+
+        public static string AboutUsage()
+        {
+            switch (Current)
+            {
+                case AppLanguage.EnUs: return "Usage: add a music folder and scan it in Settings, then pick tracks from Library, Playlists or Albums. Use the bottom bar to play, pause, switch tracks, repeat and shuffle; the notification shade also controls playback.";
+                case AppLanguage.JaJp: return "使い方：設定で音楽フォルダを追加してスキャンし、ライブラリ、プレイリスト、アルバムから曲を選びます。下部バーで再生、一時停止、曲切替、リピート、シャッフルを操作し、通知欄からも再生を制御できます。";
+                default: return "用法：在设置中添加音乐目录并扫描，然后在曲库、歌单或专辑中选择曲目；底部按钮控制播放、暂停、切歌、循环与随机，通知栏也可以控制播放。";
+            }
+        }
+
+        public static string AboutIcons()
+        {
+            switch (Current)
+            {
+                case AppLanguage.EnUs: return "Icon meanings:\nList: open library and current queue\nPlaylist: manage custom playlists\nAlbum: browse tracks by album\nSun/Moon: switch light and dark theme\nStage: switch Default, CD, Cassette and Vinyl skin\nGear: open Settings\nRepeat list: repeat all; repeat one: repeat the current track; shuffle: play tracks randomly\nPrev/Next: switch tracks; Play/Pause: start or resume playback\nStar: favorite or unfavorite a track";
+                case AppLanguage.JaJp: return "アイコンの意味：\nリスト：ライブラリと現在のキューを開く\nプレイリスト：カスタムプレイリストを管理\nアルバム：アルバム別に曲を閲覧\n太陽/月：ライト/ダークテーマ切替\nステージ：デフォルト/CD/カセット/レコード外観を切替\n歯車：設定を開く\nリピートリスト：全体リピート；リピートワン：1曲リピート；シャッフル：ランダム再生\n前/次：曲を切替；再生/一時停止：再生開始または再開\n星：お気に入り登録/解除";
+                default: return "图标含义：\n列表：打开音乐库与当前队列\n歌单：管理自定义歌单\n专辑：按专辑浏览曲目\n太阳/月亮：切换浅色与深色主题\n舞台：切换默认、CD、磁带、黑胶外观\n齿轮：进入设置\n循环列表：列表循环；单曲循环：单曲重复；随机：随机播放\n上一首/下一首：切换曲目；播放/暂停：开始或继续播放\n星形：收藏或取消收藏";
+            }
+        }
+
+        public static string AboutPermissions()
+        {
+            switch (Current)
+            {
+                case AppLanguage.EnUs: return "Permissions: read audio files to scan your library; notifications for background playback and media controls; foreground service, wake lock and battery-optimization exemption keep playback running in the background. Required permissions may be updated as development continues.";
+                case AppLanguage.JaJp: return "権限：音楽ライブラリを読み取るためにオーディオを読み込みます。通知はバックグラウンド再生とメディア制御に使用します。フォアグラウンドサービス、ウェイクロック、電池最適化の除外はバックグラウンド再生を維持するために使用します。今後の開発に合わせて必要な権限は更新されます。";
+                default: return "权限说明：读取音频用于扫描本机曲库；通知权限用于后台播放与媒体控制；前台服务、唤醒锁与电池优化权限用于保持后台播放。所需权限会随后续开发实时更新。";
+            }
+        }
+
+        public static string AboutCopyright()
+        {
+            switch (Current)
+            {
+                case AppLanguage.EnUs: return "Copyright © 小猪TV🐖. This app is open-source software written in pure C#. If you like it, please support me on GitHub.";
+                case AppLanguage.JaJp: return "© 小猪TV🐖 開発者 全著作権所有。本アプリは純 C# で開発されたオープンソースソフトウェアです。気に入りましたら、GitHub での支援をお願いします。";
+                default: return "开发者「小猪TV🐖」版权所有。本 App 为纯 C# 语言开发的开源软件，如果你喜欢，欢迎在 GitHub 打赏支持我。";
             }
         }
 
@@ -834,6 +937,217 @@ namespace SkeuoPlayer.Core.Theme
                 case AppLanguage.EnUs: return "Pause";
                 case AppLanguage.JaJp: return "一時停止";
                 default: return "暂停";
+            }
+        }
+
+        public static string ActionStop()
+        {
+            switch (Current)
+            {
+                case AppLanguage.EnUs: return "Stop";
+                case AppLanguage.JaJp: return "停止";
+                default: return "停止";
+            }
+        }
+
+        public static string PlaylistsTitle()
+        {
+            switch (Current)
+            {
+                case AppLanguage.EnUs: return "Playlists";
+                case AppLanguage.JaJp: return "プレイリスト";
+                default: return "歌单";
+            }
+        }
+
+        public static string AlbumsTitle()
+        {
+            switch (Current)
+            {
+                case AppLanguage.EnUs: return "Albums";
+                case AppLanguage.JaJp: return "アルバム";
+                default: return "专辑";
+            }
+        }
+
+        public static string PlaylistsTitleWithCount(int count)
+        {
+            switch (Current)
+            {
+                case AppLanguage.EnUs: return $"Playlists · {count}";
+                case AppLanguage.JaJp: return $"プレイリスト · {count}";
+                default: return $"歌单 · {count}";
+            }
+        }
+
+        public static string AlbumsTitleWithCount(int count)
+        {
+            switch (Current)
+            {
+                case AppLanguage.EnUs: return $"Albums · {count}";
+                case AppLanguage.JaJp: return $"アルバム · {count}";
+                default: return $"专辑 · {count}";
+            }
+        }
+
+        public static string AddTracks()
+        {
+            switch (Current)
+            {
+                case AppLanguage.EnUs: return "Add tracks";
+                case AppLanguage.JaJp: return "曲を追加";
+                default: return "添加曲目";
+            }
+        }
+
+        public static string PlaylistNameDuplicate()
+        {
+            switch (Current)
+            {
+                case AppLanguage.EnUs: return "Playlist name already exists";
+                case AppLanguage.JaJp: return "同じ名前のプレイリストが既にあります";
+                default: return "已存在同名歌单";
+            }
+        }
+
+        public static string SortCreated()
+        {
+            switch (Current)
+            {
+                case AppLanguage.EnUs: return "Created";
+                case AppLanguage.JaJp: return "作成日";
+                default: return "创建时间";
+            }
+        }
+
+        public static string SortTrackCount()
+        {
+            switch (Current)
+            {
+                case AppLanguage.EnUs: return "Tracks";
+                case AppLanguage.JaJp: return "曲数";
+                default: return "曲目数";
+            }
+        }
+
+        public static string NewPlaylist()
+        {
+            switch (Current)
+            {
+                case AppLanguage.EnUs: return "New playlist";
+                case AppLanguage.JaJp: return "新規プレイリスト";
+                default: return "新建歌单";
+            }
+        }
+
+        public static string RenamePlaylist()
+        {
+            switch (Current)
+            {
+                case AppLanguage.EnUs: return "Rename";
+                case AppLanguage.JaJp: return "名前変更";
+                default: return "重命名";
+            }
+        }
+
+        public static string DeletePlaylist()
+        {
+            switch (Current)
+            {
+                case AppLanguage.EnUs: return "Delete";
+                case AppLanguage.JaJp: return "削除";
+                default: return "删除";
+            }
+        }
+
+        public static string AddToPlaylist()
+        {
+            switch (Current)
+            {
+                case AppLanguage.EnUs: return "Add to playlist";
+                case AppLanguage.JaJp: return "プレイリストに追加";
+                default: return "加入歌单";
+            }
+        }
+
+        public static string PlaylistNameHint()
+        {
+            switch (Current)
+            {
+                case AppLanguage.EnUs: return "Playlist name";
+                case AppLanguage.JaJp: return "プレイリスト名";
+                default: return "歌单名称";
+            }
+        }
+
+        public static string EmptyPlaylists()
+        {
+            switch (Current)
+            {
+                case AppLanguage.EnUs: return "No playlists yet\nCreate one from all music";
+                case AppLanguage.JaJp: return "プレイリストはまだありません\nすべての曲から作成できます";
+                default: return "还没有自定义歌单\n从全部音乐中选择曲目创建";
+            }
+        }
+
+        public static string EmptyPlaylistTracks()
+        {
+            switch (Current)
+            {
+                case AppLanguage.EnUs: return "No tracks in this playlist\nAdd from all music";
+                case AppLanguage.JaJp: return "このプレイリストに曲がありません\nすべての曲から追加できます";
+                default: return "这个歌单里还没有曲目\n从全部音乐中加入";
+            }
+        }
+
+        public static string EmptyAlbums()
+        {
+            switch (Current)
+            {
+                case AppLanguage.EnUs: return "No albums found";
+                case AppLanguage.JaJp: return "アルバムが見つかりません";
+                default: return "没有找到专辑";
+            }
+        }
+
+        public static string UnknownAlbum()
+        {
+            switch (Current)
+            {
+                case AppLanguage.EnUs: return "Unknown Album";
+                case AppLanguage.JaJp: return "不明なアルバム";
+                default: return "未知专辑";
+            }
+        }
+
+        public static string DeletePlaylistConfirm()
+        {
+            switch (Current)
+            {
+                case AppLanguage.EnUs: return "Delete this playlist?";
+                case AppLanguage.JaJp: return "このプレイリストを削除しますか？";
+                default: return "确定删除这个歌单吗？";
+            }
+        }
+
+        public static string RemoveFromPlaylist()
+        {
+            switch (Current)
+            {
+                case AppLanguage.EnUs: return "Remove";
+                case AppLanguage.JaJp: return "削除";
+                default: return "移除";
+            }
+        }
+
+        public static string AlbumInfo(int trackCount, int year)
+        {
+            string yearText = year > 0 ? year.ToString() : "—";
+            switch (Current)
+            {
+                case AppLanguage.EnUs: return $"{trackCount} tracks · {yearText}";
+                case AppLanguage.JaJp: return $"{trackCount} 曲 · {yearText}";
+                default: return $"{trackCount} 首 · {yearText}";
             }
         }
 

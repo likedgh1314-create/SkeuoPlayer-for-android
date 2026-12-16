@@ -153,7 +153,6 @@ public sealed class PlaybackKeepAliveService : Service
 
     public override void OnTaskRemoved(Intent? rootIntent)
     {
-        PlaybackHost.PersistState();
         try { PlaybackHost.Shutdown(this); } catch { }
         base.OnTaskRemoved(rootIntent);
     }
@@ -221,7 +220,7 @@ public sealed class PlaybackKeepAliveService : Service
         builder.SetContentTitle(title)
                .SetContentText(text)
                .SetSmallIcon(Resource.Drawable.ic_stat_player)
-               .SetOngoing(true)
+               .SetOngoing(_playing)
                .SetOnlyAlertOnce(true);
 
         var large = CoverBitmap(_cover);
@@ -239,6 +238,9 @@ public sealed class PlaybackKeepAliveService : Service
 
         builder.AddAction(Resource.Drawable.ic_repeat,
             I18n.ModeCycleAction(), BuildActionPendingIntent(ActionRepeatMode, 4));
+
+        builder.AddAction(Resource.Drawable.ic_stop,
+            I18n.ActionStop(), BuildActionPendingIntent(ActionStop, 5));
 
         try
         {

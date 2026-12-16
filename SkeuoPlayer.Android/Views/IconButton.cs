@@ -29,7 +29,11 @@ public enum IconKind
 
     LoopOne,
 
-    ShuffleSony
+    ShuffleSony,
+
+    Playlist,
+
+    Album
 }
 
 public sealed class IconButton : View
@@ -170,6 +174,12 @@ public sealed class IconButton : View
                 break;
             case IconKind.LoopOne:
                 DrawSonyLoopTrack(canvas, left, top, size, mirrored: true, oneMark: true);
+                break;
+            case IconKind.Playlist:
+                DrawPlaylist(canvas, left, top, size);
+                break;
+            case IconKind.Album:
+                DrawAlbum(canvas, left, top, size);
                 break;
         }
     }
@@ -473,5 +483,42 @@ public sealed class IconButton : View
             canvas.DrawCircle(dotX, rowY, dotR, _fillPaint);
             canvas.DrawLine(lineStart, rowY, lineStart + len, rowY, _paint);
         }
+    }
+
+    private void DrawPlaylist(Canvas canvas, float x, float y, float s)
+    {
+        float l = x + s * 0.18f;
+        float r = x + s * 0.82f;
+        float t = y + s * 0.16f;
+        float b = y + s * 0.84f;
+        float cr = s * 0.13f;
+
+        var rect = new RectF(l, t, r, b);
+        canvas.DrawRoundRect(rect, cr, cr, _paint);
+
+        float lineStart = l + s * 0.14f;
+        float lineEnd = r - s * 0.14f;
+        for (int i = 0; i < 3; i++)
+        {
+            float rowY = t + s * (0.24f + i * 0.18f);
+            canvas.DrawLine(lineStart, rowY, lineEnd, rowY, _paint);
+        }
+    }
+
+    private void DrawAlbum(Canvas canvas, float x, float y, float s)
+    {
+        float l = x + s * 0.18f;
+        float r = x + s * 0.82f;
+        float t = y + s * 0.16f;
+        float b = y + s * 0.84f;
+        float cr = s * 0.14f;
+
+        var rect = new RectF(l, t, r, b);
+        canvas.DrawRoundRect(rect, cr, cr, _paint);
+
+        float cx = x + s * 0.50f;
+        float cy = y + s * 0.50f;
+        canvas.DrawCircle(cx, cy, s * 0.17f, _paint);
+        canvas.DrawCircle(cx, cy, Math.Max(1.6f, s * 0.045f), _fillPaint);
     }
 }

@@ -18,6 +18,7 @@ public sealed class AndroidAudioPlayer : IAudioPlayer
     private bool _playing;
     private bool _paused;
     private bool _disposed;
+    private long _pendingSeekMs = -1;
     private float _volume = 0.85f;
     private AudioManager? _audioManager;
     private AudioFocusChangeListener? _focusListener;
@@ -64,7 +65,7 @@ public sealed class AndroidAudioPlayer : IAudioPlayer
 
     public event Action? FocusGained;
 
-    public void StartStream(string path, AudioNormalizer normalizer, FormatAppliedCallback onFormat, AudioEffectPipeline pipeline)
+    public void StartStream(string path, AudioNormalizer normalizer, FormatAppliedCallback onFormat, AudioEffectPipeline pipeline, bool autoPlay = true)
     {
         Stop();
 
@@ -105,23 +106,100 @@ public sealed class AndroidAudioPlayer : IAudioPlayer
         mp.Error += OnError;
         mp.SetVolume(_volume, _volume);
 
+        int srcRate, srcBits, srcBr, srcCh;
+        ProbeSourceFormat(path, out srcRate, out srcBits, out srcBr, out srcCh);
+        int outRate = srcRate > 0 ? srcRate : 44100;
+        ActiveSampleRate = outRate;
+        ActiveChannels = srcCh > 0 ? srcCh : 2;
+
         _mp = mp;
-        RequestAudioFocus();
+        _pendingSeekMs = -1;
+        if (autoPlay)
+        {
+            RequestAudioFocus();
+            try
+            {
+                mp.Start();
+            }
+            catch
+            {
+                try { mp.Release(); } catch { }
+                _mp = null;
+                throw;
+            }
+            _loaded = true;
+            _playing = true;
+            _paused = false;
+        }
+        else
+        {
+            _loaded = true;
+            _playing = false;
+            _paused = true;
+        }
+
+        onFormat(srcRate, srcBits, srcBr, outRate, ActiveChannels, ActiveGain);
+    }
+
+    private void ProbeSourceFormat(string path, out int sampleRate, out int bits, out int bitrateKbps, out int channels)
+    {
+        sampleRate = 0;
+        bits = 0;
+        bitrateKbps = 0;
+        channels = 0;
+        MediaExtractor? extractor = null;
         try
         {
-            mp.Start();
+            extractor = new MediaExtractor();
+            if (IsContentUri(path) && _context != null)
+            {
+                var uri = Uri.Parse(path);
+                if (uri == null) return;
+                extractor.SetDataSource(_context, uri, null);
+            }
+            else
+            {
+                extractor.SetDataSource(path);
+            }
+
+            int count = extractor.TrackCount;
+            for (int i = 0; i < count; i++)
+            {
+                var fmt = extractor.GetTrackFormat(i);
+                if (fmt == null) continue;
+                string mime = fmt.GetString(MediaFormat.KeyMime) ?? string.Empty;
+                if (!mime.StartsWith("audio/", StringComparison.OrdinalIgnoreCase)) continue;
+
+                if (fmt.ContainsKey(MediaFormat.KeySampleRate))
+                {
+                    int sr = fmt.GetInteger(MediaFormat.KeySampleRate);
+                    if (sr > 0) sampleRate = sr;
+                }
+                if (fmt.ContainsKey(MediaFormat.KeyChannelCount))
+                {
+                    int ch = fmt.GetInteger(MediaFormat.KeyChannelCount);
+                    if (ch > 0) channels = ch;
+                }
+                if (fmt.ContainsKey(MediaFormat.KeyBitRate))
+                {
+                    int br = fmt.GetInteger(MediaFormat.KeyBitRate);
+                    if (br > 0) bitrateKbps = br / 1000;
+                }
+                if (fmt.ContainsKey("bits-per-sample"))
+                {
+                    int b = fmt.GetInteger("bits-per-sample");
+                    if (b > 0) bits = b;
+                }
+                break;
+            }
         }
         catch
         {
-            try { mp.Release(); } catch { }
-            _mp = null;
-            throw;
         }
-        _loaded = true;
-        _playing = true;
-        _paused = false;
-
-        onFormat(ActiveSampleRate, 16, 0, ActiveSampleRate, ActiveChannels, ActiveGain);
+        finally
+        {
+            try { extractor?.Release(); } catch { }
+        }
     }
 
     public void Pause()
@@ -149,16 +227,35 @@ public sealed class AndroidAudioPlayer : IAudioPlayer
         _loaded = false;
         _playing = false;
         _paused = false;
+        _pendingSeekMs = -1;
     }
 
     public void SeekMs(long ms)
     {
-        try { _mp?.SeekTo((int)Math.Max(0, ms)); } catch { }
+        if (_mp == null) return;
+        long target = Math.Max(0, ms);
+        _pendingSeekMs = target;
+        try { _mp.SeekTo((int)Math.Min(int.MaxValue, target)); }
+        catch { _pendingSeekMs = -1; }
     }
 
     public long GetPositionMs()
     {
-        try { return _mp?.CurrentPosition ?? 0; }
+        try
+        {
+            long pos = _mp?.CurrentPosition ?? 0;
+            if (_pendingSeekMs >= 0)
+            {
+                long tolerance = _playing ? 1500 : 200;
+                if (Math.Abs(pos - _pendingSeekMs) <= tolerance)
+                {
+                    _pendingSeekMs = -1;
+                    return pos;
+                }
+                if (!_playing) return _pendingSeekMs;
+            }
+            return pos;
+        }
         catch { return 0; }
     }
 
@@ -255,6 +352,7 @@ public sealed class AndroidAudioPlayer : IAudioPlayer
         _loaded = false;
         _playing = false;
         _paused = false;
+        _pendingSeekMs = -1;
         PlaybackCompleted?.Invoke();
     }
 
@@ -263,12 +361,14 @@ public sealed class AndroidAudioPlayer : IAudioPlayer
         _loaded = false;
         _playing = false;
         _paused = false;
+        _pendingSeekMs = -1;
         PlaybackFailed?.Invoke("MediaPlayer 播放失败");
     }
 
     private void ReleasePlayer()
     {
         if (_mp == null) return;
+        _pendingSeekMs = -1;
         try { _mp.Completion -= OnCompletion; } catch { }
         try { _mp.Error -= OnError; } catch { }
         try { _mp.Stop(); } catch { }

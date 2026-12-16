@@ -18,7 +18,7 @@ public sealed class StubAudioPlayer : IAudioPlayer
     public event Action PlaybackCompleted { add { } remove { } }
     public event Action<string> PlaybackFailed { add { } remove { } }
 
-    public void StartStream(string path, AudioNormalizer normalizer, FormatAppliedCallback onFormat, AudioEffectPipeline pipeline) { }
+    public void StartStream(string path, AudioNormalizer normalizer, FormatAppliedCallback onFormat, AudioEffectPipeline pipeline, bool autoPlay = true) { }
     public void Pause() { }
     public void PlayOrResume() { }
     public void Stop() { }

@@ -32,6 +32,8 @@ public sealed class AppSettings
 
     public List<string> MountedFolders { get; } = new List<string>();
 
+    public bool AboutSeen { get; set; }
+
     public const int MaxSearchHistory = 12;
 
     public void RememberSearch(string keyword)
@@ -155,6 +157,9 @@ public sealed class AppSettings
                         case "LastPlaying":
                             if (bool.TryParse(val, out bool lastPlay)) s.LastWasPlaying = lastPlay;
                             break;
+                        case "AboutSeen":
+                            if (bool.TryParse(val, out bool aboutSeen)) s.AboutSeen = aboutSeen;
+                            break;
                         case "MountedFolder":
                             string mf = val.Trim();
                             if (mf.Length > 0 && folderSeen.Add(mf)) s.MountedFolders.Add(mf);
@@ -208,6 +213,7 @@ public sealed class AppSettings
                 sb.Append("LastTrack=").Append(LastTrackPath ?? string.Empty).Append('\n');
                 sb.Append("LastPositionMs=").Append(LastPositionMs.ToString(CultureInfo.InvariantCulture)).Append('\n');
                 sb.Append("LastPlaying=").Append(LastWasPlaying ? "true" : "false").Append('\n');
+                sb.Append("AboutSeen=").Append(AboutSeen ? "true" : "false").Append('\n');
 
                 var folderSeen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
                 foreach (string f in MountedFolders)

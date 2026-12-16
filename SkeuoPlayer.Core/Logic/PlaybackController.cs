@@ -11,7 +11,7 @@ namespace SkeuoPlayer.Core.Logic;
 
 public class PlaybackController : IDisposable
 {
-    private readonly List<TrackInfo> _playlist;
+    private List<TrackInfo> _playlist;
     private readonly AudioNormalizer _normalizer;
     private readonly MutualAudioEffectCoordinator _effectCoordinator;
     private readonly AudioEffectPipeline _effectPipeline;
@@ -27,6 +27,8 @@ public class PlaybackController : IDisposable
 
     public PlayMode Mode { get; set; } = PlayMode.RepeatAll;
     public int CurrentIndex => _index;
+    public IReadOnlyList<TrackInfo> Playlist => _playlist;
+    public TrackInfo CurrentTrack => _index >= 0 && _index < _playlist.Count ? _playlist[_index] : null;
     public bool IsPlaying => _player.IsPlaying;
     public bool IsPaused => _player.IsPaused;
     public long TotalDurationMs => _player.TotalDurationMs;
@@ -42,6 +44,7 @@ public class PlaybackController : IDisposable
     public event Action<bool> PlayStateChanged;
     public event Action<long, long> ProgressChanged;
     public event Action<string> StatusMessage;
+    public event Action<string> PlaybackError;
 
     public PlaybackController(
         List<TrackInfo> playlist,
@@ -76,7 +79,9 @@ public class PlaybackController : IDisposable
                 if (gen != _loadGeneration) return;
                 _timer.Stop();
                 PlayStateChanged?.Invoke(false);
-                StatusMessage?.Invoke(I18n.PlayFailed(msg));
+                string text = I18n.PlayFailed(msg);
+                StatusMessage?.Invoke(text);
+                PlaybackError?.Invoke(text);
             });
         };
     }
@@ -103,7 +108,20 @@ public class PlaybackController : IDisposable
         }
     }
 
-    public async void PlayAt(int index)
+    public void SetQueue(List<TrackInfo> queue, int startIndex)
+    {
+        if (queue == null || queue.Count == 0) return;
+        _playlist = new List<TrackInfo>(queue);
+        _index = Math.Max(0, Math.Min(startIndex, _playlist.Count - 1));
+    }
+
+    public void ResetPlaylist(List<TrackInfo> playlist)
+    {
+        _playlist = playlist ?? new List<TrackInfo>();
+        if (_index >= _playlist.Count) _index = -1;
+    }
+
+    public async void PlayAt(int index, bool autoPlay = true)
     {
         if (index < 0 || index >= _playlist.Count) return;
 
@@ -132,14 +150,15 @@ public class PlaybackController : IDisposable
                 ct.ThrowIfCancellationRequested();
                 _player.StartStream(track.FilePath, _normalizer, (srcRate, srcBits, srcBr, outRate, outCh, gain) =>
                 {
-                    if (srcRate > 0) track.SourceSampleRate = srcRate;
-                    if (srcBits > 0) track.SourceBitsPerSample = srcBits;
-                    if (srcBr > 0) track.SourceBitrateKbps = srcBr;
+                    if (srcRate > 0 && track.SourceSampleRate <= 0) track.SourceSampleRate = srcRate;
+                    if (srcBits > 0 && track.SourceBitsPerSample <= 0) track.SourceBitsPerSample = srcBits;
+                    if (srcBr > 0 && track.SourceBitrateKbps <= 0) track.SourceBitrateKbps = srcBr;
+                    if (track.SourceChannels <= 0 && outCh > 0 && srcRate > 0) track.SourceChannels = outCh;
                     track.SampleRate = outRate > 0 ? outRate : srcRate;
                     track.Channels = outCh;
                     track.BitsPerSample = srcBits > 0 ? srcBits : 16;
                     track.AppliedGain = gain;
-                }, _effectPipeline);
+                }, _effectPipeline, autoPlay);
             }, ct);
 
             if (ct.IsCancellationRequested || gen != _loadGeneration) return;
@@ -149,17 +168,20 @@ public class PlaybackController : IDisposable
             track.AppliedGain = _player.ActiveGain;
 
             TrackChanged?.Invoke(track);
-            PlayStateChanged?.Invoke(true);
-            ProgressChanged?.Invoke(0, _player.TotalDurationMs);
-            StatusMessage?.Invoke(I18n.PlayingStatus(
-                track.DisplayTitle,
-                track.Extension.TrimStart('.').ToUpperInvariant(),
-                _player.ActiveSampleRate,
-                track.SourceBitsPerSample > 0 ? track.SourceBitsPerSample : 16,
-                _player.ActiveChannels,
-                _player.ActiveGain,
-                track.IsHiRes));
-            _timer.Start();
+            PlayStateChanged?.Invoke(autoPlay);
+            if (autoPlay)
+            {
+                ProgressChanged?.Invoke(0, _player.TotalDurationMs);
+                StatusMessage?.Invoke(I18n.PlayingStatus(
+                    track.DisplayTitle,
+                    track.Extension.TrimStart('.').ToUpperInvariant(),
+                    _player.ActiveSampleRate,
+                    track.SourceBitsPerSample > 0 ? track.SourceBitsPerSample : 16,
+                    _player.ActiveChannels,
+                    _player.ActiveGain,
+                    track.IsHiRes));
+                _timer.Start();
+            }
         }
         catch (OperationCanceledException)
         {
@@ -169,12 +191,14 @@ public class PlaybackController : IDisposable
             if (gen == _loadGeneration)
             {
                 PlayStateChanged?.Invoke(false);
-                StatusMessage?.Invoke(I18n.PlayFailed(ex.Message));
+                string text = I18n.PlayFailed(ex.Message);
+                StatusMessage?.Invoke(text);
+                PlaybackError?.Invoke(text);
             }
         }
     }
 
-    public void RebaseIndex(string? currentPath)
+    public void RebaseIndex(string currentPath)
     {
         _index = -1;
         if (_playlist.Count == 0 || string.IsNullOrEmpty(currentPath)) return;
@@ -216,7 +240,9 @@ public class PlaybackController : IDisposable
         }
         catch (Exception ex)
         {
-            StatusMessage?.Invoke(I18n.PlayFailed(ex.Message));
+            string text = I18n.PlayFailed(ex.Message);
+            StatusMessage?.Invoke(text);
+            PlaybackError?.Invoke(text);
             PlayAt(_index);
         }
     }
@@ -278,7 +304,9 @@ public class PlaybackController : IDisposable
         {
             _timer.Stop();
             PlayStateChanged?.Invoke(false);
-            StatusMessage?.Invoke(I18n.SeekFailed(ex.Message));
+            string text = I18n.SeekFailed(ex.Message);
+            StatusMessage?.Invoke(text);
+            PlaybackError?.Invoke(text);
             return;
         }
         ProgressChanged?.Invoke(_player.GetPositionMs(), _player.TotalDurationMs);

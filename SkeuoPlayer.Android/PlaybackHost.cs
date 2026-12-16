@@ -153,6 +153,7 @@ internal static class PlaybackHost
     private static Timer? _sleepTimer;
     private static long _sleepDeadlineMs;
     private static bool _sleepActive;
+    private static long _lastSleepNotifySec = -1;
 
     public static event Action? SleepStateChanged;
 
@@ -166,6 +167,7 @@ internal static class PlaybackHost
         long clamped = Math.Max(1, Math.Min(600, minutes));
         _sleepDeadlineMs = global::Android.OS.SystemClock.ElapsedRealtime() + clamped * 60000L;
         _sleepActive = true;
+        _lastSleepNotifySec = -1;
         if (_sleepTimer == null)
             _sleepTimer = new Timer(_ => OnSleepTick(), null, 500, 500);
         else
@@ -176,6 +178,7 @@ internal static class PlaybackHost
     public static void StopSleepTimer()
     {
         _sleepActive = false;
+        _lastSleepNotifySec = -1;
         if (_sleepTimer != null)
             _sleepTimer.Change(Timeout.Infinite, Timeout.Infinite);
         SleepStateChanged?.Invoke();
@@ -184,13 +187,20 @@ internal static class PlaybackHost
     private static void OnSleepTick()
     {
         if (!_sleepActive) return;
-        if (RemainingMs > 0)
+        long remaining = RemainingMs;
+        if (remaining > 0)
         {
-            SleepStateChanged?.Invoke();
+            long sec = remaining / 1000;
+            if (sec != _lastSleepNotifySec)
+            {
+                _lastSleepNotifySec = sec;
+                SleepStateChanged?.Invoke();
+            }
             return;
         }
 
         _sleepActive = false;
+        _lastSleepNotifySec = -1;
         if (_sleepTimer != null)
             _sleepTimer.Change(Timeout.Infinite, Timeout.Infinite);
         try { if (_controller?.IsPlaying == true) _controller.TogglePlayPause(); } catch { }

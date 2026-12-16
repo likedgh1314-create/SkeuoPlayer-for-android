@@ -1,68 +1,86 @@
-﻿@echo off
+@echo off
 chcp 65001 >nul
+setlocal EnableDelayedExpansion
+
 cd /d "%~dp0"
 
-echo ==========================================
-echo    SkeuoPlayer Auto Push (Keep README.md)
-echo ==========================================
-echo.
-
-:: 1. 自动查找 git.exe 并补入当前会话 PATH
 where git >nul 2>nul
 if errorlevel 1 (
-    if exist "C:\Program Files\Git\cmd\git.exe" set "PATH=%PATH%;C:\Program Files\Git\cmd"
-    if exist "C:\Program Files (x86)\Git\cmd\git.exe" set "PATH=%PATH%;C:\Program Files (x86)\Git\cmd"
-    if exist "%LocalAppData%\Programs\Git\cmd\git.exe" set "PATH=%PATH%;%LocalAppData%\Programs\Git\cmd"
-)
-
-where git >nul 2>nul
-if errorlevel 1 (
-    echo [ERROR] git not found. Please install Git for Windows first.
+    echo [错误] 未检测到 git 命令，请先安装 Git 并加入环境变量。
     pause
-    exit /b
+    exit /b 1
 )
 
-:: 2. 检查当前目录是否有 .git
-if not exist ".git" (
-    echo [ERROR] .git folder not found in project root.
+for /f "delims=" %%i in ('git rev-parse --show-toplevel 2^>nul') do set "REPO_ROOT=%%i"
+if not defined REPO_ROOT (
+    echo [错误] 当前目录 "%cd%" 不在任何 Git 仓库内。
     pause
-    exit /b
+    exit /b 1
 )
 
-:: 3. 自动获取当前分支名称
-for /f "delims=" %%i in ('git branch --show-current') do set BRANCH=%%i
-if "%BRANCH%"=="" set BRANCH=main
-echo [INFO] Branch: %BRANCH%
+cd /d "%REPO_ROOT%"
+echo 当前项目根目录: "%REPO_ROOT%"
 
-:: 4. 输入提交说明
-set /p COMMIT_MSG="Commit message (Enter for default 'Update full source code'): "
-if "%COMMIT_MSG%"=="" set COMMIT_MSG=Update full source code
+for /f "delims=" %%b in ('git symbolic-ref --short HEAD 2^>nul') do set "BRANCH=%%b"
+if not defined BRANCH (
+    echo [提示] 当前处于分离头指针状态，请先切换到目标分支。
+    pause
+    exit /b 1
+)
+echo 当前分支: %BRANCH%
 
-echo.
-echo [1/6] Fetching remote latest state...
-git fetch origin
+git status --porcelain >nul 2>nul
+set "CHANGES="
+for /f %%c in ('git status --porcelain 2^>nul') do set "CHANGES=1"
 
-echo [2/6] Aligning commit base to origin/%BRANCH% (keeping local files)...
-git reset --soft origin/%BRANCH%
+if not defined CHANGES (
+    echo [提示] 工作区没有新的改动，直接检查远程推送状态...
+    git push origin "%BRANCH%"
+    if errorlevel 1 (
+        echo [错误] 推送失败，请检查网络或远程仓库权限。
+        pause
+        exit /b 1
+    )
+    echo [完成] 已与远程分支 "%BRANCH%" 同步。
+    pause
+    exit /b 0
+)
 
-echo [3/6] Staging full source code...
+set "MSG="
+set /p "MSG=请输入提交说明（直接回车使用默认时间戳）: "
+if "!MSG!"=="" (
+    set "MSG=chore: update %date% %time%"
+)
+
 git add -A
-git reset -q -- bin obj */bin */obj 2>nul
-
-echo [4/6] Restoring remote README.md...
-git checkout origin/%BRANCH% -- README.md 2>nul
-
-echo [5/6] Committing changes...
-git commit -m "%COMMIT_MSG%"
-
-echo [6/6] Pushing to origin/%BRANCH%...
-git push origin %BRANCH%
-
-echo.
 if errorlevel 1 (
-    echo [FAILED] Push failed. Check messages above.
-) else (
-    echo [DONE] Full code pushed and README.md preserved! 🎉
+    echo [错误] git add 失败。
+    pause
+    exit /b 1
 )
-echo.
+
+git commit -m "!MSG!"
+if errorlevel 1 (
+    echo [错误] git commit 失败。
+    pause
+    exit /b 1
+)
+
+git rev-parse --abbrev-ref --symbolic-full-name @{u} >nul 2>nul
+if errorlevel 1 (
+    echo 当前分支尚未关联上游，正在推送并设置上游 origin/%BRANCH%...
+    git push -u origin "%BRANCH%"
+) else (
+    echo 正在推送到远程 origin/%BRANCH%...
+    git push
+)
+
+if errorlevel 1 (
+    echo [错误] git push 失败，请检查冲突或网络状态。
+    pause
+    exit /b 1
+)
+
+echo [完成] 已一键提交并推送到 %BRANCH% 🎉
 pause
+exit /b 0

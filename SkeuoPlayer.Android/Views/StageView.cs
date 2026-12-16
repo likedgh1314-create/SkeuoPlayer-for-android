@@ -308,14 +308,14 @@ public class StageView : View
         var dst = new RectF(left, top, left + side, top + side);
 
         _discPaint.Color = Color.Argb(255, 34, 34, 36);
-        canvas.DrawRoundRect(dst, side * 0.06f, side * 0.06f, _discPaint);
+        canvas.DrawRect(dst, _discPaint);
 
         var srcRect = new Rect(0, 0, Cover.Width, Cover.Height);
         var dstRect = new Rect((int)left, (int)top, (int)(left + side), (int)(top + side));
         canvas.DrawBitmap(Cover, srcRect, dstRect, null);
 
         _rimPaint.Color = Color.Argb(90, 255, 255, 255);
-        canvas.DrawRoundRect(dst, side * 0.06f, side * 0.06f, _rimPaint);
+        canvas.DrawRect(dst, _rimPaint);
         ResetStroke();
     }
 

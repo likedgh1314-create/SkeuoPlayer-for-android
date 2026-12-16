@@ -47,6 +47,8 @@ public sealed class SettingsPage : FrameLayout
 
     public event Action? StopSleepRequested;
 
+    public event Action? AboutRequested;
+
     private readonly LinearLayout _content;
     private readonly ScrollView _scroll;
     private readonly TextView _titleView;
@@ -61,6 +63,10 @@ public sealed class SettingsPage : FrameLayout
     private long _sleepCustomMinutes = 30;
     private long _sleepPresetMinutes;
     private bool _sleepStateSubscribed;
+    private string _lastSleepChipSig = string.Empty;
+    private bool _scanning;
+    private readonly List<ChipRef> _folderChips = new List<ChipRef>();
+    private readonly List<(TextView View, TextRole Role)> _folderTexts = new List<(TextView, TextRole)>();
 
     private readonly List<LinearLayout> _cards = new List<LinearLayout>();
     private readonly List<View> _dividers = new List<View>();
@@ -131,6 +137,12 @@ public sealed class SettingsPage : FrameLayout
         _folderOnlyToggle.CheckedChanged += on =>
         {
             if (_syncing || _settings == null) return;
+            if (on && _settings.MountedFolders.Count == 0)
+            {
+                _folderOnlyToggle.SetCheckedSilently(false);
+                Toast.MakeText(Context!, I18n.FolderOnlyNeedFolder(), ToastLength.Short)?.Show();
+                return;
+            }
             _settings.FolderModeOnly = on;
             Persist();
             SettingsChanged?.Invoke();
@@ -273,9 +285,16 @@ public sealed class SettingsPage : FrameLayout
         Track(AddSectionLabel(body, I18n.SectionAbout()), I18n.SectionAbout);
         var aboutCard = AddCard(body);
         var aboutRow = AddRow(aboutCard);
+        aboutRow.Clickable = true;
+        aboutRow.Click += (_, _) => AboutRequested?.Invoke();
         var aboutCol = Column(aboutRow);
-        NewTextIn(aboutCol, "Skeuo Player", 15f, TextRole.Primary);
-        Track(NewTextIn(aboutCol, I18n.AboutDesc(), 11.5f, TextRole.Muted, topGap: 3), I18n.AboutDesc);
+        Track(NewTextIn(aboutCol, I18n.AboutEntry(), 15f, TextRole.Primary), I18n.AboutEntry);
+        Track(NewTextIn(aboutCol, I18n.AboutEntrySub(), 11.5f, TextRole.Muted, topGap: 3), I18n.AboutEntrySub);
+
+        var aboutMore = NewText("›", 20f, TextRole.Muted);
+        var moreLp = new LinearLayout.LayoutParams(Wc, Wc);
+        moreLp.LeftMargin = Dp(8);
+        aboutRow.AddView(aboutMore, moreLp);
 
         ApplyPalette(null);
     }
@@ -355,7 +374,14 @@ public sealed class SettingsPage : FrameLayout
         _folderView.Text = string.IsNullOrWhiteSpace(folderText)
             ? I18n.FolderUnset()
             : (folderText ?? string.Empty);
-        _countView.Text = I18n.LoadedCount(trackCount);
+        _countView.Text = _scanning ? I18n.ScanningState() : I18n.LoadedCount(trackCount);
+    }
+
+    public void SetScanning(bool scanning)
+    {
+        _scanning = scanning;
+        if (_countView == null) return;
+        _countView.Text = scanning ? I18n.ScanningState() : I18n.LoadedCount(_trackCount);
     }
 
     public void ApplyPalette(ThemePalette? palette)
@@ -382,6 +408,8 @@ public sealed class SettingsPage : FrameLayout
                                   : item.Role == TextRole.Secondary ? colSecondary
                                   : colMuted);
         }
+
+        ApplyFolderTextColors();
 
         foreach (var card in _cards)
             card.Background = BuildCard(dark);
@@ -673,19 +701,33 @@ public sealed class SettingsPage : FrameLayout
     public void RefreshSleepState()
     {
         if (_sleepStatus == null) return;
-        _sleepStatus.Text = PlaybackHost.SleepActive
+        bool active = PlaybackHost.SleepActive;
+        _sleepStatus.Text = active
             ? I18n.SleepRemaining(PlaybackHost.RemainingMs)
             : I18n.SleepOffState();
-        RefreshChips();
+        string sig = active ? "1:" + _sleepPresetMinutes : "0";
+        if (!string.Equals(sig, _lastSleepChipSig, StringComparison.Ordinal))
+        {
+            _lastSleepChipSig = sig;
+            RefreshChips();
+        }
     }
 
     public void RefreshFolderList()
     {
         if (_settings == null || _folderListContainer == null) return;
         _folderListContainer.RemoveAllViews();
+        foreach (var c in _folderChips) _chips.Remove(c);
+        _folderChips.Clear();
+        _folderTexts.Clear();
+
         if (_settings.MountedFolders.Count == 0)
         {
-            NewTextIn(_folderListContainer, I18n.FolderEmpty(), 11.5f, TextRole.Muted);
+            var empty = new TextView(Context!) { Text = I18n.FolderEmpty(), TextSize = 11.5f };
+            _folderTexts.Add((empty, TextRole.Muted));
+            _folderListContainer.AddView(empty, new LinearLayout.LayoutParams(Wc, Wc));
+            ApplyFolderTextColors();
+            RefreshChips();
             return;
         }
 
@@ -693,8 +735,11 @@ public sealed class SettingsPage : FrameLayout
         {
             var row = AddRow(_folderListContainer);
             var col = Column(row);
-            var name = NewTextIn(col, FolderName(folder), 13.5f, TextRole.Primary);
+            var name = new TextView(Context!) { Text = FolderName(folder), TextSize = 13.5f };
             name.SetMaxLines(1);
+            name.Ellipsize = global::Android.Text.TextUtils.TruncateAt.Middle;
+            _folderTexts.Add((name, TextRole.Primary));
+            col.AddView(name, new LinearLayout.LayoutParams(Wc, Wc));
 
             var remove = new TextView(Context!) { Text = I18n.RemoveFolder(), TextSize = 12.5f, Gravity = GravityFlags.Center };
             remove.SetMaxLines(1);
@@ -703,8 +748,23 @@ public sealed class SettingsPage : FrameLayout
             var lp = new LinearLayout.LayoutParams(Dp(64), Dp(30));
             lp.LeftMargin = Dp(12);
             row.AddView(remove, lp);
-            _chips.Add(new ChipRef { View = remove, IsOn = () => false });
+            var chipRef = new ChipRef { View = remove, IsOn = () => false };
+            _chips.Add(chipRef);
+            _folderChips.Add(chipRef);
         }
+        ApplyFolderTextColors();
+        RefreshChips();
+    }
+
+    private void ApplyFolderTextColors()
+    {
+        var pal = _palette;
+        var primary = pal?.TextPrimary ?? RgbaColor.FromRgb(240, 240, 244);
+        var muted = pal?.TextMuted ?? RgbaColor.FromRgb(136, 140, 148);
+        var colPrimary = Color.Argb(primary.A, primary.R, primary.G, primary.B);
+        var colMuted = Color.Argb(muted.A, muted.R, muted.G, muted.B);
+        foreach (var (view, role) in _folderTexts)
+            view.SetTextColor(role == TextRole.Primary ? colPrimary : colMuted);
     }
 
     private static string FolderName(string folder)
