@@ -22,7 +22,12 @@ public class StageView : View
     private readonly Paint _ledOnPaint;
     private readonly Paint _ledOffPaint;
 
-    private System.Threading.Timer? _timer;
+    private Choreographer? _choreographer;
+    private FrameCallback? _frameCallback;
+    private bool _attached;
+    private bool _frameScheduled;
+    private bool _suspended;
+    private long _lastFrameNanos;
 
     private float _discAngle;
     private float _discVelocity;
@@ -131,8 +136,11 @@ public class StageView : View
     protected override void OnAttachedToWindow()
     {
         base.OnAttachedToWindow();
-        _timer?.Dispose();
-        _timer = new System.Threading.Timer(_ => Tick(), null, 100, 30);
+        _attached = true;
+        _choreographer = Choreographer.Instance;
+        _frameCallback ??= new FrameCallback(this);
+        _lastFrameNanos = 0L;
+        WakeTimer();
     }
 
     protected override void OnVisibilityChanged(View? changedView, ViewStates visibility)
@@ -144,40 +152,112 @@ public class StageView : View
         }
         else
         {
-            try { _timer?.Change(Timeout.Infinite, Timeout.Infinite); } catch { }
+            CancelFrame();
         }
     }
 
-    internal void WakeTimer() => _timer?.Change(30, 30);
-
-    private void Tick()
+    internal void SuspendAnimation()
     {
+        _suspended = true;
+        CancelFrame();
+    }
+
+    internal void ResumeAnimation()
+    {
+        _suspended = false;
+        WakeTimer();
+    }
+
+    internal void WakeTimer()
+    {
+        if (global::Android.OS.Looper.MyLooper() != global::Android.OS.Looper.MainLooper)
+        {
+            Post(WakeTimer);
+            return;
+        }
+        if (!_attached || _suspended) return;
         if (!IsShown)
         {
-            try { _timer?.Change(Timeout.Infinite, Timeout.Infinite); } catch { }
+            CancelFrame();
+            return;
+        }
+        ScheduleFrame();
+    }
+
+    private void ScheduleFrame()
+    {
+        if (_frameScheduled || !_attached || _suspended) return;
+        var choreographer = _choreographer;
+        var callback = _frameCallback;
+        if (choreographer == null || callback == null) return;
+        try
+        {
+            choreographer.PostFrameCallback(callback);
+            _frameScheduled = true;
+        }
+        catch
+        {
+            _frameScheduled = false;
+        }
+    }
+
+    private void CancelFrame()
+    {
+        var choreographer = _choreographer;
+        var callback = _frameCallback;
+        if (_frameScheduled && choreographer != null && callback != null)
+        {
+            try { choreographer.RemoveFrameCallback(callback); } catch { }
+        }
+        _frameScheduled = false;
+        _lastFrameNanos = 0L;
+    }
+
+    private void HandleFrame(long frameTimeNanos)
+    {
+        _frameScheduled = false;
+        if (!_attached || _suspended) return;
+        if (!IsShown)
+        {
+            _lastFrameNanos = 0L;
             return;
         }
 
+        long now = frameTimeNanos;
+        float dt = _lastFrameNanos > 0L ? (now - _lastFrameNanos) / 1000000000f : TickSeconds;
+        _lastFrameNanos = now;
+        if (dt <= 0f) dt = 1f / 60f;
+        if (dt > 0.1f) dt = 0.1f;
+        Tick(dt);
+    }
+
+    private void Tick(float dt)
+    {
+        float scale = dt / TickSeconds;
+        float discDecay = (float)Math.Pow(0.94, scale);
+        float discBlend = 1f - discDecay;
+        float armBlend = 1f - (float)Math.Pow(0.96, scale);
+
         if (IsPlaying)
         {
-            _discVelocity += (DiscTargetSpeed - _discVelocity) * 0.06f;
-            _reelVelocity += (ReelTargetSpeed - _reelVelocity) * 0.06f;
+            _discVelocity += (DiscTargetSpeed - _discVelocity) * discBlend;
+            _reelVelocity += (ReelTargetSpeed - _reelVelocity) * discBlend;
         }
         else
         {
-            _discVelocity *= 0.94f;
-            _reelVelocity *= 0.94f;
+            _discVelocity *= discDecay;
+            _reelVelocity *= discDecay;
             if (Math.Abs(_discVelocity) < 0.05f) _discVelocity = 0f;
             if (Math.Abs(_reelVelocity) < 0.05f) _reelVelocity = 0f;
         }
 
-        _discAngle += _discVelocity * TickSeconds;
-        _reelAngle += _reelVelocity * TickSeconds;
+        _discAngle += _discVelocity * dt;
+        _reelAngle += _reelVelocity * dt;
         if (_discAngle >= 360f) _discAngle -= 360f;
         if (_reelAngle >= 360f) _reelAngle -= 360f;
 
         float armTarget = Math.Max(0f, Math.Min(1f, ProgressFraction));
-        _armCurrent += (armTarget - _armCurrent) * 0.04f;
+        _armCurrent += (armTarget - _armCurrent) * armBlend;
 
         bool moving = IsPlaying
                       || Math.Abs(_discVelocity) > 0.01f
@@ -189,19 +269,31 @@ public class StageView : View
             _discVelocity = 0f;
             _reelVelocity = 0f;
             _armCurrent = armTarget;
-            try { _timer?.Change(Timeout.Infinite, Timeout.Infinite); } catch { }
-            Post(Invalidate);
+            _lastFrameNanos = 0L;
+            Invalidate();
             return;
         }
 
-        Post(Invalidate);
+        Invalidate();
+        ScheduleFrame();
     }
 
     protected override void OnDetachedFromWindow()
     {
-        _timer?.Dispose();
-        _timer = null;
+        CancelFrame();
+        _attached = false;
+        _choreographer = null;
+        _frameCallback = null;
         base.OnDetachedFromWindow();
+    }
+
+    private sealed class FrameCallback : global::Java.Lang.Object, Choreographer.IFrameCallback
+    {
+        private readonly StageView _owner;
+
+        public FrameCallback(StageView owner) => _owner = owner;
+
+        public void DoFrame(long frameTimeNanos) => _owner.HandleFrame(frameTimeNanos);
     }
 
     private static Color C(RgbaColor c) => Color.Argb(c.A, c.R, c.G, c.B);

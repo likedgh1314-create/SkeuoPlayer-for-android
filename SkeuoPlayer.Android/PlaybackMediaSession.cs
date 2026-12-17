@@ -1,4 +1,6 @@
 using System;
+using System.Threading;
+using System.Threading.Tasks;
 using Android.Content;
 using Android.Graphics;
 using Android.Media;
@@ -32,10 +34,23 @@ internal static class PlaybackMediaSession
 
     private static MediaSession? _session;
     private static SessionCallback? _callback;
+    private static Bitmap? _art;
+    private static global::Android.OS.Handler? _mainHandler;
+
+    private static global::Android.OS.Handler MainHandler =>
+        _mainHandler ??= new global::Android.OS.Handler(Looper.MainLooper!);
+
+    private static void DisposeArt(Bitmap? art)
+    {
+        if (art == null) return;
+        try { if (!art.IsRecycled) art.Recycle(); } catch { }
+    }
 
     public static PlayMode Mode { get; set; } = PlayMode.RepeatAll;
 
     public static MediaSession.Token? Token => _session?.SessionToken;
+
+    internal static Bitmap? CurrentArt => _art;
 
     public static void Ensure(Context? ctx)
     {
@@ -67,10 +82,53 @@ internal static class PlaybackMediaSession
         }
     }
 
+    private static int _metadataGeneration;
+
     public static void UpdateMetadata(string? title, string? artist, string? album,
                                       long durationMs, byte[]? coverBytes)
     {
         if (_session == null) return;
+        int gen = Interlocked.Increment(ref _metadataGeneration);
+        var oldArt = _art;
+        _art = null;
+        ApplyMetadata(title, artist, album, durationMs, null);
+        DisposeArt(oldArt);
+
+        if (coverBytes == null || coverBytes.Length == 0) return;
+        var coverRef = coverBytes;
+        var t = title;
+        var a = artist;
+        var al = album;
+        var dur = durationMs;
+        _ = Task.Run(async () =>
+        {
+            try
+            {
+                await Task.Delay(70);
+                if (gen != Volatile.Read(ref _metadataGeneration)) return;
+                var art = DecodeCoverBitmap(coverRef);
+                if (art == null || gen != Volatile.Read(ref _metadataGeneration)) return;
+                MainHandler.Post(() =>
+                {
+                    if (gen != Volatile.Read(ref _metadataGeneration)) return;
+                    var oldArt = _art;
+                    _art = art;
+                    ApplyMetadata(t, a, al, dur, art);
+                    DisposeArt(oldArt);
+                    PlaybackKeepAliveService.RefreshNotificationIfActive();
+                });
+            }
+            catch
+            {
+            }
+        });
+    }
+
+    private static void ApplyMetadata(string? title, string? artist, string? album,
+                                      long durationMs, Bitmap? art)
+    {
+        var session = _session;
+        if (session == null) return;
         try
         {
             var builder = new MediaMetadata.Builder();
@@ -78,15 +136,11 @@ internal static class PlaybackMediaSession
             builder.PutString(MediaMetadata.MetadataKeyArtist, artist ?? string.Empty);
             builder.PutString(MediaMetadata.MetadataKeyAlbum, album ?? string.Empty);
             builder.PutLong(MediaMetadata.MetadataKeyDuration, Math.Max(0, durationMs));
-
-            var art = DecodeCoverBitmap(coverBytes);
             if (art != null) builder.PutBitmap(MediaMetadata.MetadataKeyAlbumArt, art);
-
-            _session.SetMetadata(builder.Build());
+            session.SetMetadata(builder.Build());
         }
         catch
         {
-
         }
     }
 
@@ -166,30 +220,14 @@ internal static class PlaybackMediaSession
         {
             _session = null;
             _callback = null;
+            DisposeArt(_art);
+            _art = null;
         }
     }
 
     internal static Bitmap? DecodeCoverBitmap(byte[]? bytes)
     {
-        if (bytes == null || bytes.Length == 0) return null;
-        try
-        {
-            var opts = new BitmapFactory.Options { InJustDecodeBounds = true };
-            BitmapFactory.DecodeByteArray(bytes, 0, bytes.Length, opts);
-            int w = opts.OutWidth;
-            int h = opts.OutHeight;
-            if (w <= 0 || h <= 0) return null;
-
-            int sample = 1;
-            while (w / (sample * 2) >= 512 && h / (sample * 2) >= 512) sample *= 2;
-
-            var real = new BitmapFactory.Options { InSampleSize = sample };
-            return BitmapFactory.DecodeByteArray(bytes, 0, bytes.Length, real);
-        }
-        catch
-        {
-            return null;
-        }
+        return CoverArtCache.Decode(bytes, 512);
     }
 
     private sealed class SessionCallback : MediaSession.Callback

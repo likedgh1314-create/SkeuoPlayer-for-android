@@ -1,4 +1,6 @@
 using System;
+using System.Threading;
+using System.Threading.Tasks;
 using Android.Content;
 using Android.Media;
 using Android.OS;
@@ -13,15 +15,31 @@ namespace SkeuoPlayer.Android.Audio;
 public sealed class AndroidAudioPlayer : IAudioPlayer
 {
     private readonly Context? _context;
+    private readonly object _sync = new object();
+    private readonly SemaphoreSlim _startGate = new SemaphoreSlim(1, 1);
+    private int _streamToken;
+    private CodecAudioPipelinePlayer? _codecPlayer;
     private MediaPlayer? _mp;
+    private MediaPlayer? _nextMp;
+    private string? _currentPath;
+    private string? _nextPath;
+    private string? _nextPreparedPath;
+    private int _nextRate;
+    private int _nextChannels;
     private bool _loaded;
     private bool _playing;
     private bool _paused;
     private bool _disposed;
+    private bool _ducked;
+    private EventHandler? _currentCompletionHandler;
+    private EventHandler<MediaPlayer.ErrorEventArgs>? _currentErrorHandler;
+    private EventHandler<MediaPlayer.ErrorEventArgs>? _nextErrorHandler;
     private long _pendingSeekMs = -1;
+    private bool _desiredPlayback = true;
     private float _volume = 0.85f;
     private AudioManager? _audioManager;
     private AudioFocusChangeListener? _focusListener;
+    private AudioFocusRequestClass? _focusRequest;
     private NoisyReceiver? _noisyReceiver;
 
     public AndroidAudioPlayer(Context? context = null)
@@ -30,34 +48,53 @@ public sealed class AndroidAudioPlayer : IAudioPlayer
         RegisterNoisyReceiver();
     }
 
-    public bool IsLoaded => _loaded;
-    public bool IsPlaying => _playing;
-    public bool IsPaused => _paused;
-    public long TotalDurationMs
-    {
-        get
-        {
-            try { return _mp?.Duration ?? 0; }
-            catch { return 0; }
-        }
-    }
+    private bool CodecActive => _codecPlayer != null && (_codecPlayer.IsLoaded || _codecPlayer.IsPlaying || _codecPlayer.IsPaused);
+
+    public bool IsLoaded => CodecActive ? _codecPlayer!.IsLoaded : _loaded;
+    public bool IsPlaying => CodecActive ? _codecPlayer!.IsPlaying : _playing;
+    public bool IsPaused => CodecActive ? _codecPlayer!.IsPaused : _paused;
+    public long TotalDurationMs => CodecActive ? _codecPlayer!.TotalDurationMs : MediaPlayerDurationMs();
     public float Volume
     {
         get => _volume;
         set
         {
             _volume = Math.Max(0f, Math.Min(1f, value));
-            if (_mp != null) _mp.SetVolume(_volume, _volume);
+            lock (_sync)
+            {
+                ApplyVolumeLocked();
+            }
         }
     }
     public int ActiveSampleRate { get; private set; } = 44100;
     public int ActiveChannels { get; private set; } = 2;
+    public int ActiveBitsPerSample => _codecPlayer?.ActiveBitsPerSample ?? 16;
+    public int ActiveAudioSessionId => _codecPlayer?.ActiveAudioSessionId ?? MediaPlayerSessionId();
     public float ActiveGain { get; private set; } = 1f;
+
+    private int MediaPlayerSessionId()
+    {
+        lock (_sync)
+        {
+            try { return _mp?.AudioSessionId ?? 0; }
+            catch { return 0; }
+        }
+    }
+
+    private long MediaPlayerDurationMs()
+    {
+        lock (_sync)
+        {
+            try { return _mp?.Duration ?? 0; }
+            catch { return 0; }
+        }
+    }
 
     public event Action? HeadphonesUnplugged;
 
     public event Action? PlaybackCompleted;
     public event Action<string>? PlaybackFailed;
+    public event Action<string>? GaplessAdvanced;
 
     public event Action? FocusLostPermanent;
 
@@ -65,11 +102,366 @@ public sealed class AndroidAudioPlayer : IAudioPlayer
 
     public event Action? FocusGained;
 
+    public void SetNextTrack(string? nextPath)
+    {
+        if (CodecActive)
+        {
+            try { _codecPlayer!.SetNextTrack(nextPath ?? string.Empty); } catch { }
+            return;
+        }
+
+        string? desired = string.IsNullOrWhiteSpace(nextPath) ? null : nextPath;
+        int token;
+        lock (_sync)
+        {
+            _nextPath = desired;
+            if (_nextMp != null && !string.Equals(_nextPreparedPath, desired, StringComparison.OrdinalIgnoreCase))
+            {
+                CancelNextLocked();
+            }
+            token = _streamToken;
+            if (_mp == null || desired == null || _nextMp != null) return;
+        }
+        TryPrefetchNext(token, desired);
+    }
+
+    private void WireCodec(CodecAudioPipelinePlayer codec)
+    {
+        codec.PlaybackCompleted += () =>
+        {
+            bool active;
+            lock (_sync) { active = ReferenceEquals(_codecPlayer, codec); }
+            if (active) { try { PlaybackCompleted?.Invoke(); } catch { } }
+        };
+        codec.PlaybackFailed += msg =>
+        {
+            bool active;
+            lock (_sync) { active = ReferenceEquals(_codecPlayer, codec); }
+            if (active) HandleCodecRuntimeFail(msg);
+        };
+        codec.GaplessAdvanced += advanced =>
+        {
+            bool active;
+            lock (_sync) { active = ReferenceEquals(_codecPlayer, codec); }
+            if (active) { try { GaplessAdvanced?.Invoke(advanced); } catch { } }
+        };
+    }
+
+    private void DisposeCodecLocked()
+    {
+        var codec = _codecPlayer;
+        _codecPlayer = null;
+        if (codec == null) return;
+        try { codec.Dispose(); } catch { }
+    }
+
+    private void StartCodecHealthWatchdog(int token)
+    {
+        Task.Run(async () =>
+        {
+            await Task.Delay(1800);
+            bool shouldFallback;
+            lock (_sync)
+            {
+                shouldFallback = !_disposed
+                    && token == _streamToken
+                    && _desiredPlayback
+                    && _codecPlayer != null
+                    && !_codecPlayer.HasWrittenAudio;
+            }
+            if (shouldFallback)
+            {
+                HandleCodecRuntimeFail("Codec pipeline did not produce audio, fallback to MediaPlayer");
+            }
+        });
+    }
+
+    private void HandleCodecRuntimeFail(string message)
+    {
+        string? path;
+        int token;
+        bool desiredPlay;
+        lock (_sync)
+        {
+            if (_disposed) return;
+            path = _currentPath;
+            token = _streamToken;
+            desiredPlay = _desiredPlayback;
+            DisposeCodecLocked();
+            _loaded = false;
+            _playing = false;
+            _paused = false;
+            _pendingSeekMs = -1;
+        }
+
+        if (string.IsNullOrWhiteSpace(path))
+        {
+            PlaybackFailed?.Invoke(message);
+            return;
+        }
+
+        Task.Run(() =>
+        {
+            _startGate.Wait();
+            MediaPlayer? mp = null;
+            bool committed = false;
+            try
+            {
+                lock (_sync)
+                {
+                    if (_disposed || token != _streamToken || _mp != null) return;
+                }
+
+                mp = new MediaPlayer();
+                ConfigurePlayer(mp);
+
+                if (IsContentUri(path) && _context != null)
+                {
+                    var uri = Uri.Parse(path);
+                    if (uri == null) throw new InvalidOperationException("Cannot parse audio Uri");
+                    mp.SetDataSource(_context, uri);
+                }
+                else
+                {
+                    mp.SetDataSource(path);
+                }
+
+                mp.Prepare();
+                mp.SetVolume(EffectiveVolume, EffectiveVolume);
+                ProbeSourceFormat(path, out int srcRate, out int srcBits, out int srcBr, out int srcCh);
+
+                string? prefetchPath;
+                lock (_sync)
+                {
+                    if (_disposed || token != _streamToken || _mp != null) return;
+                    _mp = mp;
+                    _currentPath = path;
+                    AttachCurrentLocked(mp);
+                    if (desiredPlay)
+                    {
+                        RequestAudioFocus();
+                        mp.Start();
+                        _playing = true;
+                        _paused = false;
+                    }
+                    else
+                    {
+                        try { mp.Pause(); } catch { }
+                        _playing = false;
+                        _paused = true;
+                    }
+                    committed = true;
+                    _loaded = true;
+                    _pendingSeekMs = -1;
+                    ActiveSampleRate = srcRate > 0 ? srcRate : 44100;
+                    ActiveChannels = srcCh > 0 ? srcCh : 2;
+                    prefetchPath = _nextPath;
+                }
+                if (!string.IsNullOrWhiteSpace(prefetchPath))
+                    TryPrefetchNext(token, prefetchPath);
+            }
+            catch
+            {
+                lock (_sync)
+                {
+                    if (ReferenceEquals(_mp, mp))
+                    {
+                        DetachCurrentLocked(mp);
+                        _mp = null;
+                    }
+                }
+                if (!committed) { try { PlaybackFailed?.Invoke(message); } catch { } }
+            }
+            finally
+            {
+                if (!committed && mp != null)
+                {
+                    lock (_sync)
+                    {
+                        if (ReferenceEquals(_mp, mp)) { DetachCurrentLocked(mp); _mp = null; }
+                    }
+                    ReleaseMedia(mp);
+                }
+                _startGate.Release();
+            }
+        });
+    }
+
     public void StartStream(string path, AudioNormalizer normalizer, FormatAppliedCallback onFormat, AudioEffectPipeline pipeline, bool autoPlay = true)
     {
-        Stop();
+        int token;
+        lock (_sync)
+        {
+            token = ++_streamToken;
+            AbandonAudioFocus();
+            ReleasePlayer();
+            _loaded = false;
+            _playing = false;
+            _paused = false;
+            _pendingSeekMs = -1;
+            _ducked = false;
+            _desiredPlayback = autoPlay;
+        }
 
-        var mp = new MediaPlayer();
+        _startGate.Wait();
+        try
+        {
+            lock (_sync)
+            {
+                if (_disposed || token != _streamToken)
+                    throw new global::System.OperationCanceledException();
+            }
+
+            var codec = new CodecAudioPipelinePlayer(_context);
+            try
+            {
+                codec.StartStream(path, normalizer, (srcRate, srcBits, srcBr, outRate, outCh, gain) =>
+                {
+                    ActiveSampleRate = outRate > 0 ? outRate : srcRate;
+                    ActiveChannels = outCh > 0 ? outCh : 2;
+                    onFormat(srcRate, srcBits, srcBr, outRate, outCh, gain);
+                }, pipeline, autoPlay);
+
+                lock (_sync)
+                {
+                    if (_disposed || token != _streamToken)
+                        throw new global::System.OperationCanceledException();
+                    _codecPlayer = codec;
+                    _currentPath = path;
+                    WireCodec(codec);
+                    RequestAudioFocus();
+                }
+                StartCodecHealthWatchdog(token);
+                return;
+            }
+            catch (global::System.OperationCanceledException)
+            {
+                try { codec.Dispose(); } catch { }
+                throw;
+            }
+            catch
+            {
+                try { codec.Dispose(); } catch { }
+                lock (_sync) { DisposeCodecLocked(); }
+            }
+
+            var mp = new MediaPlayer();
+            bool committed = false;
+            try
+            {
+                ConfigurePlayer(mp);
+
+                if (IsContentUri(path) && _context != null)
+                {
+                    var uri = Uri.Parse(path);
+                    if (uri == null) throw new InvalidOperationException("无法解析音频 Uri");
+                    mp.SetDataSource(_context, uri);
+                }
+                else
+                {
+                    mp.SetDataSource(path);
+                }
+
+                mp.Prepare();
+                mp.SetVolume(_volume, _volume);
+
+                int srcRate, srcBits, srcBr, srcCh;
+                ProbeSourceFormat(path, out srcRate, out srcBits, out srcBr, out srcCh);
+                int outRate = srcRate > 0 ? srcRate : 44100;
+                int outChannels = srcCh > 0 ? srcCh : 2;
+
+                string? prefetchPath;
+                lock (_sync)
+                {
+                    if (_disposed || token != _streamToken)
+                        throw new global::System.OperationCanceledException();
+
+                    _mp = mp;
+                    _currentPath = path;
+                    AttachCurrentLocked(mp);
+                    if (autoPlay)
+                    {
+                        RequestAudioFocus();
+                        mp.Start();
+                    }
+
+                    committed = true;
+                    _pendingSeekMs = -1;
+                    ActiveSampleRate = outRate;
+                    ActiveChannels = outChannels;
+                    _loaded = true;
+                    _playing = autoPlay;
+                    _paused = !autoPlay;
+                    prefetchPath = _nextPath;
+                }
+
+                onFormat(srcRate, srcBits, srcBr, outRate, outChannels, ActiveGain);
+                if (!string.IsNullOrWhiteSpace(prefetchPath))
+                    TryPrefetchNext(token, prefetchPath);
+            }
+            catch
+            {
+                if (!committed)
+                {
+                    lock (_sync)
+                    {
+                        if (ReferenceEquals(_mp, mp))
+                        {
+                            DetachCurrentLocked(mp);
+                            _mp = null;
+                            _loaded = false;
+                            _playing = false;
+                            _paused = false;
+                        }
+                    }
+                    ReleaseMedia(mp);
+                }
+                throw;
+            }
+        }
+        finally
+        {
+            _startGate.Release();
+        }
+    }
+
+    private void AttachCurrentLocked(MediaPlayer mp)
+    {
+        var completion = new EventHandler((s, e) => OnCurrentCompletion(mp));
+        var error = new EventHandler<MediaPlayer.ErrorEventArgs>((s, e) => OnCurrentError(mp));
+        _currentCompletionHandler = completion;
+        _currentErrorHandler = error;
+        try { mp.Completion += completion; } catch { }
+        try { mp.Error += error; } catch { }
+    }
+
+    private void DetachCurrentLocked(MediaPlayer? mp)
+    {
+        var completion = _currentCompletionHandler;
+        var error = _currentErrorHandler;
+        _currentCompletionHandler = null;
+        _currentErrorHandler = null;
+        if (mp == null) return;
+        if (completion != null) try { mp.Completion -= completion; } catch { }
+        if (error != null) try { mp.Error -= error; } catch { }
+    }
+
+    private void AttachNextErrorLocked(MediaPlayer next)
+    {
+        var error = new EventHandler<MediaPlayer.ErrorEventArgs>((s, e) => OnNextError(next));
+        _nextErrorHandler = error;
+        try { next.Error += error; } catch { }
+    }
+
+    private void DetachNextErrorLocked(MediaPlayer? next)
+    {
+        var error = _nextErrorHandler;
+        _nextErrorHandler = null;
+        if (next != null && error != null) try { next.Error -= error; } catch { }
+    }
+
+    private void ConfigurePlayer(MediaPlayer mp)
+    {
         try
         {
             var attrs = new AudioAttributes.Builder()
@@ -88,57 +480,111 @@ public sealed class AndroidAudioPlayer : IAudioPlayer
             try { mp.SetWakeMode(_context, WakeLockFlags.Partial); }
             catch { }
         }
+    }
 
-        if (IsContentUri(path) && _context != null)
+    private void TryPrefetchNext(int token, string path)
+    {
+        if (_disposed || string.IsNullOrWhiteSpace(path)) return;
+
+        Task.Run(() =>
         {
-            var uri = Uri.Parse(path);
-            if (uri == null) throw new InvalidOperationException("无法解析音频 Uri");
-            mp.SetDataSource(_context, uri);
-        }
-        else
-        {
-            mp.SetDataSource(path);
-        }
-
-        mp.Prepare();
-
-        mp.Completion += OnCompletion;
-        mp.Error += OnError;
-        mp.SetVolume(_volume, _volume);
-
-        int srcRate, srcBits, srcBr, srcCh;
-        ProbeSourceFormat(path, out srcRate, out srcBits, out srcBr, out srcCh);
-        int outRate = srcRate > 0 ? srcRate : 44100;
-        ActiveSampleRate = outRate;
-        ActiveChannels = srcCh > 0 ? srcCh : 2;
-
-        _mp = mp;
-        _pendingSeekMs = -1;
-        if (autoPlay)
-        {
-            RequestAudioFocus();
+            MediaPlayer? next = null;
+            bool attached = false;
             try
             {
-                mp.Start();
+                int sessionId = 0;
+                lock (_sync)
+                {
+                    if (_disposed || token != _streamToken || _mp == null || _nextMp != null) return;
+                    if (!string.Equals(_nextPath, path, StringComparison.OrdinalIgnoreCase)) return;
+                    try { sessionId = _mp.AudioSessionId; } catch { }
+                }
+
+                next = new MediaPlayer();
+                ConfigurePlayer(next);
+                if (sessionId > 0)
+                {
+                    try { next.AudioSessionId = sessionId; } catch { }
+                }
+
+                if (IsContentUri(path) && _context != null)
+                {
+                    var uri = Uri.Parse(path);
+                    if (uri == null) return;
+                    next.SetDataSource(_context, uri);
+                }
+                else
+                {
+                    next.SetDataSource(path);
+                }
+
+                next.Prepare();
+
+                int rate, bits, br, channels;
+                ProbeSourceFormat(path, out rate, out bits, out br, out channels);
+
+                lock (_sync)
+                {
+                    if (_disposed
+                        || token != _streamToken
+                        || _mp == null
+                        || _nextMp != null
+                        || !string.Equals(_nextPath, path, StringComparison.OrdinalIgnoreCase))
+                    {
+                        return;
+                    }
+
+                    next.SetVolume(EffectiveVolume, EffectiveVolume);
+                    _nextMp = next;
+                    _nextPreparedPath = path;
+                    _nextRate = rate;
+                    _nextChannels = channels;
+                    AttachNextErrorLocked(next);
+                    try
+                    {
+                        _mp.SetNextMediaPlayer(next);
+                        attached = true;
+                    }
+                    catch
+                    {
+                        _nextMp = null;
+                        _nextPreparedPath = null;
+                        _nextRate = 0;
+                        _nextChannels = 0;
+                        DetachNextErrorLocked(next);
+                    }
+                }
             }
             catch
             {
-                try { mp.Release(); } catch { }
-                _mp = null;
-                throw;
             }
-            _loaded = true;
-            _playing = true;
-            _paused = false;
-        }
-        else
-        {
-            _loaded = true;
-            _playing = false;
-            _paused = true;
-        }
+            finally
+            {
+                if (!attached) ReleaseMedia(next);
+            }
+        });
+    }
 
-        onFormat(srcRate, srcBits, srcBr, outRate, ActiveChannels, ActiveGain);
+    private float EffectiveVolume => _ducked ? Math.Min(_volume, 0.2f) : _volume;
+
+    private void ApplyVolumeLocked()
+    {
+        float v = EffectiveVolume;
+        try { _codecPlayer!.Volume = v; } catch { }
+        try { _mp?.SetVolume(v, v); } catch { }
+        try { _nextMp?.SetVolume(v, v); } catch { }
+    }
+
+    private void CancelNextLocked()
+    {
+        var next = _nextMp;
+        _nextMp = null;
+        _nextPreparedPath = null;
+        _nextRate = 0;
+        _nextChannels = 0;
+        DetachNextErrorLocked(next);
+        try { _mp?.SetNextMediaPlayer(null); } catch { }
+        ReleaseMedia(next);
     }
 
     private void ProbeSourceFormat(string path, out int sampleRate, out int bits, out int bitrateKbps, out int channels)
@@ -204,59 +650,94 @@ public sealed class AndroidAudioPlayer : IAudioPlayer
 
     public void Pause()
     {
-        try { _mp?.Pause(); } catch { }
-        _playing = false;
-        _paused = true;
+        lock (_sync)
+        {
+            _desiredPlayback = false;
+            if (CodecActive) { _codecPlayer!.Pause(); return; }
+            try { _mp?.Pause(); } catch { }
+            _playing = false;
+            _paused = true;
+        }
     }
 
     public void PlayOrResume()
     {
-        var mp = _mp;
-        if (mp == null) throw new InvalidOperationException("播放器尚未加载");
+        lock (_sync)
+        {
+            if (CodecActive)
+            {
+                _desiredPlayback = true;
+                RequestAudioFocus();
+                _codecPlayer!.PlayOrResume();
+                return;
+            }
 
-        RequestAudioFocus();
-        mp.Start();
-        _playing = true;
-        _paused = false;
+            var mp = _mp;
+            if (mp == null) throw new InvalidOperationException("播放器尚未加载");
+
+            _desiredPlayback = true;
+            RequestAudioFocus();
+            mp.Start();
+            _playing = true;
+            _paused = false;
+        }
     }
 
     public void Stop()
     {
-        AbandonAudioFocus();
-        ReleasePlayer();
-        _loaded = false;
-        _playing = false;
-        _paused = false;
-        _pendingSeekMs = -1;
+        lock (_sync)
+        {
+            _streamToken++;
+            AbandonAudioFocus();
+            ReleasePlayer(clearNextHint: true);
+            _loaded = false;
+            _playing = false;
+            _paused = false;
+            _pendingSeekMs = -1;
+            _ducked = false;
+            _desiredPlayback = true;
+        }
     }
 
     public void SeekMs(long ms)
     {
-        if (_mp == null) return;
-        long target = Math.Max(0, ms);
-        _pendingSeekMs = target;
-        try { _mp.SeekTo((int)Math.Min(int.MaxValue, target)); }
-        catch { _pendingSeekMs = -1; }
+        lock (_sync)
+        {
+            if (CodecActive)
+            {
+                _codecPlayer!.SeekMs(ms);
+                return;
+            }
+            if (_mp == null) return;
+            long target = Math.Max(0, ms);
+            _pendingSeekMs = target;
+            try { _mp.SeekTo((int)Math.Min(int.MaxValue, target)); }
+            catch { _pendingSeekMs = -1; }
+        }
     }
 
     public long GetPositionMs()
     {
-        try
+        lock (_sync)
         {
-            long pos = _mp?.CurrentPosition ?? 0;
-            if (_pendingSeekMs >= 0)
+            if (CodecActive) return _codecPlayer!.GetPositionMs();
+            try
             {
-                long tolerance = _playing ? 1500 : 200;
-                if (Math.Abs(pos - _pendingSeekMs) <= tolerance)
+                long pos = _mp?.CurrentPosition ?? 0;
+                if (_pendingSeekMs >= 0)
                 {
-                    _pendingSeekMs = -1;
-                    return pos;
+                    long tolerance = _playing ? 1500 : 200;
+                    if (Math.Abs(pos - _pendingSeekMs) <= tolerance)
+                    {
+                        _pendingSeekMs = -1;
+                        return pos;
+                    }
+                    if (!_playing) return _pendingSeekMs;
                 }
-                if (!_playing) return _pendingSeekMs;
+                return pos;
             }
-            return pos;
+            catch { return 0; }
         }
-        catch { return 0; }
     }
 
     private void RegisterNoisyReceiver()
@@ -266,7 +747,10 @@ public sealed class AndroidAudioPlayer : IAudioPlayer
         {
             _noisyReceiver = new NoisyReceiver(this);
             var filter = new IntentFilter(AudioManager.ActionAudioBecomingNoisy);
-            try { _context.RegisterReceiver(_noisyReceiver, filter); } catch { }
+            if (Build.VERSION.SdkInt >= BuildVersionCodes.Tiramisu)
+                try { _context.RegisterReceiver(_noisyReceiver, filter, ReceiverFlags.NotExported); } catch { }
+            else
+                try { _context.RegisterReceiver(_noisyReceiver, filter); } catch { }
         }
         catch
         {
@@ -307,7 +791,26 @@ public sealed class AndroidAudioPlayer : IAudioPlayer
             _audioManager = _context.GetSystemService(Context.AudioService) as AudioManager;
             if (_audioManager == null) return;
             _focusListener ??= new AudioFocusChangeListener(this);
-            _audioManager.RequestAudioFocus(_focusListener, Stream.Music, AudioFocus.Gain);
+            if (Build.VERSION.SdkInt >= BuildVersionCodes.O)
+            {
+                if (_focusRequest == null)
+                {
+                    var attrs = new AudioAttributes.Builder()
+                        .SetUsage(AudioUsageKind.Media)
+                        .SetContentType(AudioContentType.Music)
+                        .Build();
+                    var builder = new AudioFocusRequestClass.Builder(AudioFocus.Gain);
+                    builder.SetAudioAttributes(attrs);
+                    builder.SetOnAudioFocusChangeListener(_focusListener);
+                    builder.SetWillPauseWhenDucked(false);
+                    _focusRequest = builder.Build();
+                }
+                if (_focusRequest != null) _audioManager.RequestAudioFocus(_focusRequest);
+            }
+            else
+            {
+                _audioManager.RequestAudioFocus(_focusListener, Stream.Music, AudioFocus.Gain);
+            }
         }
         catch
         {
@@ -317,21 +820,24 @@ public sealed class AndroidAudioPlayer : IAudioPlayer
 
     private void Duck(bool on)
     {
-        try
+        lock (_sync)
         {
-            if (_mp == null) return;
-            float v = on ? Math.Min(_volume, 0.2f) : _volume;
-            _mp.SetVolume(v, v);
+            _ducked = on;
+            ApplyVolumeLocked();
         }
-        catch { }
     }
 
     private void AbandonAudioFocus()
     {
         try
         {
-            if (_audioManager != null && _focusListener != null)
-                _audioManager.AbandonAudioFocus(_focusListener);
+            if (_audioManager != null)
+            {
+                if (Build.VERSION.SdkInt >= BuildVersionCodes.O && _focusRequest != null)
+                    _audioManager.AbandonAudioFocusRequest(_focusRequest);
+                else if (_focusListener != null)
+                    _audioManager.AbandonAudioFocus(_focusListener);
+            }
         }
         catch
         {
@@ -339,6 +845,7 @@ public sealed class AndroidAudioPlayer : IAudioPlayer
         }
         finally
         {
+            _focusRequest = null;
             _focusListener = null;
         }
     }
@@ -347,33 +854,169 @@ public sealed class AndroidAudioPlayer : IAudioPlayer
         !string.IsNullOrEmpty(path)
         && path!.StartsWith("content://", StringComparison.OrdinalIgnoreCase);
 
-    private void OnCompletion(object? sender, EventArgs e)
+    private void OnCurrentCompletion(MediaPlayer completed)
     {
-        _loaded = false;
-        _playing = false;
-        _paused = false;
-        _pendingSeekMs = -1;
-        PlaybackCompleted?.Invoke();
+        string? advancedPath = null;
+        bool fireCompleted = false;
+        MediaPlayer? oldToRelease = null;
+
+        lock (_sync)
+        {
+            if (_mp == null || !ReferenceEquals(_mp, completed)) return;
+
+            if (_nextMp != null && !string.IsNullOrEmpty(_nextPreparedPath))
+            {
+                var old = _mp;
+                var promoted = _nextMp;
+                string path = _nextPreparedPath!;
+                bool shouldPlay = _playing;
+
+                DetachNextErrorLocked(promoted);
+                DetachCurrentLocked(old);
+                _nextMp = null;
+                _nextPreparedPath = null;
+                _mp = promoted;
+                _pendingSeekMs = -1;
+                ActiveSampleRate = _nextRate > 0 ? _nextRate : 44100;
+                ActiveChannels = _nextChannels > 0 ? _nextChannels : 2;
+                _nextRate = 0;
+                _nextChannels = 0;
+
+                AttachCurrentLocked(promoted);
+                try { promoted.SetVolume(EffectiveVolume, EffectiveVolume); } catch { }
+                oldToRelease = old;
+
+                _loaded = true;
+                if (shouldPlay)
+                {
+                    _playing = true;
+                    _paused = false;
+                }
+                else
+                {
+                    try { promoted.Pause(); } catch { }
+                    _playing = false;
+                    _paused = true;
+                }
+                advancedPath = path;
+            }
+            else
+            {
+                _loaded = false;
+                _playing = false;
+                _paused = false;
+                _pendingSeekMs = -1;
+                fireCompleted = true;
+            }
+        }
+
+        if (oldToRelease != null)
+        {
+            var old = oldToRelease;
+            Task.Run(() =>
+            {
+                try { old.SetNextMediaPlayer(null); } catch { }
+                ReleaseMedia(old, stop: false);
+            });
+        }
+
+        if (advancedPath != null)
+        {
+            try { GaplessAdvanced?.Invoke(advancedPath); } catch { }
+        }
+        else if (fireCompleted)
+        {
+            try { PlaybackCompleted?.Invoke(); } catch { }
+        }
     }
 
-    private void OnError(object? sender, MediaPlayer.ErrorEventArgs e)
+    private void OnCurrentError(MediaPlayer failed)
     {
-        _loaded = false;
-        _playing = false;
-        _paused = false;
-        _pendingSeekMs = -1;
-        PlaybackFailed?.Invoke("MediaPlayer 播放失败");
+        bool failCurrent = false;
+
+        lock (_sync)
+        {
+            if (_mp == null || !ReferenceEquals(_mp, failed)) return;
+
+            DetachCurrentLocked(failed);
+            var next = _nextMp;
+            _nextMp = null;
+            _nextPreparedPath = null;
+            _nextRate = 0;
+            _nextChannels = 0;
+            DetachNextErrorLocked(next);
+            try { _mp?.SetNextMediaPlayer(null); } catch { }
+            _mp = null;
+            ReleaseMedia(next);
+            _loaded = false;
+            _playing = false;
+            _paused = false;
+            _pendingSeekMs = -1;
+            failCurrent = true;
+        }
+
+        if (failCurrent)
+        {
+            Task.Run(() =>
+            {
+                try { failed.SetNextMediaPlayer(null); } catch { }
+                ReleaseMedia(failed, stop: false);
+            });
+            try { PlaybackFailed?.Invoke("MediaPlayer 播放失败"); } catch { }
+        }
     }
 
-    private void ReleasePlayer()
+    private void OnNextError(MediaPlayer failed)
     {
-        if (_mp == null) return;
-        _pendingSeekMs = -1;
-        try { _mp.Completion -= OnCompletion; } catch { }
-        try { _mp.Error -= OnError; } catch { }
-        try { _mp.Stop(); } catch { }
-        try { _mp.Release(); } catch { }
+        lock (_sync)
+        {
+            if (_nextMp == null || !ReferenceEquals(_nextMp, failed)) return;
+
+            var next = _nextMp;
+            _nextMp = null;
+            _nextPreparedPath = null;
+            _nextRate = 0;
+            _nextChannels = 0;
+            DetachNextErrorLocked(next);
+            try { _mp?.SetNextMediaPlayer(null); } catch { }
+            ReleaseMedia(next);
+        }
+    }
+
+    private void ReleasePlayer(bool clearNextHint = false)
+    {
+        DisposeCodecLocked();
+        var mp = _mp;
+        var next = _nextMp;
+        DetachCurrentLocked(mp);
+        DetachNextErrorLocked(next);
         _mp = null;
+        _nextMp = null;
+        _currentPath = null;
+        _nextPreparedPath = null;
+        _nextRate = 0;
+        _nextChannels = 0;
+        if (clearNextHint)
+        {
+            _nextPath = null;
+        }
+        _pendingSeekMs = -1;
+        Task.Run(() =>
+        {
+            try { mp?.SetNextMediaPlayer(null); } catch { }
+            ReleaseMedia(mp);
+            ReleaseMedia(next);
+        });
+    }
+
+    private void ReleaseMedia(MediaPlayer? mp, bool stop = true)
+    {
+        if (mp == null) return;
+        if (stop)
+        {
+            try { mp.Stop(); } catch { }
+        }
+        try { mp.Release(); } catch { }
     }
 
     public void Dispose()
@@ -381,8 +1024,13 @@ public sealed class AndroidAudioPlayer : IAudioPlayer
         if (_disposed) return;
         _disposed = true;
         UnregisterNoisyReceiver();
-        AbandonAudioFocus();
-        ReleasePlayer();
+        lock (_sync)
+        {
+            _streamToken++;
+            AbandonAudioFocus();
+            ReleasePlayer(clearNextHint: true);
+        }
+        try { _startGate.Dispose(); } catch { }
     }
 
     private sealed class AudioFocusChangeListener : global::Java.Lang.Object, AudioManager.IOnAudioFocusChangeListener

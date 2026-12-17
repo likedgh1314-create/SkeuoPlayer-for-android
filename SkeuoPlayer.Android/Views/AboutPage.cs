@@ -4,6 +4,7 @@ using Android.Graphics;
 using Android.Graphics.Drawables;
 using Android.Views;
 using Android.Widget;
+using SkeuoPlayer.Core.Model;
 using SkeuoPlayer.Core.Theme;
 
 namespace SkeuoPlayer.Android.Views;
@@ -11,6 +12,8 @@ namespace SkeuoPlayer.Android.Views;
 public sealed class AboutPage : FrameLayout
 {
     public event Action? CloseRequested;
+
+    public Func<AboutDynamicInfo>? InfoProvider { get; set; }
 
     private readonly LinearLayout _content;
     private readonly IconButton _backButton;
@@ -21,6 +24,7 @@ public sealed class AboutPage : FrameLayout
     private readonly TextView _usageView;
     private readonly TextView _iconsView;
     private readonly TextView _permissionsView;
+    private readonly TextView _dynamicView;
     private readonly TextView _copyrightView;
     private readonly TextView _closeButton;
     private readonly bool _showCloseButton;
@@ -74,6 +78,7 @@ public sealed class AboutPage : FrameLayout
         _usageView = BuildParagraph(context, body, I18n.AboutUsage(), 12.5f, false, 14);
         _iconsView = BuildParagraph(context, body, I18n.AboutIcons(), 12.5f, false, 14);
         _permissionsView = BuildParagraph(context, body, I18n.AboutPermissions(), 12.5f, false, 14);
+        _dynamicView = BuildParagraph(context, body, string.Empty, 12.5f, false, 14);
         _copyrightView = BuildParagraph(context, body, I18n.AboutCopyright(), 12.5f, false, 14);
 
         _closeButton = new TextView(context)
@@ -100,8 +105,7 @@ public sealed class AboutPage : FrameLayout
 
     public void ApplyTopInset(int statusBarHeightPx)
     {
-        if (statusBarHeightPx <= 0) return;
-        _content.SetPadding(0, statusBarHeightPx, 0, 0);
+        _content.SetPadding(0, Math.Max(0, statusBarHeightPx), 0, 0);
     }
 
     public void Relocalize()
@@ -112,8 +116,32 @@ public sealed class AboutPage : FrameLayout
         _usageView.Text = I18n.AboutUsage();
         _iconsView.Text = I18n.AboutIcons();
         _permissionsView.Text = I18n.AboutPermissions();
+        RefreshDynamic();
         _copyrightView.Text = I18n.AboutCopyright();
         _closeButton.Text = I18n.CloseButton();
+    }
+
+    public void RefreshDynamic()
+    {
+        if (_dynamicView == null) return;
+        try
+        {
+            var info = InfoProvider?.Invoke();
+            if (info == null)
+            {
+                _dynamicView.Text = string.Empty;
+                _dynamicView.Visibility = ViewStates.Gone;
+                return;
+            }
+            string text = I18n.AboutDynamic(info);
+            _dynamicView.Text = text;
+            _dynamicView.Visibility = string.IsNullOrEmpty(text) ? ViewStates.Gone : ViewStates.Visible;
+        }
+        catch
+        {
+            _dynamicView.Text = string.Empty;
+            _dynamicView.Visibility = ViewStates.Gone;
+        }
     }
 
     public void ApplyPalette(ThemePalette? palette)
@@ -139,6 +167,7 @@ public sealed class AboutPage : FrameLayout
         _usageView.SetTextColor(sec);
         _iconsView.SetTextColor(sec);
         _permissionsView.SetTextColor(sec);
+        _dynamicView.SetTextColor(sec);
         _copyrightView.SetTextColor(sec);
 
         _closeButton.SetTextColor(Color.Argb(255, 28, 22, 14));

@@ -11,6 +11,7 @@ internal static class PlaylistStore
 {
     private const string Header = "SKPLS1";
     private const char Sep = '\t';
+    private static readonly object SaveLock = new object();
 
     private static string FilePath(string? dir) => Path.Combine(dir, "SkeuoPlayer", "playlists.txt");
 
@@ -66,36 +67,41 @@ internal static class PlaylistStore
     {
         if (string.IsNullOrWhiteSpace(dir)) return;
 
-        try
+        lock (SaveLock)
         {
-            string path = FilePath(dir!);
-            string? folder = Path.GetDirectoryName(path);
-            if (!string.IsNullOrEmpty(folder) && !Directory.Exists(folder))
-                Directory.CreateDirectory(folder);
-
-            var sb = new StringBuilder();
-            sb.Append(Header).Append('\n');
-            sb.Append(DateTime.UtcNow.Ticks.ToString(CultureInfo.InvariantCulture)).Append('\n');
-
-            foreach (var pl in playlists)
+            try
             {
-                if (pl == null || string.IsNullOrWhiteSpace(pl.Id)) continue;
-                sb.Append("P").Append(Sep)
-                  .Append(pl.Id).Append(Sep)
-                  .Append(pl.CreatedUtcTicks.ToString(CultureInfo.InvariantCulture)).Append(Sep)
-                  .Append(Clean(pl.Name)).Append('\n');
+                string path = FilePath(dir!);
+                string? folder = Path.GetDirectoryName(path);
+                if (!string.IsNullOrEmpty(folder) && !Directory.Exists(folder))
+                    Directory.CreateDirectory(folder);
 
-                foreach (var p in pl.Paths)
+                var sb = new StringBuilder();
+                sb.Append(Header).Append('\n');
+                sb.Append(DateTime.UtcNow.Ticks.ToString(CultureInfo.InvariantCulture)).Append('\n');
+
+                foreach (var pl in playlists)
                 {
-                    if (string.IsNullOrWhiteSpace(p)) continue;
-                    sb.Append("T").Append(Sep).Append(Clean(p)).Append('\n');
-                }
-            }
+                    if (pl == null || string.IsNullOrWhiteSpace(pl.Id)) continue;
+                    sb.Append("P").Append(Sep)
+                      .Append(pl.Id).Append(Sep)
+                      .Append(pl.CreatedUtcTicks.ToString(CultureInfo.InvariantCulture)).Append(Sep)
+                      .Append(Clean(pl.Name)).Append('\n');
 
-            File.WriteAllText(path, sb.ToString(), new UTF8Encoding(false));
-        }
-        catch
-        {
+                    foreach (var p in pl.Paths)
+                    {
+                        if (string.IsNullOrWhiteSpace(p)) continue;
+                        sb.Append("T").Append(Sep).Append(Clean(p)).Append('\n');
+                    }
+                }
+
+                string tmp = path + ".tmp";
+                File.WriteAllText(tmp, sb.ToString(), new UTF8Encoding(false));
+                File.Move(tmp, path, true);
+            }
+            catch
+            {
+            }
         }
     }
 

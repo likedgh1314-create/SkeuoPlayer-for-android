@@ -33,7 +33,9 @@ public enum IconKind
 
     Playlist,
 
-    Album
+    Album,
+
+    Plus
 }
 
 public sealed class IconButton : View
@@ -113,7 +115,7 @@ public sealed class IconButton : View
         float m = Math.Min(w, h);
         if (m <= 0f) return;
 
-        float pad = m * 0.16f;
+        float pad = m * 0.08f;
         float left = pad;
         float top = pad;
         float size = Math.Max(4f, m - pad * 2f);
@@ -181,19 +183,20 @@ public sealed class IconButton : View
             case IconKind.Album:
                 DrawAlbum(canvas, left, top, size);
                 break;
+            case IconKind.Plus:
+                DrawPlus(canvas, cx, cy, size);
+                break;
         }
     }
 
     private void DrawTransportRing(Canvas canvas, float cx, float cy, float size, out float ringRadius)
     {
         bool primary = IsPrimaryTransport;
-        float radiusRatio = primary ? 0.56f : 0.48f;
+        float radiusRatio = primary ? 0.58f : 0.52f;
         float baseStroke = Math.Max(1.5f, StrokePx);
         float ringStroke = TransportRingStrokePx > 0f
             ? TransportRingStrokePx
-            : (primary
-                ? Math.Max(baseStroke * 1.15f, size * 0.055f)
-                : Math.Max(baseStroke * 0.72f, size * 0.036f));
+            : Math.Max(baseStroke * 0.78f, size * 0.038f);
 
         ringRadius = Math.Max(6f, size * radiusRatio - ringStroke * 0.5f);
         _ringPaint.Color = TransportRingColor ?? Tint;
@@ -205,8 +208,8 @@ public sealed class IconButton : View
     {
         DrawTransportRing(canvas, cx, cy, s, out float r);
 
-        float triH = r * 0.68f;
-        float triW = r * 0.58f;
+        float triH = r * 0.72f;
+        float triW = r * 0.62f;
         float shiftX = r * 0.06f;
 
         var p = new Path();
@@ -221,9 +224,9 @@ public sealed class IconButton : View
     {
         DrawTransportRing(canvas, cx, cy, s, out float r);
 
-        float barH = r * 0.66f;
-        float barW = Math.Max(3f, r * 0.21f);
-        float gap = Math.Max(4f, r * 0.24f);
+        float barH = r * 0.68f;
+        float barW = Math.Max(3.5f, r * 0.22f);
+        float gap = Math.Max(4.5f, r * 0.25f);
         float halfSpan = barW + gap * 0.5f;
         float topY = cy - barH * 0.5f;
         float botY = cy + barH * 0.5f;
@@ -237,10 +240,10 @@ public sealed class IconButton : View
     {
         DrawTransportRing(canvas, cx, cy, s, out float r);
 
-        float spanH = r * 0.58f;
-        float barW = Math.Max(2.2f, r * 0.11f);
-        float triW = r * 0.34f;
-        float gap = r * 0.06f;
+        float spanH = r * 0.62f;
+        float barW = Math.Max(2.6f, r * 0.12f);
+        float triW = r * 0.36f;
+        float gap = r * 0.065f;
         float totalW = barW + gap + triW;
         float startX = cx - totalW * 0.5f;
 
@@ -261,10 +264,10 @@ public sealed class IconButton : View
     {
         DrawTransportRing(canvas, cx, cy, s, out float r);
 
-        float spanH = r * 0.58f;
-        float barW = Math.Max(2.2f, r * 0.11f);
-        float triW = r * 0.34f;
-        float gap = r * 0.06f;
+        float spanH = r * 0.62f;
+        float barW = Math.Max(2.6f, r * 0.12f);
+        float triW = r * 0.36f;
+        float gap = r * 0.065f;
         float totalW = triW + gap + barW;
         float startX = cx - totalW * 0.5f;
 
@@ -284,10 +287,10 @@ public sealed class IconButton : View
 
     private void DrawSonyLoopTrack(Canvas canvas, float x, float y, float s, bool mirrored, bool oneMark)
     {
-        float l = x + s * 0.18f;
-        float r = x + s * 0.82f;
-        float t = y + s * 0.27f;
-        float b = y + s * 0.73f;
+        float l = x + s * 0.14f;
+        float r = x + s * 0.86f;
+        float t = y + s * 0.25f;
+        float b = y + s * 0.75f;
         float cr = s * 0.17f;
         float gapA = l + s * 0.29f;
         float gapB = l + s * 0.57f;
@@ -332,10 +335,10 @@ public sealed class IconButton : View
 
     private void DrawSonyShuffle(Canvas canvas, float x, float y, float s)
     {
-        float l = x + s * 0.18f;
-        float r = x + s * 0.82f;
-        float top = y + s * 0.29f;
-        float bot = y + s * 0.71f;
+        float l = x + s * 0.14f;
+        float r = x + s * 0.86f;
+        float top = y + s * 0.25f;
+        float bot = y + s * 0.75f;
 
         var down = new Path();
         down.MoveTo(l, top);
@@ -348,7 +351,7 @@ public sealed class IconButton : View
         canvas.DrawPath(down, _paint);
         canvas.DrawPath(up, _paint);
 
-        float head = s * 0.095f;
+        float head = s * 0.105f;
         canvas.DrawLine(r, bot, r - head, bot - head * 0.78f, _paint);
         canvas.DrawLine(r, bot, r - head, bot + head * 0.78f, _paint);
         canvas.DrawLine(r, top, r - head, top - head * 0.78f, _paint);
@@ -520,5 +523,20 @@ public sealed class IconButton : View
         float cy = y + s * 0.50f;
         canvas.DrawCircle(cx, cy, s * 0.17f, _paint);
         canvas.DrawCircle(cx, cy, Math.Max(1.6f, s * 0.045f), _fillPaint);
+    }
+
+    private void DrawPlus(Canvas canvas, float cx, float cy, float s)
+    {
+        float r = s * 0.40f;
+        _ringPaint.Color = Tint;
+        _ringPaint.StrokeWidth = Math.Max(1.5f, StrokePx);
+        canvas.DrawCircle(cx, cy, r, _ringPaint);
+
+        float arm = r * 0.52f;
+        float w = Math.Max(2f, r * 0.16f);
+        canvas.DrawRoundRect(new RectF(cx - arm, cy - w * 0.5f, cx + arm, cy + w * 0.5f),
+            w * 0.5f, w * 0.5f, _fillPaint);
+        canvas.DrawRoundRect(new RectF(cx - w * 0.5f, cy - arm, cx + w * 0.5f, cy + arm),
+            w * 0.5f, w * 0.5f, _fillPaint);
     }
 }

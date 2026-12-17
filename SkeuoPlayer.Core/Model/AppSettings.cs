@@ -34,7 +34,33 @@ public sealed class AppSettings
 
     public bool AboutSeen { get; set; }
 
+    public bool HideStatusBar { get; set; } = false;
+
+    public bool Incognito { get; set; } = false;
+
+    public int RecentLimit { get; set; } = 100;
+
+    public int GuessLimit { get; set; } = 10;
+
+    public string CustomFontPath { get; set; } = string.Empty;
+
+    public string CustomFontName { get; set; } = string.Empty;
+
+    public bool GestureSwitchEnabled { get; set; } = true;
+
+    public PlayerGestureAction SwipeUpAction { get; set; } = PlayerGestureAction.None;
+
+    public PlayerGestureAction SwipeDownAction { get; set; } = PlayerGestureAction.None;
+
+    public PlayerGestureAction SwipeLeftAction { get; set; } = PlayerGestureAction.None;
+
+    public PlayerGestureAction SwipeRightAction { get; set; } = PlayerGestureAction.None;
+
     public const int MaxSearchHistory = 12;
+
+    public const int MinListLimit = 1;
+
+    public const int MaxListLimit = 10000;
 
     public void RememberSearch(string keyword)
     {
@@ -81,6 +107,14 @@ public sealed class AppSettings
             ? SettingsDirectory
             : Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData);
         return Path.Combine(dir, "SkeuoPlayer", "settings.txt");
+    }
+
+    private static PlayerGestureAction ParseGestureAction(string raw)
+    {
+        if (Enum.TryParse<PlayerGestureAction>(raw, true, out var action)
+            && Enum.IsDefined(typeof(PlayerGestureAction), action))
+            return action;
+        return PlayerGestureAction.None;
     }
 
     public static AppSettings Load()
@@ -160,6 +194,41 @@ public sealed class AppSettings
                         case "AboutSeen":
                             if (bool.TryParse(val, out bool aboutSeen)) s.AboutSeen = aboutSeen;
                             break;
+                        case "HideStatusBar":
+                            if (bool.TryParse(val, out bool hideStatus)) s.HideStatusBar = hideStatus;
+                            break;
+                        case "Incognito":
+                            if (bool.TryParse(val, out bool incognito)) s.Incognito = incognito;
+                            break;
+                        case "RecentLimit":
+                            if (int.TryParse(val, NumberStyles.Integer, CultureInfo.InvariantCulture, out int rl) && rl > 0)
+                                s.RecentLimit = Math.Max(MinListLimit, Math.Min(MaxListLimit, rl));
+                            break;
+                        case "GuessLimit":
+                            if (int.TryParse(val, NumberStyles.Integer, CultureInfo.InvariantCulture, out int gl) && gl > 0)
+                                s.GuessLimit = Math.Max(MinListLimit, Math.Min(MaxListLimit, gl));
+                            break;
+                        case "CustomFontPath":
+                            s.CustomFontPath = val.Trim();
+                            break;
+                        case "CustomFontName":
+                            s.CustomFontName = val.Trim();
+                            break;
+                        case "GestureSwitchEnabled":
+                            if (bool.TryParse(val, out bool gesture)) s.GestureSwitchEnabled = gesture;
+                            break;
+                        case "SwipeUpAction":
+                            s.SwipeUpAction = ParseGestureAction(val);
+                            break;
+                        case "SwipeDownAction":
+                            s.SwipeDownAction = ParseGestureAction(val);
+                            break;
+                        case "SwipeLeftAction":
+                            s.SwipeLeftAction = ParseGestureAction(val);
+                            break;
+                        case "SwipeRightAction":
+                            s.SwipeRightAction = ParseGestureAction(val);
+                            break;
                         case "MountedFolder":
                             string mf = val.Trim();
                             if (mf.Length > 0 && folderSeen.Add(mf)) s.MountedFolders.Add(mf);
@@ -179,6 +248,8 @@ public sealed class AppSettings
 
                 if (s.MountedFolders.Count == 0 && !string.IsNullOrWhiteSpace(s.LastFolder))
                     s.MountedFolders.Add(s.LastFolder.Trim());
+                s.RecentLimit = Math.Max(MinListLimit, Math.Min(MaxListLimit, s.RecentLimit));
+                s.GuessLimit = Math.Max(MinListLimit, Math.Min(MaxListLimit, s.GuessLimit));
             }
             catch { }
 
@@ -214,6 +285,17 @@ public sealed class AppSettings
                 sb.Append("LastPositionMs=").Append(LastPositionMs.ToString(CultureInfo.InvariantCulture)).Append('\n');
                 sb.Append("LastPlaying=").Append(LastWasPlaying ? "true" : "false").Append('\n');
                 sb.Append("AboutSeen=").Append(AboutSeen ? "true" : "false").Append('\n');
+                sb.Append("HideStatusBar=").Append(HideStatusBar ? "true" : "false").Append('\n');
+                sb.Append("Incognito=").Append(Incognito ? "true" : "false").Append('\n');
+                sb.Append("RecentLimit=").Append(Math.Max(MinListLimit, Math.Min(MaxListLimit, RecentLimit)).ToString(CultureInfo.InvariantCulture)).Append('\n');
+                sb.Append("GuessLimit=").Append(Math.Max(MinListLimit, Math.Min(MaxListLimit, GuessLimit)).ToString(CultureInfo.InvariantCulture)).Append('\n');
+                sb.Append("CustomFontPath=").Append((CustomFontPath ?? string.Empty).Replace('\n', ' ').Replace('\r', ' ')).Append('\n');
+                sb.Append("CustomFontName=").Append((CustomFontName ?? string.Empty).Replace('\n', ' ').Replace('\r', ' ')).Append('\n');
+                sb.Append("GestureSwitchEnabled=").Append(GestureSwitchEnabled ? "true" : "false").Append('\n');
+                sb.Append("SwipeUpAction=").Append(SwipeUpAction.ToString()).Append('\n');
+                sb.Append("SwipeDownAction=").Append(SwipeDownAction.ToString()).Append('\n');
+                sb.Append("SwipeLeftAction=").Append(SwipeLeftAction.ToString()).Append('\n');
+                sb.Append("SwipeRightAction=").Append(SwipeRightAction.ToString()).Append('\n');
 
                 var folderSeen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
                 foreach (string f in MountedFolders)
@@ -240,7 +322,17 @@ public sealed class AppSettings
                 }
 
                 var utf8Bom = new UTF8Encoding(encoderShouldEmitUTF8Identifier: true);
-                File.WriteAllText(path, sb.ToString(), utf8Bom);
+                string tmp = path + ".tmp";
+                File.WriteAllText(tmp, sb.ToString(), utf8Bom);
+                try
+                {
+                    File.Move(tmp, path, true);
+                }
+                catch
+                {
+                    File.WriteAllText(path, sb.ToString(), utf8Bom);
+                    try { if (File.Exists(tmp)) File.Delete(tmp); } catch { }
+                }
             }
             catch { }
         }

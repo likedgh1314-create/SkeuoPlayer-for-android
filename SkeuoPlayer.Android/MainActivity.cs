@@ -1,7 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
-using System.Net;
+using System.Text;
 using Android.App;
 using Android.Content;
 using Android.Content.PM;
@@ -12,6 +12,7 @@ using Android.OS;
 using Android.Util;
 using Android.Views;
 using Android.Widget;
+using Android.Window;
 using SkeuoPlayer.Android.Audio;
 using SkeuoPlayer.Android.Glass;
 using SkeuoPlayer.Android.Views;
@@ -29,7 +30,8 @@ namespace SkeuoPlayer.Android;
     Label = "Skeuo Player",
     MainLauncher = true,
     ScreenOrientation = ScreenOrientation.Portrait,
-    ConfigurationChanges = ConfigChanges.ScreenSize | ConfigChanges.Orientation | ConfigChanges.UiMode)]
+    ConfigurationChanges = ConfigChanges.ScreenSize | ConfigChanges.Orientation | ConfigChanges.UiMode
+        | ConfigChanges.ScreenLayout | ConfigChanges.SmallestScreenSize | ConfigChanges.Density)]
 public class MainActivity : Activity
 {
     private const string PermMediaAudio = "android.permission.READ_MEDIA_AUDIO";
@@ -37,13 +39,25 @@ public class MainActivity : Activity
     private const string PermNotify = "android.permission.POST_NOTIFICATIONS";
     private const int ReqAudio = 100;
     private const int ReqPickFolder = 101;
+    private const int ReqPickFont = 102;
+    private const int ReqImportPlaylist = 103;
+    private const int ReqExportPlaylist = 104;
+    private const string PermPrefsName = "skeuo_permissions";
+    private const string PermStorageAskedKey = "storage_asked";
+    private bool _permissionGuidePending;
 
     private PlaybackController? _controller;
+    private PlaybackServiceConnection? _playbackConnection;
+    private bool _playbackBound;
+    private BackCallback? _backCallback;
     private ThemeEngine? _theme;
     private AppSettings? _settings;
     private AndroidGlassEngine? _glass;
 
     private StageView? _stage;
+    private LinearLayout? _playerPage;
+    private PlayerSwipeController? _swipeController;
+    private TrackFlipAnimator? _trackFlip;
     private LibraryPage? _libraryPage;
     private SettingsPage? _settingsPage;
     private PlaylistsPage? _playlistsPage;
@@ -76,13 +90,18 @@ public class MainActivity : Activity
     private IconButton? _stageButton;
     private IconButton? _settingsButton;
     private IconButton? _favoriteButton;
-    private IconButton? _loopListButton;
-    private IconButton? _loopOneButton;
+    private IconButton? _repeatButton;
     private IconButton? _shuffleButton;
+    private IconButton? _playlistAddButton;
+    private PixelShiftController? _pixelShift;
 
     private readonly List<TrackInfo> _tracks = PlaybackHost.Tracks;
 
     private List<CustomPlaylist> _playlists = new List<CustomPlaylist>();
+    private string? _pendingExportPlaylistId;
+    private string? _pendingExportHash;
+    private byte[]? _pendingExportBytes;
+    private readonly Dictionary<string, string> _trackFileNameCache = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
 
     private int _scanGeneration;
 
@@ -100,8 +119,18 @@ public class MainActivity : Activity
 
     internal AppSettings? Settings => _settings;
 
+    internal void RequestLibraryRescan(bool forceScan) => RunOnUiThread(() => LoadLibrary(forceScan));
+
     protected override void OnCreate(Bundle? savedInstanceState)
     {
+        try
+        {
+            global::Android.Runtime.AndroidEnvironment.UnhandledExceptionRaiser += (_, e) =>
+            {
+                try { e.Handled = true; } catch { }
+            };
+        }
+        catch { }
 
         RequestWindowFeature(WindowFeatures.NoTitle);
         base.OnCreate(savedInstanceState);
@@ -110,26 +139,88 @@ public class MainActivity : Activity
         AppSettings.SettingsDirectory = FilesDir!.AbsolutePath;
         _settings = AppSettings.Load();
         _playlists = PlaylistStore.Load(FilesDir!.AbsolutePath);
+        ListeningStore.Initialize(FilesDir!.AbsolutePath, _settings.RecentLimit, _settings.GuessLimit, _settings.Incognito);
         I18n.Current = _settings.Language;
+        LoadCustomFont();
 
         _theme = new ThemeEngine();
         _glass = new AndroidGlassEngine();
         ApplyTheme();
         _theme!.AutoCoverAccent = _settings.AutoCoverAccent;
 
-        _controller = PlaybackHost.Ensure(this, _settings?.Mode ?? PlayMode.RepeatAll);
-        if (_controller != null) _controller.Volume = _settings.Volume;
-
         BuildLayout();
 
         PlaybackMediaSession.Ensure(this);
-        PlaybackMediaSession.Mode = _controller?.Mode ?? PlayMode.RepeatAll;
+        PlaybackMediaSession.Mode = _settings?.Mode ?? PlayMode.RepeatAll;
         ApplyStatusBarPadding();
-        WireControllerEvents();
+        ApplyStatusBarVisibility();
 
-        RestorePlaybackView();
         EnsureAudioPermission();
         ShowOnboardingIfNeeded();
+        ApplyCustomFontToViews();
+        BindPlaybackService();
+
+        try
+        {
+            _backCallback = new BackCallback(this);
+            OnBackInvokedDispatcher?.RegisterOnBackInvokedCallback(
+                IOnBackInvokedDispatcher.PriorityDefault, _backCallback);
+        }
+        catch { }
+    }
+
+    private void BindPlaybackService()
+    {
+        if (_playbackBound) return;
+        try
+        {
+            _playbackConnection ??= new PlaybackServiceConnection(this);
+            var intent = new Intent(this, typeof(PlaybackKeepAliveService));
+            _playbackBound = BindService(intent, _playbackConnection, Bind.AutoCreate);
+        }
+        catch
+        {
+            _playbackBound = false;
+        }
+    }
+
+    private void OnPlaybackServiceConnected(IBinder? binder)
+    {
+        if (IsFinishing || IsDestroyed) return;
+        if (binder is not PlaybackKeepAliveService.LocalBinder local) return;
+        var controller = local.Controller;
+        if (controller == null) return;
+
+        _controller = controller;
+        if (_settings != null)
+        {
+            try { _controller.Volume = _settings.Volume; } catch { }
+        }
+        try { PlaybackMediaSession.Mode = _controller.Mode; } catch { }
+        if (_stage != null) _stage.Controller = _controller;
+        WireControllerEvents();
+        RestorePlaybackView();
+        TryRestoreLastState();
+    }
+
+    private void OnPlaybackServiceDisconnected()
+    {
+    }
+
+    private sealed class PlaybackServiceConnection : Java.Lang.Object, IServiceConnection
+    {
+        private readonly MainActivity _owner;
+        public PlaybackServiceConnection(MainActivity owner) => _owner = owner;
+
+        public void OnServiceConnected(ComponentName? name, IBinder? service)
+        {
+            _owner.OnPlaybackServiceConnected(service);
+        }
+
+        public void OnServiceDisconnected(ComponentName? name)
+        {
+            _owner.OnPlaybackServiceDisconnected();
+        }
     }
 
     private void ShowOnboardingIfNeeded()
@@ -137,8 +228,11 @@ public class MainActivity : Activity
         if (_settings == null || _settings.AboutSeen || _contentFrame == null) return;
 
         var page = new AboutPage(this, true);
+        page.InfoProvider = BuildAboutDynamicInfo;
+        page.Relocalize();
         page.ApplyPalette(_theme?.Palette);
-        page.ApplyTopInset(StatusBarHeightPx());
+        page.ApplyTopInset(_settings?.HideStatusBar == true ? 0 : (_insetTop >= 0 ? _insetTop : StatusBarHeightPx()));
+        page.SetPadding(_insetLeft, 0, _insetRight, _insetBottom);
         page.CloseRequested += () =>
         {
             if (_settings != null)
@@ -185,22 +279,191 @@ public class MainActivity : Activity
 
     private bool IsAboutVisible => _aboutPage?.Visibility == ViewStates.Visible;
 
-    private bool HasAudioPermission =>
-        CheckSelfPermission(PermMediaAudio) == Permission.Granted
-        || CheckSelfPermission(PermStorage) == Permission.Granted;
+    private bool AreNotificationsEnabledNow
+    {
+        get
+        {
+            try
+            {
+                if (Build.VERSION.SdkInt >= BuildVersionCodes.Tiramisu
+                    && CheckSelfPermission(PermNotify) != Permission.Granted)
+                    return false;
+                var manager = GetSystemService(NotificationService) as NotificationManager;
+                if (manager == null) return false;
+                return manager.AreNotificationsEnabled();
+            }
+            catch
+            {
+                return false;
+            }
+        }
+    }
+
+    private bool IsBatteryOptimizationIgnoredNow
+    {
+        get
+        {
+            try
+            {
+                var manager = GetSystemService(PowerService) as PowerManager;
+                if (manager == null) return false;
+                return Build.VERSION.SdkInt >= BuildVersionCodes.M
+                    && manager.IsIgnoringBatteryOptimizations(PackageName ?? string.Empty);
+            }
+            catch
+            {
+                return false;
+            }
+        }
+    }
+
+    private AboutDynamicInfo BuildAboutDynamicInfo()
+    {
+        var settings = _settings;
+        int bound = 0;
+        if (settings != null)
+        {
+            if (settings.SwipeUpAction != PlayerGestureAction.None) bound++;
+            if (settings.SwipeDownAction != PlayerGestureAction.None) bound++;
+            if (settings.SwipeLeftAction != PlayerGestureAction.None) bound++;
+            if (settings.SwipeRightAction != PlayerGestureAction.None) bound++;
+        }
+
+        PlayerThemeMode stageMode = _stage?.Mode ?? PlayerThemeMode.Default;
+        if (_stage == null && settings != null)
+        {
+            if (Enum.TryParse(settings.ThemeMode, true, out PlayerThemeMode savedMode))
+                stageMode = savedMode;
+        }
+
+        return new AboutDynamicInfo
+        {
+            SdkInt = (int)Build.VERSION.SdkInt,
+            AudioPermissionGranted = HasAudioPermission,
+            NotificationsEnabled = AreNotificationsEnabledNow,
+            BatteryOptimizationIgnored = IsBatteryOptimizationIgnoredNow,
+            TrackCount = _tracks.Count,
+            MountedFolderCount = settings?.MountedFolders.Count ?? 0,
+            FolderModeOnly = settings?.FolderModeOnly ?? false,
+            GestureEnabled = settings?.GestureSwitchEnabled ?? false,
+            GestureBindings = bound,
+            GlassEnabled = settings?.GlassEnabled ?? false,
+            HideStatusBar = settings?.HideStatusBar ?? false,
+            AutoCoverAccent = settings?.AutoCoverAccent ?? false,
+            Incognito = settings?.Incognito ?? false,
+            CustomFontActive = !string.IsNullOrWhiteSpace(settings?.CustomFontPath),
+            CustomFontName = settings?.CustomFontName ?? string.Empty,
+            RecentLimit = settings?.RecentLimit ?? 100,
+            GuessLimit = settings?.GuessLimit ?? 10,
+            ThemeMode = stageMode,
+            IsDark = _theme?.Palette?.IsDark ?? settings?.IsDark ?? true,
+            FollowSystemTheme = settings?.FollowSystemTheme ?? true
+        };
+    }
+
+    private bool HasAudioPermission
+    {
+        get
+        {
+            try
+            {
+                if (Build.VERSION.SdkInt >= BuildVersionCodes.Tiramisu)
+                    return CheckSelfPermission(PermMediaAudio) == Permission.Granted;
+                return CheckSelfPermission(PermStorage) == Permission.Granted;
+            }
+            catch
+            {
+                return false;
+            }
+        }
+    }
 
     private void EnsureAudioPermission()
     {
-        if (HasAudioPermission) LoadLibrary();
-        else RequestPermissions(new[] { PermMediaAudio, PermStorage, PermNotify }, ReqAudio);
+        if (HasAudioPermission)
+        {
+            LoadLibrary();
+            return;
+        }
+        try
+        {
+            if (Build.VERSION.SdkInt >= BuildVersionCodes.Tiramisu)
+            {
+                RequestPermissions(new[] { PermMediaAudio, PermNotify }, ReqAudio);
+                return;
+            }
+            var prefs = GetSharedPreferences(PermPrefsName, FileCreationMode.Private);
+            bool asked = prefs?.GetBoolean(PermStorageAskedKey, false) ?? false;
+            if (asked)
+            {
+                _permissionGuidePending = true;
+                return;
+            }
+            prefs?.Edit()?.PutBoolean(PermStorageAskedKey, true)?.Apply();
+            RequestPermissions(new[] { PermStorage }, ReqAudio);
+        }
+        catch
+        {
+        }
     }
 
     public override void OnRequestPermissionsResult(int requestCode, string[] permissions, Permission[] grantResults)
     {
         base.OnRequestPermissionsResult(requestCode, permissions, grantResults);
         if (requestCode != ReqAudio) return;
+        _aboutPage?.RefreshDynamic();
+        _onboardingView?.RefreshDynamic();
 
-        if (HasAudioPermission || HasMountedSource()) LoadLibrary();
+        if (HasAudioPermission || HasMountedSource())
+        {
+            _permissionGuidePending = false;
+            LoadLibrary();
+            return;
+        }
+        if (Build.VERSION.SdkInt < BuildVersionCodes.Tiramisu)
+        {
+            _permissionGuidePending = true;
+            ShowStoragePermissionGuide();
+        }
+    }
+
+    private void ShowStoragePermissionGuide()
+    {
+        if (IsFinishing || IsDestroyed) return;
+        try
+        {
+            var dialog = new AlertDialog.Builder(this)
+                .SetTitle(I18n.StoragePermissionTitle())
+                .SetMessage(I18n.StoragePermissionMessage())
+                .SetPositiveButton(I18n.StoragePermissionGoSettings(), (_, _) => OpenAppDetailsSettings())
+                .SetNegativeButton(I18n.Cancel(), (_, _) => { })
+                .Create();
+            ShowDialogWithFont(dialog);
+        }
+        catch
+        {
+        }
+    }
+
+    private void OpenAppDetailsSettings()
+    {
+        try
+        {
+            var intent = new Intent(global::Android.Provider.Settings.ActionApplicationDetailsSettings,
+                global::Android.Net.Uri.Parse("package:" + PackageName));
+            intent.AddFlags(ActivityFlags.NewTask);
+            StartActivity(intent);
+        }
+        catch
+        {
+            try
+            {
+                StartActivity(new Intent(global::Android.Provider.Settings.ActionApplicationDetailsSettings));
+            }
+            catch
+            {
+            }
+        }
     }
 
     private bool HasMountedSource() => _settings?.MountedFolders.Count > 0;
@@ -261,9 +524,11 @@ public class MainActivity : Activity
         _scanRunning = true;
         _settingsPage?.SetScanning(true);
 
-        System.Threading.Tasks.Task.Run(() =>
+        System.Threading.Tasks.Task.Run((System.Action)(() =>
         {
             var collected = new List<TrackInfo>();
+
+            if (generation != _scanGeneration) return;
 
             if (!folderOnly)
             {
@@ -273,6 +538,7 @@ public class MainActivity : Activity
 
             foreach (var folder in mounted)
             {
+                if (generation != _scanGeneration) return;
                 try
                 {
                     if (string.IsNullOrWhiteSpace(folder)) continue;
@@ -297,6 +563,8 @@ public class MainActivity : Activity
 
             foreach (var t in collected)
             {
+                if (generation != _scanGeneration) return;
+                try { MediaLibrary.ApplyFileNameTrackNumber(t); } catch { }
                 var cover = t.CoverBytes;
                 if (cover == null || cover.Length == 0) continue;
                 if (cover.Length <= 256 * 1024) continue;
@@ -334,7 +602,7 @@ public class MainActivity : Activity
 
                 if (manual) ShowToast(I18n.ScanComplete(_tracks.Count));
             });
-        });
+        }));
     }
 
     private void ReplaceTracks(List<TrackInfo> collected)
@@ -360,7 +628,20 @@ public class MainActivity : Activity
                 break;
             }
         }
-        if (!curPresent) _tracks.Add(cur);
+        if (!curPresent)
+        {
+            if (!MediaLibrary.IsExcludedTrack(cur))
+            {
+                _tracks.Add(cur);
+            }
+            else
+            {
+                _controller.Stop();
+                _controller.ResetPlaylist(_tracks);
+                _controller.RebaseIndex(string.Empty);
+                return;
+            }
+        }
 
         _controller.ResetPlaylist(_tracks);
         _controller.RebaseIndex(curPath);
@@ -407,7 +688,7 @@ public class MainActivity : Activity
 
         string? cacheDir = FilesDir?.AbsolutePath;
 
-        System.Threading.Tasks.Task.Run(() =>
+        System.Threading.Tasks.Task.Run((System.Action)(() =>
         {
             foreach (var t in targets)
             {
@@ -432,21 +713,42 @@ public class MainActivity : Activity
 
                 if (IsLibraryVisible) _libraryPage?.Refresh();
             });
-        });
+        }));
     }
 
     private void PruneShortTracks()
     {
-        if ((_controller?.CurrentIndex ?? -1) >= 0) return;
+        string? curPath = _controller?.CurrentTrack?.FilePath;
+        if (!string.IsNullOrEmpty(curPath) && MediaLibrary.IsExcludedTrack(_controller!.CurrentTrack))
+        {
+            _controller!.Stop();
+            _controller.RebaseIndex(string.Empty);
+            curPath = null;
+        }
 
         int removed = _tracks.RemoveAll(t =>
-            t != null && t.DurationMs > 0 && t.DurationMs < MediaLibrary.MinTrackDurationMs);
+            t != null
+            && MediaLibrary.IsExcludedTrack(t)
+            && (string.IsNullOrEmpty(curPath) || !string.Equals(t.FilePath, curPath, StringComparison.OrdinalIgnoreCase)));
         if (removed <= 0) return;
 
+        if (_controller != null)
+        {
+            _controller.ResetPlaylist(_tracks);
+            if (!string.IsNullOrEmpty(curPath))
+            {
+                _controller.RebaseIndex(curPath);
+                RestorePlaybackView();
+            }
+        }
         if (_countLabel != null) _countLabel.Text = $"0/{_tracks.Count}";
         try { LibraryCache.Save(FilesDir?.AbsolutePath, _tracks.ToArray()); } catch { }
         if (IsLibraryVisible) _libraryPage?.Refresh();
         if (IsSettingsVisible) _settingsPage?.RefreshLibraryInfo(FolderDisplayText(), _tracks.Count);
+        _aboutPage?.RefreshDynamic();
+        _onboardingView?.RefreshDynamic();
+        if (IsAboutVisible) _aboutPage?.RefreshDynamic();
+        _onboardingView?.RefreshDynamic();
     }
 
     private void StartAlbumArtPass()
@@ -462,12 +764,16 @@ public class MainActivity : Activity
         if (!need) return;
 
         string? cacheDir = FilesDir?.AbsolutePath;
-        System.Threading.Tasks.Task.Run(() =>
+        int generation = _scanGeneration;
+        System.Threading.Tasks.Task.Run((System.Action)(() =>
         {
             try { MediaLibrary.FillAlbumArt(this, snapshot, MediaLibrary.AlbumArtBudget); }
             catch { }
 
-            try { LibraryCache.Save(cacheDir, snapshot); } catch { }
+            if (generation == _scanGeneration)
+            {
+                try { LibraryCache.Save(cacheDir, snapshot); } catch { }
+            }
 
             RunOnUiThread(() =>
             {
@@ -481,7 +787,7 @@ public class MainActivity : Activity
                     _stage.Invalidate();
                 }
             });
-        });
+        }));
     }
 
     private void MergeTracks(List<TrackInfo> collected, bool persist)
@@ -494,12 +800,13 @@ public class MainActivity : Activity
         {
             if (string.IsNullOrWhiteSpace(t.FilePath)) continue;
 
-            if (t.DurationMs > 0 && t.DurationMs < MediaLibrary.MinTrackDurationMs) continue;
+            if (MediaLibrary.IsExcludedTrack(t)) continue;
             if (!seen.Add(t.FilePath)) continue;
             _tracks.Add(t);
         }
 
         if (_countLabel != null) _countLabel.Text = $"0/{_tracks.Count}";
+        _controller?.RefreshGaplessHint();
 
         if ((_controller?.CurrentIndex ?? -1) >= 0) RestorePlaybackView();
         else TryRestoreLastState();
@@ -507,6 +814,10 @@ public class MainActivity : Activity
         if (IsLibraryVisible) _libraryPage?.Refresh();
 
         if (IsSettingsVisible) _settingsPage?.RefreshLibraryInfo(FolderDisplayText(), _tracks.Count);
+        _aboutPage?.RefreshDynamic();
+        _onboardingView?.RefreshDynamic();
+        if (IsAboutVisible) _aboutPage?.RefreshDynamic();
+        _onboardingView?.RefreshDynamic();
 
         if (persist && _tracks.Count > 0 && _controller?.CurrentIndex < 0)
             PlaybackKeepAliveService.UpdateNowPlaying(
@@ -534,6 +845,11 @@ public class MainActivity : Activity
         if (_theme == null || _settings == null) return;
         bool dark = _settings.FollowSystemTheme ? ReadSystemDark() : _settings.IsDark;
         _theme.SetDark(dark);
+        if (_settings.AutoCoverAccent && Build.VERSION.SdkInt >= BuildVersionCodes.S)
+        {
+            var monet = ReadMonetAccent();
+            if (monet.HasValue) _theme.SetAccent(monet.Value);
+        }
         ApplyPaletteToViews();
     }
 
@@ -577,10 +893,11 @@ public class MainActivity : Activity
         Color ctrl = PC(pal.TextPrimary);
         Color ctrlDim = PC(pal.TextSecondary);
         if (_favoriteButton != null) RefreshFavoriteTint();
-        if (_playButton != null) _playButton.SetTint(ctrl);
+        if (_playButton != null) _playButton.SetTint(ctrlDim);
 
         if (_prevButton != null) _prevButton.SetTint(ctrlDim);
         if (_nextButton != null) _nextButton.SetTint(ctrlDim);
+        if (_playlistAddButton != null) _playlistAddButton.SetTint(ctrlDim);
         UpdatePlayModeIcons();
         StyleSeekBar();
         if (_curTime != null) _curTime.SetTextColor(ctrlDim);
@@ -600,33 +917,162 @@ public class MainActivity : Activity
         var bg = _theme.Palette.WindowBg;
         bool glassOn = _settings?.GlassEnabled ?? false;
 
-        byte alpha = glassOn ? (byte)188 : (byte)255;
+        byte alpha = !glassOn ? (byte)255 : (_theme?.IsDark ?? true ? (byte)132 : (byte)188);
         _contentRoot.SetBackgroundColor(Color.Argb(alpha, bg.R, bg.G, bg.B));
     }
 
     private int _basePadTop = -1;
+    private int _basePadLeft = -1;
+    private int _basePadRight = -1;
+    private int _basePadBottom = -1;
+    private int _insetTop = -1;
+    private int _insetBottom;
+    private int _insetLeft;
+    private int _insetRight;
 
     private void ApplyStatusBarPadding()
     {
-        if (_contentRoot == null || Resources == null) return;
-        int resId = Resources.GetIdentifier("status_bar_height", "dimen", "android");
-        if (resId <= 0) return;
-        int statusBarHeight = Resources.GetDimensionPixelSize(resId);
-        if (statusBarHeight <= 0) return;
+        ApplySystemInsets();
+    }
 
+    private void ApplyStatusBarVisibility()
+    {
+        bool hide = _settings?.HideStatusBar ?? false;
+        try
+        {
+            if (Window != null)
+            {
+                if (Build.VERSION.SdkInt >= BuildVersionCodes.R)
+                {
+                    var controller = Window.InsetsController;
+                    if (controller != null)
+                    {
+                        if (hide)
+                        {
+                            controller.Hide(WindowInsets.Type.StatusBars());
+                            controller.SystemBarsBehavior = (int)WindowInsetsControllerBehavior.ShowTransientBarsBySwipe;
+                        }
+                        else
+                        {
+                            controller.Show(WindowInsets.Type.StatusBars());
+                        }
+                    }
+                }
+                else
+                {
+                    if (hide) Window.AddFlags(WindowManagerFlags.Fullscreen);
+                    else Window.ClearFlags(WindowManagerFlags.Fullscreen);
+                }
+            }
+        }
+        catch
+        {
+        }
+        ApplySystemInsets();
+    }
+
+    private void ApplySystemInsets()
+    {
+        if (_contentRoot == null) return;
         if (_basePadTop < 0) _basePadTop = _contentRoot.PaddingTop;
+        if (_basePadLeft < 0) _basePadLeft = _contentRoot.PaddingLeft;
+        if (_basePadRight < 0) _basePadRight = _contentRoot.PaddingRight;
+        if (_basePadBottom < 0) _basePadBottom = _contentRoot.PaddingBottom;
+
+        bool hasInsets = _insetTop >= 0;
+        bool hideStatusBar = _settings?.HideStatusBar ?? false;
+        int top = hideStatusBar ? 0 : (hasInsets ? _insetTop : StatusBarHeightPx());
+        int bottom = hasInsets ? _insetBottom : 0;
+        int left = hasInsets ? _insetLeft : 0;
+        int right = hasInsets ? _insetRight : 0;
 
         _contentRoot.SetPadding(
-            _contentRoot.PaddingLeft,
-            _basePadTop + statusBarHeight,
-            _contentRoot.PaddingRight,
-            _contentRoot.PaddingBottom);
+            _basePadLeft + left,
+            _basePadTop + top,
+            _basePadRight + right,
+            _basePadBottom + bottom);
 
-        _libraryPage?.ApplyTopInset(statusBarHeight);
-        _settingsPage?.ApplyTopInset(statusBarHeight);
-        _aboutPage?.ApplyTopInset(statusBarHeight);
-        _playlistsPage?.ApplyTopInset(statusBarHeight);
-        _albumsPage?.ApplyTopInset(statusBarHeight);
+        _libraryPage?.ApplyTopInset(top);
+        _settingsPage?.ApplyTopInset(top);
+        _aboutPage?.ApplyTopInset(top);
+        _playlistsPage?.ApplyTopInset(top);
+        _albumsPage?.ApplyTopInset(top);
+
+        _libraryPage?.SetPadding(left, 0, right, bottom);
+        _settingsPage?.SetPadding(left, 0, right, bottom);
+        _aboutPage?.SetPadding(left, 0, right, bottom);
+        _playlistsPage?.SetPadding(left, 0, right, bottom);
+        _albumsPage?.SetPadding(left, 0, right, bottom);
+        _onboardingView?.ApplyTopInset(top);
+        _onboardingView?.SetPadding(left, 0, right, bottom);
+    }
+
+    internal void HandleWindowInsets(WindowInsets? insets)
+    {
+        if (insets == null || Build.VERSION.SdkInt < BuildVersionCodes.R) return;
+        int top = insets.SystemWindowInsetTop;
+        int bottom = insets.SystemWindowInsetBottom;
+        int left = insets.SystemWindowInsetLeft;
+        int right = insets.SystemWindowInsetRight;
+        if (top == _insetTop && bottom == _insetBottom && left == _insetLeft && right == _insetRight) return;
+        _insetTop = top;
+        _insetBottom = bottom;
+        _insetLeft = left;
+        _insetRight = right;
+        ApplySystemInsets();
+    }
+
+    private void ConfigureWindowInsets(View root)
+    {
+        try
+        {
+            if (Window != null)
+            {
+                Window.SetStatusBarColor(Color.Transparent);
+                Window.SetNavigationBarColor(Color.Transparent);
+                if (Build.VERSION.SdkInt >= BuildVersionCodes.R)
+                {
+                    Window.SetDecorFitsSystemWindows(false);
+                    var lp = Window.Attributes;
+                    if (lp != null)
+                    {
+                        lp.LayoutInDisplayCutoutMode = LayoutInDisplayCutoutMode.Always;
+                        Window.Attributes = lp;
+                    }
+                }
+            }
+        }
+        catch { }
+
+        try
+        {
+            root.SetOnApplyWindowInsetsListener(new RootInsetsListener(this));
+            root.RequestApplyInsets();
+        }
+        catch { }
+    }
+
+    private sealed class RootInsetsListener : Java.Lang.Object, View.IOnApplyWindowInsetsListener
+    {
+        private readonly MainActivity _owner;
+        public RootInsetsListener(MainActivity owner) => _owner = owner;
+
+        public WindowInsets OnApplyWindowInsets(View v, WindowInsets insets)
+        {
+            _owner.HandleWindowInsets(insets);
+            return insets;
+        }
+    }
+
+    private void RefreshGlassAfterFrame()
+    {
+        if (_contentRoot == null) return;
+        if (_contentRoot.Width <= 0 || _contentRoot.Height <= 0)
+        {
+            _contentRoot.Post(RefreshGlassAfterFrame);
+            return;
+        }
+        ApplyGlassBackground();
     }
 
     private void ApplyGlassBackground()
@@ -642,18 +1088,37 @@ public class MainActivity : Activity
 
         if (!glassOn)
         {
+            _libraryPage?.GlassBackdropBitmap = null;
+            _settingsPage?.GlassBackdropBitmap = null;
+            _playlistsPage?.GlassBackdropBitmap = null;
+            _albumsPage?.GlassBackdropBitmap = null;
+            if (Build.VERSION.SdkInt >= BuildVersionCodes.S)
+                try { _glassBackdrop.SetRenderEffect(null); } catch { }
+            _glassBackdrop.SetImageBitmap(null);
             _glassBackdrop.Visibility = ViewStates.Gone;
             return;
         }
 
         if (_glass == null || _contentRoot == null) return;
+        if (_contentRoot.Width <= 0 || _contentRoot.Height <= 0)
+        {
+            _contentRoot.Post(ApplyGlassBackground);
+            return;
+        }
 
         _glass.BaseColor = PC(_theme?.Palette.WindowBg ?? RgbaColor.FromRgb(12, 12, 14));
+        _glass.SoftGlow = _theme?.IsDark ?? true ? 0.16f : 0.10f;
         _glass.SourceView = _contentRoot;
         _glass.RequestRefresh();
         var backdrop = _glass.Backdrop;
+        _libraryPage?.GlassBackdropBitmap = backdrop;
+        _settingsPage?.GlassBackdropBitmap = backdrop;
+        _playlistsPage?.GlassBackdropBitmap = backdrop;
+        _albumsPage?.GlassBackdropBitmap = backdrop;
         if (backdrop == null)
         {
+            if (Build.VERSION.SdkInt >= BuildVersionCodes.S)
+                try { _glassBackdrop.SetRenderEffect(null); } catch { }
             _glassBackdrop.SetImageBitmap(null);
             var stale = _lastBackdropShown;
             _lastBackdropShown = null;
@@ -673,12 +1138,7 @@ public class MainActivity : Activity
         {
             if (_glassBackdrop.Drawable is BitmapDrawable bd)
             {
-                var bdPaint = bd.Paint;
-                if (bdPaint != null)
-                {
-                    bdPaint.FilterBitmap = true;
-                    bdPaint.AntiAlias = true;
-                }
+                AndroidGlassEngine.ConfigureDisplayView(_glassBackdrop);
             }
         }
         catch
@@ -730,12 +1190,10 @@ public class MainActivity : Activity
         SetPlayMode(_controller.Mode == PlayMode.Shuffle ? PlayMode.RepeatAll : PlayMode.Shuffle);
     }
 
-    private void CyclePlayModeFromUi()
+    private void ToggleRepeat()
     {
         if (_controller == null) return;
-        var mode = _controller.CycleMode();
-        PlaybackMediaSession.Mode = mode;
-        PersistPlayMode(mode);
+        SetPlayMode(_controller.Mode == PlayMode.RepeatOne ? PlayMode.RepeatAll : PlayMode.RepeatOne);
     }
 
     private void UpdatePlayModeIcons()
@@ -745,15 +1203,11 @@ public class MainActivity : Activity
         Color active = PC(pal?.Accent ?? RgbaColor.FromRgb(224, 124, 48));
         var mode = _controller?.Mode ?? (_settings?.Mode ?? PlayMode.RepeatAll);
 
-        if (_loopListButton != null)
+        if (_repeatButton != null)
         {
-            _loopListButton.SetIcon(IconKind.LoopList);
-            _loopListButton.SetTint(mode == PlayMode.RepeatAll ? active : normal);
-        }
-        if (_loopOneButton != null)
-        {
-            _loopOneButton.SetIcon(IconKind.LoopOne);
-            _loopOneButton.SetTint(mode == PlayMode.RepeatOne ? active : normal);
+            bool one = mode == PlayMode.RepeatOne;
+            _repeatButton.SetIcon(one ? IconKind.LoopOne : IconKind.LoopList);
+            _repeatButton.SetTint(one ? active : normal);
         }
         if (_shuffleButton != null)
         {
@@ -780,25 +1234,42 @@ public class MainActivity : Activity
         }
         try { _settings.Save(); } catch { }
         ApplyTheme();
+        RefreshGlassAfterFrame();
     }
 
     public override void OnConfigurationChanged(Configuration newConfig)
     {
         base.OnConfigurationChanged(newConfig);
         ApplyTheme();
-        ApplyGlassBackground();
+        RefreshGlassAfterFrame();
+        ApplySystemInsets();
     }
 
     protected override void OnResume()
     {
         base.OnResume();
         _uiVisible = true;
+        ApplyStatusBarVisibility();
+        if (_permissionGuidePending && HasAudioPermission)
+        {
+            _permissionGuidePending = false;
+            LoadLibrary();
+        }
+        _stage?.ResumeAnimation();
         SyncProgressUiNow();
+        RefreshGlassAfterFrame();
+        ApplyCustomFontToViews();
+        _aboutPage?.RefreshDynamic();
+        _onboardingView?.RefreshDynamic();
+        _pixelShift?.Start();
     }
 
     protected override void OnPause()
     {
         _uiVisible = false;
+        _pixelShift?.Stop();
+        _trackFlip?.Cancel();
+        _stage?.SuspendAnimation();
         PersistPlaybackState();
         base.OnPause();
     }
@@ -815,10 +1286,10 @@ public class MainActivity : Activity
         if (_controller == null) return;
         UnwireControllerEvents();
 
-        _hTrack = track => RunOnUiThread(() => OnTrackChanged(track));
-        _hPlay = playing => RunOnUiThread(() => OnPlayStateChanged(playing));
+        _hTrack = track => RunOnUiThread(() => { try { OnTrackChanged(track); } catch { } });
+        _hPlay = playing => RunOnUiThread(() => { try { OnPlayStateChanged(playing); } catch { } });
         _hProgress = (pos, total) => RunOnUiThread(() => OnProgress(pos, total));
-        _hError = msg => RunOnUiThread(() => ShowPlaybackError(msg));
+        _hError = msg => RunOnUiThread(() => { try { ShowPlaybackError(msg); } catch { } });
 
         _controller.TrackChanged += _hTrack;
         _controller.PlayStateChanged += _hPlay;
@@ -843,6 +1314,8 @@ public class MainActivity : Activity
 
     private bool UiGone => IsFinishing || IsDestroyed;
 
+    private volatile int _coverLoadGen;
+
     private void PersistTrackSwitch(TrackInfo track)
     {
         if (_settings == null || string.IsNullOrWhiteSpace(track.FilePath)) return;
@@ -851,7 +1324,8 @@ public class MainActivity : Activity
         _settings.LastTrackPath = track.FilePath;
         _settings.LastPositionMs = 0;
         _settings.LastWasPlaying = _controller?.IsPlaying ?? false;
-        try { _settings.Save(); } catch { }
+        var saveTarget = _settings;
+        _ = System.Threading.Tasks.Task.Run((System.Action)(() => { try { saveTarget.Save(); } catch { } }));
     }
 
     private void OnTrackChanged(TrackInfo track)
@@ -869,11 +1343,14 @@ public class MainActivity : Activity
         if (needProbe)
         {
             var target = track;
-            System.Threading.Tasks.Task.Run(() =>
+            System.Threading.Tasks.Task.Run((System.Action)(() =>
             {
+                var controller = _controller;
+                if (controller == null || !ReferenceEquals(controller.CurrentTrack, target)) return;
                 try
                 {
                     FormatProbe.Fill(this, target);
+                    if (controller.CurrentTrack == null || !ReferenceEquals(controller.CurrentTrack, target)) return;
                     if (target.CoverBytes == null || target.CoverBytes.Length == 0)
                     {
                         var embedded = ExtractEmbeddedCover(this, target.FilePath);
@@ -904,26 +1381,69 @@ public class MainActivity : Activity
                     }
                     catch { }
                 });
-            });
+            }));
         }
 
         var theme = _theme;
-        if ((_settings?.AutoCoverAccent ?? false) && theme != null)
+        bool autoAccent = _settings?.AutoCoverAccent ?? false;
+        if (autoAccent && theme != null && Build.VERSION.SdkInt >= BuildVersionCodes.S)
         {
-            var accent = PickAccent(track.CoverBytes);
-            if (accent.HasValue)
+            var monetAccent = ReadMonetAccent();
+            if (monetAccent.HasValue)
             {
-                theme.SetAccent(accent.Value);
+                theme.SetAccent(monetAccent.Value);
                 ApplyPaletteToViews();
             }
         }
 
+        var coverBytes = track.CoverBytes;
+        var targetTrack = track;
         if (_stage != null)
         {
             _stage.Track = track;
-            _stage.Cover = DecodeCover(track.CoverBytes);
+            if (coverBytes == null || coverBytes.Length == 0) _stage.Cover = null;
             _stage.Palette = _theme?.Palette;
             _stage.Invalidate();
+        }
+        int coverGen = ++_coverLoadGen;
+        if (coverBytes != null && coverBytes.Length > 0)
+        {
+            _ = System.Threading.Tasks.Task.Run((System.Action)(() =>
+            {
+                try
+                {
+                    if (coverGen != _coverLoadGen) return;
+                    System.Threading.Thread.Sleep(60);
+                    if (coverGen != _coverLoadGen) return;
+                    Bitmap? bmp = DecodeCover(coverBytes);
+                    if (coverGen != _coverLoadGen) return;
+                    RgbaColor? legacyAccent = null;
+                    if (autoAccent && Build.VERSION.SdkInt < BuildVersionCodes.S)
+                        legacyAccent = PickAccent(coverBytes);
+                    RunOnUiThread(() =>
+                    {
+                        try
+                        {
+                            if (UiGone) return;
+                            if (coverGen != _coverLoadGen) return;
+                            if (!ReferenceEquals(_controller?.CurrentTrack, targetTrack)) return;
+                            if (_stage != null && ReferenceEquals(_stage.Track, targetTrack))
+                            {
+                                _stage.Cover = bmp;
+                                _stage.Palette = _theme?.Palette;
+                                _stage.Invalidate();
+                            }
+                            if (autoAccent && legacyAccent.HasValue && _theme != null)
+                            {
+                                _theme.SetAccent(legacyAccent.Value);
+                                ApplyPaletteToViews();
+                            }
+                        }
+                        catch { }
+                    });
+                }
+                catch { }
+            }));
         }
         UpdateTrackInfo(track);
         RefreshFavoriteTint();
@@ -962,6 +1482,8 @@ public class MainActivity : Activity
 
         long pos = _restorePositionMs;
         long total = _controller.TotalDurationMs;
+        if (total > 0 && pos > total - 1500)
+            pos = Math.Max(0, total - 1500);
         if (pos > 0)
         {
             try { _controller.SeekTo(pos); } catch { }
@@ -979,7 +1501,7 @@ public class MainActivity : Activity
         _restoreTrackPath = null;
         _restoreTries = 0;
 
-        PersistPlaybackState();
+        PersistPlaybackState(pos);
     }
 
     private void ScheduleRestoreRetry()
@@ -1008,7 +1530,11 @@ public class MainActivity : Activity
             _playButton.SetIcon(playing ? IconKind.Pause : IconKind.Play);
 
         if (IsLibraryVisible)
+        {
+            if (playing) _libraryPage?.Refresh();
             SyncLibraryPlayback();
+        }
+        if (playing && IsPlaylistsVisible) RefreshPlaylistPages();
     }
 
     private void OnProgress(long pos, long total)
@@ -1098,9 +1624,13 @@ public class MainActivity : Activity
         if (_countLabel != null) _countLabel.Text = $"0/{_tracks.Count}";
         if (IsLibraryVisible) _libraryPage?.Refresh();
         if (IsSettingsVisible) _settingsPage?.RefreshLibraryInfo(FolderDisplayText(), _tracks.Count);
+        _aboutPage?.RefreshDynamic();
+        _onboardingView?.RefreshDynamic();
+        if (IsAboutVisible) _aboutPage?.RefreshDynamic();
+        _onboardingView?.RefreshDynamic();
     }
 
-    private void PersistPlaybackState()
+    private void PersistPlaybackState(long? positionOverrideMs = null)
     {
         if (_controller == null || _settings == null) return;
         if (!string.IsNullOrEmpty(_restoreTrackPath)) return;
@@ -1108,7 +1638,7 @@ public class MainActivity : Activity
         if (track == null || string.IsNullOrWhiteSpace(track.FilePath)) return;
 
         _settings.LastTrackPath = track.FilePath;
-        _settings.LastPositionMs = Math.Max(0, _controller.GetCurrentPositionMs());
+        _settings.LastPositionMs = Math.Max(0, positionOverrideMs ?? _controller.GetCurrentPositionMs());
         _settings.LastWasPlaying = _controller.IsPlaying;
         try { _settings.Save(); } catch { }
     }
@@ -1218,6 +1748,7 @@ public class MainActivity : Activity
         _libraryPage.BackRequested += CloseLibrary;
         _libraryPage.FavoriteToggled += path => ToggleFavoritePath(path);
         _libraryPage.AddToPlaylistRequested += AddTrackToPlaylistRequested;
+        _libraryPage.RecentClearRequested += ClearRecentPlays;
         frame.AddView(_libraryPage, new FrameLayout.LayoutParams(
             LinearLayout.LayoutParams.MatchParent, LinearLayout.LayoutParams.MatchParent));
 
@@ -1232,10 +1763,14 @@ public class MainActivity : Activity
         _settingsPage.StartSleepRequested += minutes => PlaybackHost.StartSleepTimer(minutes);
         _settingsPage.StopSleepRequested += () => PlaybackHost.StopSleepTimer();
         _settingsPage.AboutRequested += OpenAbout;
+        _settingsPage.SoundEffectsRequested += OpenSoundEffects;
+        _settingsPage.PickFontRequested += OpenFontPicker;
+        _settingsPage.ResetFontRequested += ResetCustomFont;
         frame.AddView(_settingsPage, new FrameLayout.LayoutParams(
             LinearLayout.LayoutParams.MatchParent, LinearLayout.LayoutParams.MatchParent));
 
         _aboutPage = new AboutPage(this, false) { Visibility = ViewStates.Gone };
+        _aboutPage.InfoProvider = BuildAboutDynamicInfo;
         _aboutPage.CloseRequested += CloseAbout;
         frame.AddView(_aboutPage, new FrameLayout.LayoutParams(
             LinearLayout.LayoutParams.MatchParent, LinearLayout.LayoutParams.MatchParent));
@@ -1254,6 +1789,9 @@ public class MainActivity : Activity
         _playlistsPage.RemoveTrackRequested += RemoveTrackFromPlaylist;
         _playlistsPage.AddTracksRequested += AddTracksToPlaylistRequested;
         _playlistsPage.PlaylistLongPressed += ShowPlaylistMenu;
+        _playlistsPage.ClearGuessRequested += ClearGuessTracks;
+        _playlistsPage.ImportRequested += OpenPlaylistImportPicker;
+        _playlistsPage.ExportRequested += OpenPlaylistExport;
         frame.AddView(_playlistsPage, new FrameLayout.LayoutParams(
             LinearLayout.LayoutParams.MatchParent, LinearLayout.LayoutParams.MatchParent));
 
@@ -1274,6 +1812,7 @@ public class MainActivity : Activity
         topBar.SetGravity(GravityFlags.CenterVertical);
 
         var iconView = new ImageView(this);
+        iconView.SetScaleType(ImageView.ScaleType.FitCenter);
         var logo = LoadIcon();
 
         if (logo != null) logo = CropTransparentBitmap(logo);
@@ -1342,17 +1881,33 @@ public class MainActivity : Activity
         var mode = PlayerThemeMode.Default;
         if (_settings != null && Enum.TryParse(_settings.ThemeMode, true, out PlayerThemeMode savedMode))
             mode = savedMode;
+        _playerPage = new LinearLayout(this) { Orientation = LayoutOrientation.Vertical };
+        root.AddView(_playerPage, new LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.MatchParent, 0, 1f));
+
         _stage = new StageView(this, null)
         {
             Controller = _controller,
             Palette = _theme?.Palette,
             Mode = mode
         };
-        root.AddView(_stage, new LinearLayout.LayoutParams(
+        _playerPage.AddView(_stage, new LinearLayout.LayoutParams(
             LinearLayout.LayoutParams.MatchParent, 0, 1f));
 
+        _swipeController = new PlayerSwipeController(this, CanUseStageGesture, OnStageSwipe);
+        _stage.SetOnTouchListener(_swipeController);
+
         _codecLabel = new TextView(this) { Gravity = GravityFlags.Center, TextSize = 12f };
-        root.AddView(_codecLabel);
+        _playerPage.AddView(_codecLabel);
+
+        var titleRow = new LinearLayout(this) { Orientation = LayoutOrientation.Horizontal };
+        titleRow.SetGravity(GravityFlags.CenterVertical);
+
+        _favoriteButton = new IconButton(this);
+        _favoriteButton.SetIcon(IconKind.Star);
+        _favoriteButton.StrokePx = Dp(1.4f);
+        _favoriteButton.Click += (_, _) => ToggleFavorite();
+        titleRow.AddView(_favoriteButton, new LinearLayout.LayoutParams((int)Dp(32), (int)Dp(32)));
 
         _titleView = new TextView(this)
         {
@@ -1362,13 +1917,22 @@ public class MainActivity : Activity
         _titleView.SetMaxLines(1);
         _titleView.Ellipsize = global::Android.Text.TextUtils.TruncateAt.End;
         _titleView.Typeface = Typeface.DefaultBold;
-        root.AddView(_titleView);
+        titleRow.AddView(_titleView, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WrapContent, 1f));
+
+        _playlistAddButton = new IconButton(this);
+        _playlistAddButton.SetIcon(IconKind.Plus);
+        _playlistAddButton.StrokePx = Dp(1.4f);
+        _playlistAddButton.Click += (_, _) => AddCurrentTrackToPlaylist();
+        titleRow.AddView(_playlistAddButton, new LinearLayout.LayoutParams((int)Dp(32), (int)Dp(32)));
+
+        _playerPage.AddView(titleRow, new LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.MatchParent, LinearLayout.LayoutParams.WrapContent));
 
         _artistView = new TextView(this) { Gravity = GravityFlags.Center, TextSize = 14f };
-        root.AddView(_artistView);
+        _playerPage.AddView(_artistView);
 
         _albumView = new TextView(this) { Gravity = GravityFlags.Center, TextSize = 12f };
-        root.AddView(_albumView);
+        _playerPage.AddView(_albumView);
 
         _bottomBar = new LinearLayout(this) { Orientation = LayoutOrientation.Vertical };
         root.AddView(_bottomBar, new LinearLayout.LayoutParams(
@@ -1378,7 +1942,7 @@ public class MainActivity : Activity
         _seekBar.SetOnSeekBarChangeListener(new SeekListener(this));
         StyleSeekBar();
         _bottomBar.AddView(_seekBar, new LinearLayout.LayoutParams(
-            LinearLayout.LayoutParams.MatchParent, (int)Dp(26)));
+            LinearLayout.LayoutParams.MatchParent, (int)Dp(32)));
 
         var timeRow = new LinearLayout(this) { Orientation = LayoutOrientation.Horizontal };
         timeRow.SetGravity(GravityFlags.CenterVertical);
@@ -1393,60 +1957,53 @@ public class MainActivity : Activity
         var transport = new LinearLayout(this) { Orientation = LayoutOrientation.Horizontal };
         transport.SetGravity(GravityFlags.CenterVertical);
 
-        var loopBox = new LinearLayout(this) { Orientation = LayoutOrientation.Horizontal };
-        loopBox.SetGravity(GravityFlags.CenterVertical | GravityFlags.Start);
-        _loopListButton = new IconButton(this);
-        _loopListButton.SetIcon(IconKind.LoopList);
-        _loopListButton.StrokePx = Dp(1.4f);
-        _loopListButton.Click += (_, _) => SetPlayMode(PlayMode.RepeatAll);
-
-        _loopListButton.LongClick += (_, _) => CyclePlayModeFromUi();
-        loopBox.AddView(_loopListButton, new LinearLayout.LayoutParams((int)Dp(38), (int)Dp(38)));
-
+        var shuffleBox = new LinearLayout(this) { Orientation = LayoutOrientation.Horizontal };
+        shuffleBox.SetGravity(GravityFlags.CenterVertical | GravityFlags.Start);
         _shuffleButton = new IconButton(this);
         _shuffleButton.SetIcon(IconKind.ShuffleSony);
-        _shuffleButton.StrokePx = Dp(1.4f);
+        _shuffleButton.StrokePx = Dp(1.5f);
         _shuffleButton.Click += (_, _) => ToggleShuffle();
-        loopBox.AddView(_shuffleButton, new LinearLayout.LayoutParams((int)Dp(38), (int)Dp(38)));
-
-        transport.AddView(loopBox, new LinearLayout.LayoutParams(0, (int)Dp(44), 1f));
+        shuffleBox.AddView(_shuffleButton, new LinearLayout.LayoutParams((int)Dp(44), (int)Dp(44)));
+        transport.AddView(shuffleBox, new LinearLayout.LayoutParams(0, (int)Dp(52), 1f));
 
         _prevButton = new IconButton(this);
         _prevButton.SetIcon(IconKind.Prev);
-        _prevButton.StrokePx = Dp(1.5f);
+        _prevButton.StrokePx = Dp(1.6f);
+        _prevButton.IsPrimaryTransport = false;
         _prevButton.Click += (_, _) => _controller?.Previous();
-        transport.AddView(_prevButton, TransportButtonSize(54));
+        var prevLp = TransportButtonSize(62);
+        prevLp.LeftMargin = (int)Dp(5);
+        prevLp.RightMargin = (int)Dp(5);
+        transport.AddView(_prevButton, prevLp);
 
         _playButton = new IconButton(this);
         _playButton.SetIcon(IconKind.Play);
-        _playButton.StrokePx = Dp(1.65f);
+        _playButton.StrokePx = Dp(1.8f);
+        _playButton.IsPrimaryTransport = true;
         _playButton.Click += (_, _) => _controller?.TogglePlayPause();
-        transport.AddView(_playButton, TransportButtonSize(82));
+        var playLp = TransportButtonSize(82);
+        playLp.LeftMargin = (int)Dp(6);
+        playLp.RightMargin = (int)Dp(6);
+        transport.AddView(_playButton, playLp);
 
         _nextButton = new IconButton(this);
         _nextButton.SetIcon(IconKind.Next);
-        _nextButton.StrokePx = Dp(1.5f);
+        _nextButton.StrokePx = Dp(1.6f);
+        _nextButton.IsPrimaryTransport = false;
         _nextButton.Click += (_, _) => _controller?.Next();
-        transport.AddView(_nextButton, TransportButtonSize(54));
+        var nextLp = TransportButtonSize(62);
+        nextLp.LeftMargin = (int)Dp(5);
+        nextLp.RightMargin = (int)Dp(5);
+        transport.AddView(_nextButton, nextLp);
 
-        _favoriteButton = new IconButton(this);
-        _favoriteButton.SetIcon(IconKind.Star);
-        _favoriteButton.StrokePx = Dp(1.5f);
-        _favoriteButton.Click += (_, _) => ToggleFavorite();
-
-        var favBox = new LinearLayout(this) { Orientation = LayoutOrientation.Horizontal };
-        favBox.SetGravity(GravityFlags.CenterVertical | GravityFlags.End);
-
-        _loopOneButton = new IconButton(this);
-        _loopOneButton.SetIcon(IconKind.LoopOne);
-        _loopOneButton.StrokePx = Dp(1.4f);
-        _loopOneButton.Click += (_, _) => SetPlayMode(PlayMode.RepeatOne);
-        _loopOneButton.LongClick += (_, _) => CyclePlayModeFromUi();
-        favBox.AddView(_loopOneButton, new LinearLayout.LayoutParams((int)Dp(38), (int)Dp(38)));
-
-        favBox.AddView(_favoriteButton, new LinearLayout.LayoutParams((int)Dp(42), (int)Dp(42)));
-        var sideRp = new LinearLayout.LayoutParams(0, (int)Dp(44), 1f);
-        transport.AddView(favBox, sideRp);
+        var repeatBox = new LinearLayout(this) { Orientation = LayoutOrientation.Horizontal };
+        repeatBox.SetGravity(GravityFlags.CenterVertical | GravityFlags.End);
+        _repeatButton = new IconButton(this);
+        _repeatButton.SetIcon(IconKind.LoopList);
+        _repeatButton.StrokePx = Dp(1.5f);
+        _repeatButton.Click += (_, _) => ToggleRepeat();
+        repeatBox.AddView(_repeatButton, new LinearLayout.LayoutParams((int)Dp(44), (int)Dp(44)));
+        transport.AddView(repeatBox, new LinearLayout.LayoutParams(0, (int)Dp(52), 1f));
 
         var transportLp = new LinearLayout.LayoutParams(
             LinearLayout.LayoutParams.MatchParent, LinearLayout.LayoutParams.WrapContent);
@@ -1455,8 +2012,23 @@ public class MainActivity : Activity
         _bottomBar.AddView(transport, transportLp);
 
         SetContentView(frame);
+        ConfigureWindowInsets(frame);
         ApplyTheme();
         _contentRoot.Post(() => ApplyGlassBackground());
+
+        _pixelShift = new PixelShiftController(
+            Dp,
+            () => _uiVisible
+                && !IsSeeking
+                && !IsLibraryVisible
+                && !IsSettingsVisible
+                && !IsPlaylistsVisible
+                && !IsAlbumsVisible
+                && !IsAboutVisible,
+            stepDp: 1f,
+            maxOffsetDp: 3f,
+            intervalMs: 45_000,
+            new View?[] { _codecLabel, _titleView, _artistView, _albumView, _bottomBar });
     }
 
     private void StyleSeekBar()
@@ -1472,14 +2044,26 @@ public class MainActivity : Activity
             _seekBar.ProgressBackgroundTintList =
                 ColorStateList.ValueOf(Color.Argb(64, muted.R, muted.G, muted.B));
 
-            var thumb = new GradientDrawable();
-            thumb.SetShape(ShapeType.Oval);
-            thumb.SetColor(primary);
-            int thumbSize = (int)Dp(10);
-            thumb.SetSize(thumbSize, thumbSize);
-            thumb.SetStroke((int)Dp(1), Color.Argb(70, muted.R, muted.G, muted.B));
+            int ball = (int)Dp(15);
+            int halo = (int)Dp(22);
+            int inset = (int)Dp(3.5f);
+
+            var ballDrawable = new GradientDrawable();
+            ballDrawable.SetShape(ShapeType.Oval);
+            ballDrawable.SetColor(primary);
+            ballDrawable.SetSize(ball, ball);
+            ballDrawable.SetStroke((int)Dp(1), Color.Argb(70, muted.R, muted.G, muted.B));
+
+            var haloDrawable = new GradientDrawable();
+            haloDrawable.SetShape(ShapeType.Oval);
+            haloDrawable.SetColor(Color.Argb(38, primary.R, primary.G, primary.B));
+            haloDrawable.SetSize(halo, halo);
+
+            var thumb = new LayerDrawable(new Drawable[] { haloDrawable, ballDrawable });
+            thumb.SetLayerInset(1, inset, inset, inset, inset);
             _seekBar.SetThumb(thumb);
 
+            _seekBar.ThumbOffset = (int)(ball * 0.5f);
             _seekBar.MaxHeight = (int)Dp(3);
         }
         catch
@@ -1487,7 +2071,7 @@ public class MainActivity : Activity
 
         }
 
-        _seekBar.SetPadding((int)Dp(2), (int)Dp(3), (int)Dp(2), (int)Dp(3));
+        _seekBar.SetPadding((int)Dp(12), (int)Dp(7), (int)Dp(12), (int)Dp(7));
     }
 
     private void ApplyBottomBarBackground()
@@ -1520,13 +2104,13 @@ public class MainActivity : Activity
 
         _libraryPage.Visibility = ViewStates.Visible;
         _libraryPage.BringToFront();
+        ApplyGlassBackground();
     }
 
     private void CloseLibrary()
     {
         if (_libraryPage == null) return;
         _libraryPage.Visibility = ViewStates.Gone;
-
         _contentRoot?.Post(() => ApplyGlassBackground());
     }
 
@@ -1538,9 +2122,10 @@ public class MainActivity : Activity
         CloseAlbums();
         _playlistsPage.GlassEnabled = _settings.GlassEnabled;
         _playlistsPage.NavigateToRoot();
-        _playlistsPage.Bind(_tracks, _playlists, _theme?.Palette);
+        _playlistsPage.Bind(_tracks, _playlists, _theme?.Palette, BuildGuessTracks());
         _playlistsPage.Visibility = ViewStates.Visible;
         _playlistsPage.BringToFront();
+        ApplyGlassBackground();
     }
 
     private void ClosePlaylists()
@@ -1564,6 +2149,7 @@ public class MainActivity : Activity
         _albumsPage.Bind(_tracks, _theme?.Palette);
         _albumsPage.Visibility = ViewStates.Visible;
         _albumsPage.BringToFront();
+        ApplyGlassBackground();
     }
 
     private void CloseAlbums()
@@ -1594,10 +2180,425 @@ public class MainActivity : Activity
         try { PlaylistStore.Save(FilesDir?.AbsolutePath, _playlists); } catch { }
     }
 
+    private List<TrackInfo> ResolvePlaylistTracks(CustomPlaylist playlist)
+    {
+        var result = new List<TrackInfo>();
+        if (playlist == null) return result;
+        var byPath = new Dictionary<string, TrackInfo>(StringComparer.OrdinalIgnoreCase);
+        foreach (var track in _tracks)
+        {
+            if (track == null || string.IsNullOrWhiteSpace(track.FilePath)) continue;
+            byPath[track.FilePath] = track;
+        }
+        var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach (string path in playlist.Paths)
+        {
+            if (string.IsNullOrWhiteSpace(path) || !seen.Add(path)) continue;
+            if (byPath.TryGetValue(path, out var track)) result.Add(track);
+        }
+        return result;
+    }
+
+    private string ResolveTrackFileName(TrackInfo track)
+    {
+        string path = track.FilePath ?? string.Empty;
+        if (path.Length > 0 && _trackFileNameCache.TryGetValue(path, out string? cached))
+            return cached;
+
+        string name = string.IsNullOrWhiteSpace(track.FileName) ? string.Empty : track.FileName!.Trim();
+        if (name.Length == 0 && path.StartsWith("content://", StringComparison.OrdinalIgnoreCase))
+        {
+            try
+            {
+                var uri = global::Android.Net.Uri.Parse(path);
+                if (uri != null && ContentResolver != null)
+                {
+                    var cursor = ContentResolver.Query(uri,
+                        new[] { global::Android.Provider.OpenableColumns.DisplayName }, null, null, null);
+                    if (cursor != null)
+                    {
+                        try
+                        {
+                            if (cursor.MoveToFirst())
+                            {
+                                int idx = cursor.GetColumnIndex(global::Android.Provider.OpenableColumns.DisplayName);
+                                if (idx >= 0)
+                                {
+                                    string? value = cursor.GetString(idx);
+                                    if (!string.IsNullOrWhiteSpace(value)) name = value!.Trim();
+                                }
+                            }
+                        }
+                        finally
+                        {
+                            try { cursor.Close(); } catch { }
+                        }
+                    }
+                }
+            }
+            catch
+            {
+            }
+            if (string.IsNullOrWhiteSpace(name))
+            {
+                try
+                {
+                    var uri = global::Android.Net.Uri.Parse(path);
+                    string? seg = uri?.LastPathSegment;
+                    if (!string.IsNullOrWhiteSpace(seg))
+                    {
+                        string decoded = global::System.Net.WebUtility.UrlDecode(seg);
+                        decoded = decoded.Replace('\\', '/');
+                        int slash = decoded.LastIndexOf('/');
+                        if (slash >= 0) decoded = decoded.Substring(slash + 1);
+                        if (decoded.Contains('.') && !IsAllDigits(decoded)) name = decoded;
+                    }
+                }
+                catch
+                {
+                }
+            }
+            if (string.IsNullOrWhiteSpace(name)) name = track.DisplayTitle;
+        }
+        else if (name.Length == 0)
+        {
+            try { name = System.IO.Path.GetFileName(global::System.Net.WebUtility.UrlDecode(path)); }
+            catch { name = System.IO.Path.GetFileName(path) ?? string.Empty; }
+        }
+
+        name = PlaylistDocument.CleanField(name);
+        if (track.FilePath != null && track.FilePath.Length > 0)
+        {
+            if (_trackFileNameCache.Count > 20000) _trackFileNameCache.Clear();
+            _trackFileNameCache[track.FilePath] = name;
+        }
+        return name;
+    }
+
+    private static bool IsAllDigits(string value)
+    {
+        if (string.IsNullOrEmpty(value)) return false;
+        for (int i = 0; i < value.Length; i++)
+        {
+            if (!char.IsDigit(value[i])) return false;
+        }
+        return true;
+    }
+
+    private PlaylistDocumentTrack ToDocumentTrack(TrackInfo track)
+    {
+        return new PlaylistDocumentTrack
+        {
+            Title = PlaylistDocument.CleanField(track.DisplayTitle),
+            Artist = PlaylistDocument.CleanField(track.Artist ?? string.Empty),
+            Album = PlaylistDocument.CleanField(track.Album ?? string.Empty),
+            DurationMs = Math.Max(0, track.DurationMs),
+            FileName = ResolveTrackFileName(track)
+        };
+    }
+
+    private string ComputePlaylistHash(IList<TrackInfo> tracks)
+    {
+        var docTracks = new List<PlaylistDocumentTrack>();
+        if (tracks != null)
+        {
+            foreach (var track in tracks)
+            {
+                if (track != null) docTracks.Add(ToDocumentTrack(track));
+            }
+        }
+        return PlaylistDocument.ComputeSha256(PlaylistDocument.BuildBody(docTracks));
+    }
+
+    private void UpdatePlaylistHash(CustomPlaylist playlist)
+    {
+        if (playlist == null || string.IsNullOrWhiteSpace(playlist.Id)) return;
+        if (string.Equals(playlist.Id, PlaylistsPage.GuessPlaylistId, StringComparison.OrdinalIgnoreCase)) return;
+        try
+        {
+            string hash = ComputePlaylistHash(ResolvePlaylistTracks(playlist));
+            PlaylistExportStore.SetHash(FilesDir?.AbsolutePath, playlist.Id, hash);
+        }
+        catch
+        {
+        }
+    }
+
+    private static string BuildPlaylistExportFileName(string? playlistName)
+    {
+        string raw = PlaylistDocument.CleanHeaderValue(playlistName);
+        if (string.IsNullOrWhiteSpace(raw)) raw = "playlist";
+        var sb = new StringBuilder();
+        foreach (char c in raw)
+        {
+            if (char.IsControl(c) || c == '/' || c == '\\' || c == ':' || c == '*' ||
+                c == '?' || c == '"' || c == '<' || c == '>' || c == '|')
+                sb.Append('_');
+            else
+                sb.Append(c);
+        }
+        string clean = sb.ToString().Trim().TrimEnd('.');
+        if (clean.Length > 60) clean = clean.Substring(0, 60).Trim();
+        if (clean.Length == 0) clean = "playlist";
+        return clean + ".md";
+    }
+
+    private void OpenPlaylistExport(CustomPlaylist playlist)
+    {
+        if (playlist == null || string.IsNullOrWhiteSpace(playlist.Id)) return;
+        if (string.Equals(playlist.Id, PlaylistsPage.GuessPlaylistId, StringComparison.OrdinalIgnoreCase)) return;
+        try
+        {
+            var tracks = ResolvePlaylistTracks(playlist);
+            var docTracks = new List<PlaylistDocumentTrack>();
+            foreach (var track in tracks) docTracks.Add(ToDocumentTrack(track));
+            string text = PlaylistDocument.BuildDocument(playlist.Id, playlist.Name, docTracks, DateTime.UtcNow, out string hash);
+            _pendingExportPlaylistId = playlist.Id;
+            _pendingExportHash = hash;
+            _pendingExportBytes = Encoding.UTF8.GetBytes(text);
+
+            var intent = new Intent(Intent.ActionCreateDocument);
+            intent.AddCategory(Intent.CategoryOpenable);
+            intent.SetType("text/markdown");
+            intent.PutExtra(Intent.ExtraTitle, BuildPlaylistExportFileName(playlist.Name));
+            StartActivityForResult(intent, ReqExportPlaylist);
+        }
+        catch
+        {
+            ClearPendingPlaylistExport();
+            ShowToast(I18n.PlaylistExportFailed());
+        }
+    }
+
+    private void ClearPendingPlaylistExport()
+    {
+        _pendingExportPlaylistId = null;
+        _pendingExportHash = null;
+        _pendingExportBytes = null;
+    }
+
+    private void FinishPlaylistExport(global::Android.Net.Uri uri)
+    {
+        try
+        {
+            byte[]? bytes = _pendingExportBytes;
+            string? id = _pendingExportPlaylistId;
+            string? hash = _pendingExportHash;
+            if (bytes == null || string.IsNullOrWhiteSpace(id) || string.IsNullOrWhiteSpace(hash))
+                throw new Exception();
+
+            System.IO.Stream? output = null;
+            try { output = ContentResolver?.OpenOutputStream(uri, "wt"); } catch { }
+            if (output == null) output = ContentResolver?.OpenOutputStream(uri, "w");
+            if (output == null) throw new Exception();
+            using (output)
+            {
+                output.Write(bytes, 0, bytes.Length);
+                output.Flush();
+            }
+            PlaylistExportStore.SetHash(FilesDir?.AbsolutePath, id!, hash!);
+            ClearPendingPlaylistExport();
+            ShowToast(I18n.PlaylistExported());
+        }
+        catch
+        {
+            ClearPendingPlaylistExport();
+            ShowToast(I18n.PlaylistExportFailed());
+        }
+    }
+
+    private void OpenPlaylistImportPicker()
+    {
+        try
+        {
+            var intent = new Intent(Intent.ActionOpenDocument);
+            intent.AddCategory(Intent.CategoryOpenable);
+            intent.SetType("*/*");
+            StartActivityForResult(intent, ReqImportPlaylist);
+        }
+        catch
+        {
+            ShowToast(I18n.PlaylistImportFailed());
+        }
+    }
+
+    private string MakeUniquePlaylistName(string? raw)
+    {
+        string name = PlaylistDocument.CleanHeaderValue(raw);
+        if (name.Length == 0) name = I18n.ImportedPlaylistDefaultName();
+        if (name.Length > 80) name = name.Substring(0, 80).Trim();
+        if (name.Length == 0) name = I18n.ImportedPlaylistDefaultName();
+        if (!PlaylistNameExists(name, null)) return name;
+        for (int i = 2; i < 10000; i++)
+        {
+            string candidate = name + " (" + i.ToString(System.Globalization.CultureInfo.InvariantCulture) + ")";
+            if (!PlaylistNameExists(candidate, null)) return candidate;
+        }
+        return name + " " + DateTime.UtcNow.Ticks.ToString(System.Globalization.CultureInfo.InvariantCulture);
+    }
+
+    private void ImportPlaylistFromUri(global::Android.Net.Uri uri)
+    {
+        try
+        {
+            const int maxBytes = 8 * 1024 * 1024;
+            byte[] data;
+            using (var input = ContentResolver?.OpenInputStream(uri))
+            {
+                if (input == null) throw new Exception();
+                using var ms = new System.IO.MemoryStream();
+                byte[] buffer = new byte[16384];
+                int read;
+                int total = 0;
+                while ((read = input.Read(buffer, 0, buffer.Length)) > 0)
+                {
+                    total += read;
+                    if (total > maxBytes)
+                    {
+                        ShowToast(I18n.PlaylistImportTooLarge());
+                        return;
+                    }
+                    ms.Write(buffer, 0, read);
+                }
+                data = ms.ToArray();
+            }
+
+            string text = Encoding.UTF8.GetString(data).TrimStart('\uFEFF');
+            var doc = PlaylistDocument.Parse(text, out string _);
+            if (doc == null)
+            {
+                ShowToast(I18n.PlaylistImportFormatError());
+                return;
+            }
+
+            string? localHash = null;
+            if (!string.IsNullOrWhiteSpace(doc.Id))
+                localHash = PlaylistExportStore.GetHash(FilesDir?.AbsolutePath, doc.Id);
+            bool localMatches = string.IsNullOrWhiteSpace(localHash) ||
+                                string.Equals(localHash, doc.ComputedSha256, StringComparison.OrdinalIgnoreCase);
+            bool verified = doc.HashMatched && doc.CountMatched && localMatches;
+
+            var match = PlaylistImportMatcher.Match(this, _tracks, doc.Tracks);
+            string savedName = string.Empty;
+            if (match.Paths.Count > 0)
+            {
+                string uniqueName = MakeUniquePlaylistName(doc.Name);
+                var playlist = new CustomPlaylist
+                {
+                    Id = PlaylistStore.NewId(),
+                    Name = uniqueName,
+                    CreatedUtcTicks = DateTime.UtcNow.Ticks
+                };
+                playlist.Paths.AddRange(match.Paths);
+                _playlists.Add(playlist);
+                SavePlaylists();
+                UpdatePlaylistHash(playlist);
+                RefreshPlaylistPages();
+                savedName = uniqueName;
+            }
+
+            var sb = new StringBuilder();
+            sb.AppendLine(verified ? I18n.PlaylistImportVerified() : I18n.PlaylistImportChanged());
+            sb.AppendLine(I18n.PlaylistImportStats(match.Paths.Count, match.NotFound));
+            if (match.Paths.Count == 0)
+                sb.AppendLine(I18n.PlaylistImportNoTracks());
+            else if (!string.IsNullOrWhiteSpace(savedName))
+                sb.AppendLine(I18n.PlaylistImportSavedAs(savedName));
+
+            var dialog = new AlertDialog.Builder(this)
+                .SetTitle(I18n.PlaylistImportResultTitle())
+                .SetMessage(sb.ToString().TrimEnd())
+                .SetPositiveButton(I18n.Pick(), (_, _) => { })
+                .Create();
+            ShowDialogWithFont(dialog);
+        }
+        catch
+        {
+            ShowToast(I18n.PlaylistImportFailed());
+        }
+    }
+
     private void RefreshPlaylistPages()
     {
-        if (IsPlaylistsVisible) _playlistsPage?.Bind(_tracks, _playlists, _theme?.Palette);
+        if (IsPlaylistsVisible) _playlistsPage?.Bind(_tracks, _playlists, _theme?.Palette, BuildGuessTracks());
         if (IsAlbumsVisible) _albumsPage?.Bind(_tracks, _theme?.Palette);
+    }
+
+    private List<TrackInfo> BuildGuessTracks()
+    {
+        var result = new List<TrackInfo>();
+        if (_settings == null || _settings.Incognito) return result;
+        var byPath = new Dictionary<string, TrackInfo>(StringComparer.OrdinalIgnoreCase);
+        for (int i = 0; i < _tracks.Count; i++)
+        {
+            var t = _tracks[i];
+            if (t == null || string.IsNullOrWhiteSpace(t.FilePath)) continue;
+            byPath[t.FilePath] = t;
+        }
+        var top = ListeningStore.GetTopPaths(_settings.GuessLimit);
+        for (int i = 0; i < top.Count; i++)
+        {
+            if (byPath.TryGetValue(top[i], out var track)) result.Add(track);
+        }
+        return result;
+    }
+
+    private void ClearRecentPlays()
+    {
+        try { ListeningStore.ClearRecent(); } catch { }
+        _libraryPage?.Refresh();
+        SyncLibraryPlayback();
+    }
+
+    private void ClearGuessTracks()
+    {
+        var dialog = new AlertDialog.Builder(this)
+            .SetMessage(I18n.ClearGuessConfirm())
+            .SetPositiveButton(I18n.Pick(), (_, _) =>
+            {
+                try { ListeningStore.ClearStats(); } catch { }
+                RefreshPlaylistPages();
+                _libraryPage?.Refresh();
+            })
+            .SetNegativeButton(I18n.Cancel(), (_, _) => { })
+            .Create();
+        ShowDialogWithFont(dialog);
+    }
+
+    private void SyncListeningSettings()
+    {
+        if (_settings == null) return;
+        try
+        {
+            ListeningStore.Configure(FilesDir?.AbsolutePath, _settings.RecentLimit, _settings.GuessLimit, _settings.Incognito);
+            PlaybackHost.ResetListenSegmentClock();
+        }
+        catch { }
+        RefreshPlaylistPages();
+        _libraryPage?.Refresh();
+        SyncLibraryPlayback();
+    }
+
+    private void OpenSoundEffects()
+    {
+        try
+        {
+            var intent = new Intent("android.media.action.DISPLAY_AUDIO_EFFECT_CONTROL_PANEL");
+            intent.PutExtra("android.media.extra.PACKAGE_NAME", PackageName);
+            intent.PutExtra("android.media.extra.CONTENT_TYPE", 0);
+            int session = 0;
+            try { session = PlaybackHost.Player?.ActiveAudioSessionId ?? 0; } catch { }
+            if (session > 0) intent.PutExtra("android.media.extra.AUDIO_SESSION", session);
+            var pm = PackageManager;
+            var resolved = pm?.ResolveActivity(intent, PackageInfoFlags.MatchDefaultOnly);
+            if (resolved != null)
+            {
+                StartActivity(intent);
+                return;
+            }
+        }
+        catch { }
+        ShowToast(I18n.SoundEffectsUnavailable());
     }
 
     private static bool AddPathToPlaylist(CustomPlaylist playlist, string path)
@@ -1625,7 +2626,7 @@ public class MainActivity : Activity
     private void PromptPlaylistName(string title, string current, Action<string> onDone, CustomPlaylist? exclude = null)
     {
         var input = new EditText(this) { Text = current };
-        new AlertDialog.Builder(this)
+        var dialog = new AlertDialog.Builder(this)
             .SetTitle(title)
             .SetView(input)
             .SetPositiveButton(I18n.Pick(), (_, _) =>
@@ -1641,7 +2642,8 @@ public class MainActivity : Activity
                 onDone(name);
             })
             .SetNegativeButton(I18n.Cancel(), (_, _) => { })
-            .Create().Show();
+            .Create();
+        ShowDialogWithFont(dialog);
     }
 
     private void CreatePlaylistRequested()
@@ -1656,13 +2658,14 @@ public class MainActivity : Activity
             };
             _playlists.Add(playlist);
             SavePlaylists();
+            UpdatePlaylistHash(playlist);
             RefreshPlaylistPages();
         });
     }
 
     private void RenamePlaylistRequested(CustomPlaylist playlist)
     {
-        if (playlist == null) return;
+        if (playlist == null || string.Equals(playlist.Id, PlaylistsPage.GuessPlaylistId, StringComparison.OrdinalIgnoreCase)) return;
         PromptPlaylistName(I18n.RenamePlaylist(), playlist.Name, name =>
         {
             playlist.Name = name;
@@ -1673,43 +2676,49 @@ public class MainActivity : Activity
 
     private void DeletePlaylistRequested(CustomPlaylist playlist)
     {
-        if (playlist == null) return;
-        new AlertDialog.Builder(this)
+        if (playlist == null || string.Equals(playlist.Id, PlaylistsPage.GuessPlaylistId, StringComparison.OrdinalIgnoreCase)) return;
+        var dialog = new AlertDialog.Builder(this)
             .SetMessage(I18n.DeletePlaylistConfirm())
             .SetPositiveButton(I18n.DeletePlaylist(), (_, _) =>
             {
                 _playlists.Remove(playlist);
+                PlaylistExportStore.Remove(FilesDir?.AbsolutePath, playlist.Id);
                 SavePlaylists();
                 RefreshPlaylistPages();
             })
             .SetNegativeButton(I18n.Cancel(), (_, _) => { })
-            .Create().Show();
+            .Create();
+        ShowDialogWithFont(dialog);
     }
 
     private void RemoveTrackFromPlaylist(CustomPlaylist playlist, string path)
     {
         if (playlist == null || string.IsNullOrWhiteSpace(path)) return;
+        if (string.Equals(playlist.Id, PlaylistsPage.GuessPlaylistId, StringComparison.OrdinalIgnoreCase)) return;
         playlist.Paths.RemoveAll(p => string.Equals(p, path, StringComparison.OrdinalIgnoreCase));
         SavePlaylists();
+        UpdatePlaylistHash(playlist);
         RefreshPlaylistPages();
     }
 
     private void ShowPlaylistMenu(CustomPlaylist playlist)
     {
-        if (playlist == null) return;
-        string[] labels = { I18n.RenamePlaylist(), I18n.DeletePlaylist() };
-        new AlertDialog.Builder(this)
+        if (playlist == null || string.Equals(playlist.Id, PlaylistsPage.GuessPlaylistId, StringComparison.OrdinalIgnoreCase)) return;
+        string[] labels = { I18n.RenamePlaylist(), I18n.ExportPlaylist(), I18n.DeletePlaylist() };
+        var dialog = new AlertDialog.Builder(this)
             .SetItems(labels, (_, e) =>
             {
                 if (e.Which == 0) RenamePlaylistRequested(playlist);
+                else if (e.Which == 1) OpenPlaylistExport(playlist);
                 else DeletePlaylistRequested(playlist);
             })
-            .Create().Show();
+            .Create();
+        ShowDialogWithFont(dialog);
     }
 
     private void AddTracksToPlaylistRequested(CustomPlaylist playlist)
     {
-        if (playlist == null) return;
+        if (playlist == null || string.Equals(playlist.Id, PlaylistsPage.GuessPlaylistId, StringComparison.OrdinalIgnoreCase)) return;
 
         var candidates = new List<TrackInfo>();
         foreach (var track in _tracks)
@@ -1730,7 +2739,7 @@ public class MainActivity : Activity
             states[i] = PlaylistHasPath(playlist, track.FilePath);
         }
 
-        new AlertDialog.Builder(this)
+        var dialog = new AlertDialog.Builder(this)
             .SetTitle(I18n.AddTracks())
             .SetMultiChoiceItems(labels, states, (_, e) =>
             {
@@ -1756,10 +2765,12 @@ public class MainActivity : Activity
                 }
                 if (!changed) return;
                 SavePlaylists();
+                UpdatePlaylistHash(playlist);
                 RefreshPlaylistPages();
             })
             .SetNegativeButton(I18n.Cancel(), (_, _) => { })
-            .Create().Show();
+            .Create();
+        ShowDialogWithFont(dialog);
     }
 
     private static bool PlaylistHasPath(CustomPlaylist playlist, string path)
@@ -1778,7 +2789,7 @@ public class MainActivity : Activity
         var names = _playlists.Select(p => p.Name).ToList();
         names.Add(I18n.NewPlaylist());
 
-        new AlertDialog.Builder(this)
+        var dialog = new AlertDialog.Builder(this)
             .SetTitle(I18n.AddToPlaylist())
             .SetItems(names.ToArray(), (_, e) =>
             {
@@ -1787,6 +2798,7 @@ public class MainActivity : Activity
                     var playlist = _playlists[e.Which];
                     AddPathToPlaylist(playlist, path);
                     SavePlaylists();
+                    UpdatePlaylistHash(playlist);
                     RefreshPlaylistPages();
                     return;
                 }
@@ -1802,15 +2814,18 @@ public class MainActivity : Activity
                     AddPathToPlaylist(playlist, path);
                     _playlists.Add(playlist);
                     SavePlaylists();
+                    UpdatePlaylistHash(playlist);
                     RefreshPlaylistPages();
                 });
             })
-            .Create().Show();
+            .Create();
+        ShowDialogWithFont(dialog);
     }
 
-    public override void OnBackPressed()
-    {
+    public override void OnBackPressed() => HandleBack();
 
+    private void HandleBack()
+    {
         if (_onboardingView != null)
         {
             if (_settings != null)
@@ -1878,9 +2893,11 @@ public class MainActivity : Activity
         _settingsPage.Bind(_settings, _theme?.Palette);
         _settingsPage.RefreshFolderList();
         _settingsPage.RefreshLibraryInfo(FolderDisplayText(), _tracks.Count);
+        _aboutPage?.RefreshDynamic();
 
         _settingsPage.Visibility = ViewStates.Visible;
         _settingsPage.BringToFront();
+        ApplyGlassBackground();
     }
 
     private void CloseSettings()
@@ -1891,6 +2908,90 @@ public class MainActivity : Activity
     }
 
     private bool IsSettingsVisible => _settingsPage?.Visibility == ViewStates.Visible;
+
+    private bool CanUseStageGesture()
+    {
+        if (_settings == null || !_settings.GestureSwitchEnabled) return false;
+        if (!HasBoundStageGesture()) return false;
+        if (!_uiVisible) return false;
+        if (IsSettingsVisible || IsLibraryVisible || IsPlaylistsVisible || IsAlbumsVisible || IsAboutVisible) return false;
+        if (_onboardingView != null) return false;
+        if (_controller == null) return false;
+        if (_trackFlip?.IsRunning == true) return false;
+        return true;
+    }
+
+    private bool HasBoundStageGesture()
+    {
+        if (_settings == null) return false;
+        return _settings.SwipeUpAction != PlayerGestureAction.None
+            || _settings.SwipeDownAction != PlayerGestureAction.None
+            || _settings.SwipeLeftAction != PlayerGestureAction.None
+            || _settings.SwipeRightAction != PlayerGestureAction.None;
+    }
+
+    private void OnStageSwipe(PlayerSwipeDirection direction)
+    {
+        if (_controller == null || _settings == null || !_settings.GestureSwitchEnabled) return;
+        PlayerGestureAction action = direction switch
+        {
+            PlayerSwipeDirection.Up => _settings.SwipeUpAction,
+            PlayerSwipeDirection.Down => _settings.SwipeDownAction,
+            PlayerSwipeDirection.Left => _settings.SwipeLeftAction,
+            PlayerSwipeDirection.Right => _settings.SwipeRightAction,
+            _ => PlayerGestureAction.None
+        };
+        if (action == PlayerGestureAction.None) return;
+
+        bool horizontalAxis = direction == PlayerSwipeDirection.Left || direction == PlayerSwipeDirection.Right;
+        switch (action)
+        {
+            case PlayerGestureAction.Previous:
+                TriggerTrackFlip(false, horizontalAxis);
+                break;
+            case PlayerGestureAction.Next:
+                TriggerTrackFlip(true, horizontalAxis);
+                break;
+            case PlayerGestureAction.TogglePlayPause:
+                _controller.TogglePlayPause();
+                break;
+            case PlayerGestureAction.OpenLibrary:
+                _libraryPage?.ShowAll();
+                OpenLibrary();
+                break;
+            case PlayerGestureAction.OpenPlaylists:
+                OpenPlaylists();
+                break;
+            case PlayerGestureAction.OpenAlbums:
+                OpenAlbums();
+                break;
+            case PlayerGestureAction.OpenSettings:
+                OpenSettings();
+                break;
+        }
+    }
+
+    private void TriggerTrackFlip(bool next, bool horizontalAxis)
+    {
+        if (_controller == null || _playerPage == null) return;
+        if (_trackFlip == null) _trackFlip = new TrackFlipAnimator(_playerPage);
+        if (_trackFlip.IsRunning) return;
+
+        string? beforePath = _controller.CurrentTrack?.FilePath;
+        _trackFlip.Play(next, horizontalAxis, () =>
+        {
+            var controller = _controller;
+            if (controller == null) return;
+            string? nowPath = controller.CurrentTrack?.FilePath;
+            if (!string.Equals(beforePath, nowPath, StringComparison.OrdinalIgnoreCase))
+            {
+                _stage?.Invalidate();
+                return;
+            }
+            if (next) controller.Next();
+            else controller.Previous();
+        });
+    }
 
     private void ApplySettingsFromPage()
     {
@@ -1903,12 +3004,16 @@ public class MainActivity : Activity
         }
         else
         {
-            var accent = PickAccent(_stage?.Track?.CoverBytes);
+            var accent = ResolveAutoAccent(_stage?.Track?.CoverBytes);
             if (accent.HasValue) _theme.SetAccent(accent.Value);
         }
 
         if (_controller != null) _controller.Mode = _settings.Mode;
         PlaybackMediaSession.Mode = _settings.Mode;
+
+        SyncListeningSettings();
+
+        if (!_settings.GestureSwitchEnabled) _trackFlip?.Cancel();
 
         I18n.Current = _settings.Language;
         _settingsPage?.Relocalize();
@@ -1918,7 +3023,9 @@ public class MainActivity : Activity
         _albumsPage?.Relocalize();
 
         ApplyTheme();
-        ApplyGlassBackground();
+        ApplyStatusBarVisibility();
+        RefreshGlassAfterFrame();
+        ApplyCustomFontToViews();
         _stage?.Invalidate();
     }
 
@@ -1938,7 +3045,7 @@ public class MainActivity : Activity
             var uri = global::Android.Net.Uri.Parse(raw);
             string? seg = uri?.LastPathSegment;
             if (!string.IsNullOrWhiteSpace(seg))
-                return WebUtility.UrlDecode(seg!);
+                return global::System.Net.WebUtility.UrlDecode(seg!);
         }
         catch
         {
@@ -1951,19 +3058,6 @@ public class MainActivity : Activity
     {
         try
         {
-            var power = GetSystemService(PowerService) as PowerManager;
-            string? pkg = PackageName;
-
-            if (power != null && !string.IsNullOrEmpty(pkg) &&
-                Build.VERSION.SdkInt >= BuildVersionCodes.M &&
-                !power.IsIgnoringBatteryOptimizations(pkg))
-            {
-                var request = new Intent(global::Android.Provider.Settings.ActionRequestIgnoreBatteryOptimizations);
-                request.SetData(global::Android.Net.Uri.Parse("package:" + pkg));
-                StartActivity(request);
-                return;
-            }
-
             StartActivity(new Intent(global::Android.Provider.Settings.ActionIgnoreBatteryOptimizationSettings));
         }
         catch
@@ -1979,12 +3073,250 @@ public class MainActivity : Activity
         StartActivityForResult(intent, ReqPickFolder);
     }
 
+    private void LoadCustomFont()
+    {
+        if (_settings == null)
+        {
+            AppFont.Reset();
+            return;
+        }
+        string path = _settings.CustomFontPath ?? string.Empty;
+        if (string.IsNullOrWhiteSpace(path))
+        {
+            AppFont.Reset();
+            return;
+        }
+        if (!AppFont.Load(path))
+        {
+            _settings.CustomFontPath = string.Empty;
+            _settings.CustomFontName = string.Empty;
+            try { _settings.Save(); } catch { }
+        }
+    }
+
+    private void ApplyCustomFontToViews()
+    {
+        try { AppFont.ApplyTree(Window?.DecorView); } catch { }
+    }
+
+    private void OpenFontPicker()
+    {
+        try
+        {
+            var intent = new Intent(Intent.ActionOpenDocument);
+            intent.AddCategory(Intent.CategoryOpenable);
+            intent.SetType("*/*");
+            intent.PutExtra(Intent.ExtraMimeTypes, new[]
+            {
+                "font/ttf", "font/otf", "font/ttc",
+                "application/x-font-ttf", "application/x-font-opentype",
+                "application/font-sfnt", "application/octet-stream"
+            });
+            StartActivityForResult(intent, ReqPickFont);
+        }
+        catch
+        {
+            ShowToast(I18n.FontPickFailed());
+        }
+    }
+
+    private string QueryFontDisplayName(global::Android.Net.Uri uri)
+    {
+        try
+        {
+            var cursor = ContentResolver?.Query(uri, new[] { global::Android.Provider.OpenableColumns.DisplayName }, null, null, null);
+            if (cursor != null)
+            {
+                try
+                {
+                    if (cursor.MoveToFirst())
+                    {
+                        int idx = cursor.GetColumnIndex(global::Android.Provider.OpenableColumns.DisplayName);
+                        if (idx >= 0)
+                        {
+                            string? value = cursor.GetString(idx);
+                            if (!string.IsNullOrWhiteSpace(value)) return value!.Trim();
+                        }
+                    }
+                }
+                finally
+                {
+                    try { cursor.Close(); } catch { }
+                }
+            }
+        }
+        catch
+        {
+        }
+        try
+        {
+            string? seg = uri.LastPathSegment;
+            if (!string.IsNullOrWhiteSpace(seg))
+                return global::System.Net.WebUtility.UrlDecode(seg!);
+        }
+        catch
+        {
+        }
+        return "font.ttf";
+    }
+
+    private void ImportFont(global::Android.Net.Uri uri)
+    {
+        string? tmp = null;
+        string dir = System.IO.Path.Combine(FilesDir!.AbsolutePath, "fonts");
+        string previousPath = _settings?.CustomFontPath ?? string.Empty;
+        try
+        {
+            System.IO.Directory.CreateDirectory(dir);
+            tmp = System.IO.Path.Combine(dir, "font_import.tmp");
+            const long maxBytes = 32L * 1024 * 1024;
+            long total = 0;
+            bool tooLarge = false;
+            using (var input = ContentResolver?.OpenInputStream(uri))
+            {
+                if (input == null) throw new Exception();
+                using var output = System.IO.File.Create(tmp);
+                byte[] buffer = new byte[16384];
+                int read;
+                while ((read = input.Read(buffer, 0, buffer.Length)) > 0)
+                {
+                    total += read;
+                    if (total > maxBytes)
+                    {
+                        tooLarge = true;
+                        break;
+                    }
+                    output.Write(buffer, 0, read);
+                }
+            }
+            if (tooLarge)
+            {
+                try { System.IO.File.Delete(tmp); } catch { }
+                tmp = null;
+                ShowToast(I18n.FontTooLarge());
+                return;
+            }
+            if (total < 12) throw new Exception();
+
+            byte[] head = new byte[4];
+            using (var fs = System.IO.File.OpenRead(tmp))
+            {
+                if (fs.Read(head, 0, 4) < 4) throw new Exception();
+            }
+            string ext;
+            if (head[0] == 0x00 && head[1] == 0x01 && head[2] == 0x00 && head[3] == 0x00) ext = ".ttf";
+            else if (head[0] == 0x74 && head[1] == 0x72 && head[2] == 0x75 && head[3] == 0x65) ext = ".ttf";
+            else if (head[0] == 0x4F && head[1] == 0x54 && head[2] == 0x54 && head[3] == 0x4F) ext = ".otf";
+            else if (head[0] == 0x74 && head[1] == 0x74 && head[2] == 0x63 && head[3] == 0x66) ext = ".ttc";
+            else throw new Exception();
+
+            string dest = System.IO.Path.Combine(dir, "custom_font_" + DateTime.UtcNow.Ticks.ToString() + ext);
+            System.IO.File.Move(tmp, dest);
+            tmp = null;
+
+            if (!AppFont.Load(dest))
+            {
+                try { System.IO.File.Delete(dest); } catch { }
+                AppFont.Load(previousPath);
+                throw new Exception();
+            }
+
+            if (!string.IsNullOrWhiteSpace(previousPath) &&
+                !string.Equals(previousPath, dest, StringComparison.OrdinalIgnoreCase))
+            {
+                try
+                {
+                    if (System.IO.File.Exists(previousPath) &&
+                        previousPath.StartsWith(dir, StringComparison.OrdinalIgnoreCase))
+                        System.IO.File.Delete(previousPath);
+                }
+                catch
+                {
+                }
+            }
+
+            string display = QueryFontDisplayName(uri);
+            display = display.Replace('\n', ' ').Replace('\r', ' ').Trim();
+            if (display.Length == 0) display = "font.ttf";
+            if (_settings != null)
+            {
+                _settings.CustomFontPath = dest;
+                _settings.CustomFontName = display;
+                try { _settings.Save(); } catch { }
+            }
+            ApplyCustomFontToViews();
+            _settingsPage?.Relocalize();
+            ShowToast(I18n.FontApplied());
+        }
+        catch
+        {
+            if (tmp != null)
+            {
+                try { System.IO.File.Delete(tmp); } catch { }
+            }
+            ShowToast(I18n.FontInvalid());
+        }
+    }
+
+    private void ResetCustomFont()
+    {
+        if (_settings == null) return;
+        string oldPath = _settings.CustomFontPath ?? string.Empty;
+        _settings.CustomFontPath = string.Empty;
+        _settings.CustomFontName = string.Empty;
+        try { _settings.Save(); } catch { }
+        AppFont.Reset();
+        if (!string.IsNullOrWhiteSpace(oldPath))
+        {
+            try
+            {
+                string fontDir = System.IO.Path.Combine(FilesDir!.AbsolutePath, "fonts");
+                if (System.IO.File.Exists(oldPath) &&
+                    oldPath.StartsWith(fontDir, StringComparison.OrdinalIgnoreCase))
+                    System.IO.File.Delete(oldPath);
+            }
+            catch
+            {
+            }
+        }
+        ApplyCustomFontToViews();
+        _settingsPage?.Relocalize();
+        ShowToast(I18n.FontResetDone());
+    }
+
+    private void ShowDialogWithFont(AlertDialog dialog)
+    {
+        dialog.Show();
+        try { AppFont.ApplyTree(dialog.Window?.DecorView); } catch { }
+    }
+
     protected override void OnActivityResult(int requestCode, Result resultCode, Intent? data)
     {
         base.OnActivityResult(requestCode, resultCode, data);
-        if (requestCode != ReqPickFolder || resultCode != Result.Ok || data?.Data == null) return;
+        if (requestCode == ReqExportPlaylist)
+        {
+            if (resultCode == Result.Ok && data?.Data != null)
+                FinishPlaylistExport(data.Data);
+            else
+                ClearPendingPlaylistExport();
+            return;
+        }
+        if (resultCode != Result.Ok || data?.Data == null) return;
+        var pickedUri = data.Data;
+        if (pickedUri == null) return;
+        if (requestCode == ReqPickFont)
+        {
+            ImportFont(pickedUri);
+            return;
+        }
+        if (requestCode == ReqImportPlaylist)
+        {
+            ImportPlaylistFromUri(pickedUri);
+            return;
+        }
+        if (requestCode != ReqPickFolder) return;
 
-        var uri = data.Data;
+        var uri = pickedUri;
         try
         {
             ContentResolver?.TakePersistableUriPermission(uri, ActivityFlags.GrantReadUriPermission);
@@ -2000,6 +3332,8 @@ public class MainActivity : Activity
                 _settingsPage?.RefreshFolderList();
                 _settingsPage?.RefreshLibraryInfo(FolderDisplayText(), _tracks.Count);
             }
+            _aboutPage?.RefreshDynamic();
+            _onboardingView?.RefreshDynamic();
 
             LoadLibrary(true);
         }
@@ -2020,6 +3354,8 @@ public class MainActivity : Activity
         {
             _settingsPage?.RefreshFolderList();
             _settingsPage?.RefreshLibraryInfo(FolderDisplayText(), _tracks.Count);
+            _aboutPage?.RefreshDynamic();
+            _onboardingView?.RefreshDynamic();
         }
         LoadLibrary(true);
     }
@@ -2037,6 +3373,13 @@ public class MainActivity : Activity
         else _settings.Favorites.Add(path);
         try { _settings.Save(); } catch { }
         RefreshFavoriteTint();
+    }
+
+    private void AddCurrentTrackToPlaylist()
+    {
+        var path = CurrentTrackPath();
+        if (string.IsNullOrWhiteSpace(path)) return;
+        AddTrackToPlaylistRequested(path);
     }
 
     private void RefreshFavoriteTint()
@@ -2080,12 +3423,15 @@ public class MainActivity : Activity
             if (cw <= 0 || ch <= 0) return src;
 
             var cropped = Bitmap.CreateBitmap(src, minX, minY, cw, ch);
-            if (cropped != null && !ReferenceEquals(cropped, src))
-            {
-                try { src.Recycle(); } catch { }
-                return cropped;
-            }
-            return src;
+            if (cropped == null || ReferenceEquals(cropped, src)) return src;
+
+            int pad = Math.Max(2, Math.Min(cw, ch) / 12);
+            var padded = Bitmap.CreateBitmap(cw + pad * 2, ch + pad * 2, Bitmap.Config.Argb8888!);
+            var canvas = new Canvas(padded);
+            canvas.DrawBitmap(cropped, pad, pad, null);
+            try { cropped.Recycle(); } catch { }
+            try { src.Recycle(); } catch { }
+            return padded;
         }
         catch
         {
@@ -2108,26 +3454,7 @@ public class MainActivity : Activity
 
     private static Bitmap? DecodeCover(byte[]? coverBytes)
     {
-        if (coverBytes == null || coverBytes.Length == 0) return null;
-        try
-        {
-            var bounds = new BitmapFactory.Options { InJustDecodeBounds = true };
-            BitmapFactory.DecodeByteArray(coverBytes, 0, coverBytes.Length, bounds);
-            int w = bounds.OutWidth;
-            int h = bounds.OutHeight;
-            if (w <= 0 || h <= 0)
-                return BitmapFactory.DecodeByteArray(coverBytes, 0, coverBytes.Length);
-
-            int sample = 1;
-            while (Math.Max(w, h) / (sample * 2) >= CoverDecodeSide) sample *= 2;
-
-            var opts = new BitmapFactory.Options { InSampleSize = sample };
-            return BitmapFactory.DecodeByteArray(coverBytes, 0, coverBytes.Length, opts);
-        }
-        catch
-        {
-            return null;
-        }
+        return CoverArtCache.Decode(coverBytes, CoverDecodeSide);
     }
 
     private const int CoverDecodeSide = 1024;
@@ -2163,6 +3490,37 @@ public class MainActivity : Activity
     }
 
     private static Color PC(RgbaColor c) => Color.Argb(c.A, c.R, c.G, c.B);
+
+    private RgbaColor? ResolveAutoAccent(byte[]? coverBytes)
+    {
+        if (Build.VERSION.SdkInt >= BuildVersionCodes.S)
+        {
+            var monet = ReadMonetAccent();
+            if (monet.HasValue) return monet.Value;
+        }
+        return PickAccent(coverBytes);
+    }
+
+    private RgbaColor? ReadMonetAccent()
+    {
+        if (Build.VERSION.SdkInt < BuildVersionCodes.S) return null;
+        try
+        {
+            var res = Resources;
+            if (res == null) return null;
+            bool dark = _theme?.IsDark ?? true;
+            int id = res.GetIdentifier(dark ? "system_accent1_200" : "system_accent1_400", "color", "android");
+            if (id == 0) id = res.GetIdentifier("system_accent1_300", "color", "android");
+            if (id == 0) return null;
+            Color c = res.GetColor(id, Theme);
+            if (c.A == 0) return null;
+            return RgbaColor.FromRgb(c.R, c.G, c.B);
+        }
+        catch
+        {
+            return null;
+        }
+    }
 
     private static RgbaColor? PickAccent(byte[]? coverBytes)
     {
@@ -2233,8 +3591,8 @@ public class MainActivity : Activity
             float avgS = sumS[best] / bestWeight;
             float avgV = sumV[best] / bestWeight;
 
-            float sat = Math.Max(0.55f, Math.Min(0.95f, avgS * 1.3f));
-            float val = Math.Max(0.65f, Math.Min(0.98f, avgV * 1.1f));
+            float sat = Math.Max(0.48f, Math.Min(0.82f, avgS * 1.15f));
+            float val = Math.Max(0.60f, Math.Min(0.90f, avgV * 1.02f));
             return ColorUtil.HsvToRgb(dominantHue, sat, val);
         }
         catch
@@ -2279,13 +3637,12 @@ public class MainActivity : Activity
             int target = seekBar?.Progress ?? 0;
             _owner.IsSeeking = false;
             _owner._controller?.SeekTo(target);
-            _owner.PersistPlaybackState();
+            _owner.PersistPlaybackState(target);
         }
     }
 
     protected override void OnDestroy()
     {
-
         UnwireControllerEvents();
 
         PersistPlaybackState();
@@ -2297,8 +3654,55 @@ public class MainActivity : Activity
             try { LibraryCache.Save(FilesDir?.AbsolutePath, _tracks.ToArray()); } catch { }
         }
 
+        try
+        {
+            if (_playbackBound && _playbackConnection != null)
+                UnbindService(_playbackConnection);
+        }
+        catch { }
+        _playbackBound = false;
+
         if (ReferenceEquals(Current, this)) Current = null;
+        _pixelShift?.Stop();
+        _trackFlip?.Cancel();
+        _trackFlip = null;
+        try { _stage?.SetOnTouchListener(null); } catch { }
+        _swipeController = null;
+        _playerPage = null;
         _controller = null;
+
+        try
+        {
+            if (_backCallback != null)
+            {
+                try { OnBackInvokedDispatcher?.UnregisterOnBackInvokedCallback(_backCallback); } catch { }
+                _backCallback = null;
+            }
+
+            var stale = _lastBackdropShown;
+            _lastBackdropShown = null;
+            DisposeBackdropBitmap(ref stale, null);
+            _libraryPage?.GlassBackdropBitmap = null;
+            _settingsPage?.GlassBackdropBitmap = null;
+            _playlistsPage?.GlassBackdropBitmap = null;
+            _albumsPage?.GlassBackdropBitmap = null;
+            _glass?.Dispose();
+            _glass = null;
+        }
+        catch { }
+
         base.OnDestroy();
+    }
+
+    private sealed class BackCallback : Java.Lang.Object, IOnBackInvokedCallback
+    {
+        private readonly MainActivity _owner;
+
+        public BackCallback(MainActivity owner)
+        {
+            _owner = owner;
+        }
+
+        public void OnBackInvoked() => _owner.HandleBack();
     }
 }

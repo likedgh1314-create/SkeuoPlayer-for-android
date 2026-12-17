@@ -7,6 +7,7 @@ namespace SkeuoPlayer.Core.Model;
 public class TrackInfo
 {
     public string FilePath;
+    public string FileName = string.Empty;
     public string Title, Artist, Album;
 
     public byte[] CoverBytes;
@@ -21,6 +22,8 @@ public class TrackInfo
 
     public int SourceBitrateKbps;
 
+    public bool IsOgg;
+
     public string SourceCodec = string.Empty;
 
     public long MediaStoreAlbumId;
@@ -28,6 +31,9 @@ public class TrackInfo
     public int DurationMs;
 
     public int Year;
+
+    public int DiscNumber;
+    public int TrackNumber;
 
     public float AppliedGain = 1f;
 

@@ -6,6 +6,7 @@ using Android.Graphics.Drawables;
 using Android.Util;
 using Android.Views;
 using Android.Widget;
+using SkeuoPlayer.Android.Audio;
 using SkeuoPlayer.Core.Model;
 using SkeuoPlayer.Core.Theme;
 
@@ -20,6 +21,7 @@ public sealed class LibraryPage : FrameLayout
     {
         All,
         Favorites,
+        Recent,
         HiRes
     }
 
@@ -41,7 +43,10 @@ public sealed class LibraryPage : FrameLayout
     private readonly TextView _countView;
     private readonly TextView _allTab;
     private readonly TextView _favTab;
+    private readonly TextView _recentTab;
     private readonly TextView _hiresTab;
+    private readonly LinearLayout _recentClearRow;
+    private readonly TextView _recentClear;
     private readonly TextView _sortTitle;
     private readonly TextView _sortDuration;
     private readonly TextView _sortYear;
@@ -71,6 +76,8 @@ public sealed class LibraryPage : FrameLayout
     private string? _currentPath;
     private string? _currentTitle;
     private bool _glassEnabled;
+    private Bitmap? _glassBackdropBitmap;
+    private ImageView? _glassBackdropImage;
 
     private string _keyword = string.Empty;
 
@@ -82,6 +89,8 @@ public sealed class LibraryPage : FrameLayout
 
     public event Action<string>? AddToPlaylistRequested;
 
+    public event Action? RecentClearRequested;
+
     public LibraryPage(Context context) : base(context)
     {
         Clickable = true;
@@ -90,6 +99,14 @@ public sealed class LibraryPage : FrameLayout
         var content = new LinearLayout(context) { Orientation = global::Android.Widget.Orientation.Vertical };
         _content = content;
         AddView(content, new FrameLayout.LayoutParams(
+            global::Android.Views.ViewGroup.LayoutParams.MatchParent, global::Android.Views.ViewGroup.LayoutParams.MatchParent));
+
+        _glassBackdropImage = new ImageView(context)
+        {
+            Clickable = false
+        };
+        _glassBackdropImage?.SetScaleType(ImageView.ScaleType.CenterCrop);
+        AddView(_glassBackdropImage, 0, new FrameLayout.LayoutParams(
             global::Android.Views.ViewGroup.LayoutParams.MatchParent, global::Android.Views.ViewGroup.LayoutParams.MatchParent));
 
         var header = new LinearLayout(context) { Orientation = global::Android.Widget.Orientation.Horizontal };
@@ -130,6 +147,13 @@ public sealed class LibraryPage : FrameLayout
         favParams.LeftMargin = Dp(5);
         favParams.RightMargin = Dp(5);
         tabs.AddView(_favTab, favParams);
+
+        _recentTab = BuildChip(context, I18n.LibraryTitleRecent());
+        _recentTab.Click += (_, _) => SetCategory(Category.Recent);
+        var recentParams = new LinearLayout.LayoutParams(0, Dp(38), 1f);
+        recentParams.LeftMargin = Dp(5);
+        recentParams.RightMargin = Dp(5);
+        tabs.AddView(_recentTab, recentParams);
 
         _hiresTab = BuildChip(context, I18n.LibraryTitleHires());
         _hiresTab.Click += (_, _) => SetCategory(Category.HiRes);
@@ -210,6 +234,17 @@ public sealed class LibraryPage : FrameLayout
 
         content.AddView(sorts);
 
+        _recentClearRow = new LinearLayout(context) { Orientation = global::Android.Widget.Orientation.Horizontal };
+        _recentClearRow.SetGravity(GravityFlags.CenterVertical | GravityFlags.Right);
+        _recentClearRow.SetPadding(Dp(16), 0, Dp(16), Dp(8));
+        _recentClearRow.Visibility = ViewStates.Gone;
+        _recentClear = BuildChip(context, I18n.RecentClear());
+        _recentClear.TextSize = 12f;
+        _recentClear.Click += (_, _) => RecentClearRequested?.Invoke();
+        _recentClearRow.AddView(_recentClear, new LinearLayout.LayoutParams(
+            global::Android.Views.ViewGroup.LayoutParams.WrapContent, Dp(30)));
+        content.AddView(_recentClearRow);
+
         var listHolder = new FrameLayout(context);
         _list = new ListView(context) { Divider = null };
         _list.ItemClick += (_, e) =>
@@ -273,16 +308,26 @@ public sealed class LibraryPage : FrameLayout
         }
     }
 
+    public Bitmap? GlassBackdropBitmap
+    {
+        set
+        {
+            _glassBackdropBitmap = value;
+            ApplyPalette(_palette);
+        }
+    }
+
     public void ApplyTopInset(int statusBarHeightPx)
     {
-        if (statusBarHeightPx <= 0) return;
-        _content.SetPadding(0, statusBarHeightPx, 0, 0);
+        _content.SetPadding(0, Math.Max(0, statusBarHeightPx), 0, 0);
     }
 
     public void Relocalize()
     {
         _allTab.Text = I18n.LibraryTitleAll();
         _favTab.Text = I18n.LibraryTitleFavorites();
+        _recentTab.Text = I18n.LibraryTitleRecent();
+        _recentClear.Text = I18n.RecentClear();
         _hiresTab.Text = I18n.LibraryTitleHires();
         _sortLabel.Text = I18n.SortLabel();
         _sortTitle.Text = I18n.SortAZ();
@@ -306,6 +351,12 @@ public sealed class LibraryPage : FrameLayout
         Refresh();
     }
 
+    public void ShowAll()
+    {
+        _category = Category.All;
+        ClearKeyword();
+    }
+
     public void ApplyPalette(ThemePalette? palette)
     {
         _palette = palette;
@@ -314,8 +365,32 @@ public sealed class LibraryPage : FrameLayout
         var textSecondary = palette?.TextSecondary ?? RgbaColor.FromRgb(186, 186, 194);
         var textMuted = palette?.TextMuted ?? RgbaColor.FromRgb(140, 140, 148);
         var accent = palette?.Accent ?? RgbaColor.FromRgb(224, 168, 74);
+        bool dark = palette?.IsDark ?? true;
 
-        SetBackgroundColor(Color.Argb(_glassEnabled ? 218 : 250, bg.R, bg.G, bg.B));
+        if (_glassEnabled && _glassBackdropBitmap != null)
+        {
+            if (SkeuoPlayer.Android.Glass.AndroidGlassEngine.UsesSystemBlur)
+            {
+                _glassBackdropImage!.SetImageBitmap(_glassBackdropBitmap);
+                SkeuoPlayer.Android.Glass.AndroidGlassEngine.ConfigureDisplayView(_glassBackdropImage);
+                Background = null;
+                _glassBackdropImage.Visibility = ViewStates.Visible;
+            }
+            else
+            {
+                var backdrop = new BitmapDrawable(Resources, _glassBackdropBitmap);
+                backdrop.Paint!.FilterBitmap = true;
+                backdrop.Paint!.AntiAlias = true;
+                Background = backdrop;
+                if (_glassBackdropImage != null) _glassBackdropImage.Visibility = ViewStates.Gone;
+            }
+        }
+        else
+        {
+            if (_glassBackdropImage != null) _glassBackdropImage.Visibility = ViewStates.Gone;
+            Background = null;
+            SetBackgroundColor(Color.Argb(_glassEnabled ? (dark ? 168 : 204) : 250, bg.R, bg.G, bg.B));
+        }
 
         _titleView.SetTextColor(Color.Argb(textPrimary.A, textPrimary.R, textPrimary.G, textPrimary.B));
         _countView.SetTextColor(Color.Argb(textMuted.A, textMuted.R, textMuted.G, textMuted.B));
@@ -330,7 +405,9 @@ public sealed class LibraryPage : FrameLayout
 
         StyleChip(_allTab, _category == Category.All, accentCol, panel, textPri, textMut);
         StyleChip(_favTab, _category == Category.Favorites, accentCol, panel, textPri, textMut);
+        StyleChip(_recentTab, _category == Category.Recent, accentCol, panel, textPri, textMut);
         StyleChip(_hiresTab, _category == Category.HiRes, accentCol, panel, textPri, textMut);
+        StyleChip(_recentClear, false, accentCol, panel, textPri, textMut);
         StyleChip(_sortTitle, _sort == SortOrder.Title, accentCol, panel, textPri, textMut);
         StyleChip(_sortDuration, _sort == SortOrder.Duration, accentCol, panel, textPri, textMut);
         StyleChip(_sortYear, _sort == SortOrder.Year, accentCol, panel, textPri, textMut);
@@ -339,7 +416,7 @@ public sealed class LibraryPage : FrameLayout
 
         var searchBg = new GradientDrawable();
         searchBg.SetCornerRadius(Dp(14));
-        searchBg.SetColor(Color.Argb(_glassEnabled ? 120 : 170, panel.R, panel.G, panel.B));
+        searchBg.SetColor(Color.Argb(_glassEnabled ? 136 : 170, panel.R, panel.G, panel.B));
         searchBg.SetStroke(Math.Max(1, Dp(1)), Color.Argb(60, textMut.R, textMut.G, textMut.B));
         _searchBox.Background = searchBg;
         _searchBox.SetTextColor(textPri);
@@ -380,32 +457,56 @@ public sealed class LibraryPage : FrameLayout
     {
         _rows.Clear();
 
-        for (int i = 0; i < _tracks.Count; i++)
+        if (_category == Category.Recent)
         {
-            var t = _tracks[i];
-            if (t == null || string.IsNullOrEmpty(t.FilePath)) continue;
-
-            if (t.DurationMs > 0 && t.DurationMs < MinDurationMs) continue;
-
-            if (_category == Category.Favorites)
+            if (_settings?.Incognito != true)
             {
-                if (_settings?.Favorites.Contains(t.FilePath) != true) continue;
+                var byPath = new Dictionary<string, TrackInfo>(StringComparer.OrdinalIgnoreCase);
+                for (int i = 0; i < _tracks.Count; i++)
+                {
+                    var t = _tracks[i];
+                    if (t == null || string.IsNullOrEmpty(t.FilePath)) continue;
+                    if (t.DurationMs > 0 && t.DurationMs < MinDurationMs) continue;
+                    byPath[t.FilePath] = t;
+                }
+                var recent = ListeningStore.GetRecent();
+                for (int i = 0; i < recent.Count; i++)
+                {
+                    if (!byPath.TryGetValue(recent[i], out var track)) continue;
+                    if (_keyword.Length > 0 && !MatchKeyword(track, _keyword)) continue;
+                    _rows.Add(new Row { Track = track });
+                }
             }
-            else if (_category == Category.HiRes)
-            {
-                if (!t.IsHiRes) continue;
-            }
-
-            if (_keyword.Length > 0 && !MatchKeyword(t, _keyword)) continue;
-
-            _rows.Add(new Row { Track = t });
         }
+        else
+        {
+            for (int i = 0; i < _tracks.Count; i++)
+            {
+                var t = _tracks[i];
+                if (t == null || string.IsNullOrEmpty(t.FilePath)) continue;
 
-        SortRows();
+                if (t.DurationMs > 0 && t.DurationMs < MinDurationMs) continue;
+
+                if (_category == Category.Favorites)
+                {
+                    if (_settings?.Favorites.Contains(t.FilePath) != true) continue;
+                }
+                else if (_category == Category.HiRes)
+                {
+                    if (!t.IsHiRes) continue;
+                }
+
+                if (_keyword.Length > 0 && !MatchKeyword(t, _keyword)) continue;
+
+                _rows.Add(new Row { Track = t });
+            }
+            SortRows();
+        }
 
         _titleView.Text = _category switch
         {
             Category.Favorites => I18n.LibraryTitleFavorites(),
+            Category.Recent => I18n.LibraryTitleRecent(),
             Category.HiRes => I18n.LibraryTitleHires(),
             _ => I18n.LibraryTitleAll()
         };
@@ -421,10 +522,14 @@ public sealed class LibraryPage : FrameLayout
             : (_category switch
             {
                 Category.Favorites => I18n.EmptyFavorites(),
+                Category.Recent => _settings?.Incognito == true ? I18n.EmptyRecentIncognito() : I18n.EmptyRecent(),
                 Category.HiRes => I18n.EmptyHires(),
                 _ => I18n.EmptyAll()
             });
 
+        _recentClearRow.Visibility = _category == Category.Recent ? ViewStates.Visible : ViewStates.Gone;
+        _recentClear.Visibility = _category == Category.Recent && _rows.Count > 0 && _settings?.Incognito != true
+            ? ViewStates.Visible : ViewStates.Gone;
         _searchClear.Visibility = _keyword.Length > 0 ? ViewStates.Visible : ViewStates.Gone;
 
         RenderHistory();
@@ -629,6 +734,7 @@ public sealed class LibraryPage : FrameLayout
         _historyBar.AddView(clear, new LinearLayout.LayoutParams(
             global::Android.Views.ViewGroup.LayoutParams.WrapContent, Dp(30)));
         StyleChip(clear, false, accentCol, panel, textPri, textMut);
+        SkeuoPlayer.Android.AppFont.ApplyTree(_historyScroll);
     }
 
     private TextView BuildChip(Context context, string text)
@@ -656,16 +762,17 @@ public sealed class LibraryPage : FrameLayout
         }
         else
         {
-            gd.SetColor(Color.Argb(120, panel.R, panel.G, panel.B));
+            gd.SetColor(Color.Argb(_glassEnabled ? 136 : 120, panel.R, panel.G, panel.B));
             gd.SetStroke(Math.Max(1, Dp(1)), Color.Argb(60, textMuted.R, textMuted.G, textMuted.B));
             chip.SetTextColor(Color.Argb(textMuted.A, textMuted.R, textMuted.G, textMuted.B));
         }
         chip.Background = gd;
-        chip.SetPadding(Dp(14), 0, Dp(14), 0);
+        chip.SetPadding(Dp(9), 0, Dp(9), 0);
     }
 
     private int Dp(float dp) =>
         (int)TypedValue.ApplyDimension(ComplexUnitType.Dip, dp, Resources!.DisplayMetrics);
+
 
     private static string FormatClock(long ms)
     {
@@ -784,6 +891,7 @@ public sealed class LibraryPage : FrameLayout
             }
 
             BindRow(ctx, holder, position);
+            SkeuoPlayer.Android.AppFont.ApplyTree(view);
             return view;
         }
 

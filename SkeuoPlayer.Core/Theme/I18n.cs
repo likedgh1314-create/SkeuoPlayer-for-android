@@ -1,4 +1,6 @@
 using System;
+using System.Collections.Generic;
+using System.Text;
 using SkeuoPlayer.Core.AudioEffect;
 using SkeuoPlayer.Core.Model;
 
@@ -758,6 +760,144 @@ namespace SkeuoPlayer.Core.Theme
             }
         }
 
+        public static string AboutDynamic(AboutDynamicInfo info)
+        {
+            string L(string zh, string en, string ja) =>
+                Current == AppLanguage.EnUs ? en : Current == AppLanguage.JaJp ? ja : zh;
+
+            bool android13Plus = info.SdkInt >= 33;
+            bool android7 = info.SdkInt <= 25;
+            bool monet = info.SdkInt >= 31;
+
+            string audioPerm = android13Plus ? "READ_MEDIA_AUDIO" : "READ_EXTERNAL_STORAGE";
+            string audioState = info.AudioPermissionGranted
+                ? L("已授权", "granted", "許可済み")
+                : L("未授权", "not granted", "未許可");
+
+            string notifyState;
+            if (android13Plus)
+            {
+                notifyState = info.NotificationsEnabled
+                    ? L("已开启", "enabled", "有効")
+                    : L("未开启", "disabled", "無効");
+            }
+            else
+            {
+                notifyState = L("由系统管理（无需运行时通知权限）", "managed by system (no runtime notification permission needed)", "システム管理（通知権限の実行時許可は不要）");
+            }
+
+            string batteryState = info.BatteryOptimizationIgnored
+                ? L("已豁免", "exempt", "除外済み")
+                : L("未豁免", "not exempt", "未除外");
+
+            string compat = android7
+                ? L("Android 7 兼容层已启用（旧式服务、通知与存储权限兜底）",
+                    "Android 7 compatibility layer active (legacy service, notification and storage permission fallbacks)",
+                    "Android 7 互換レイヤー有効（旧式サービス・通知・ストレージ権限のフォールバック）")
+                : L("Android 8+ 前台服务与通知策略",
+                    "Android 8+ foreground service and notification policy",
+                    "Android 8+ のフォアグラウンドサービスと通知ポリシー");
+
+            string theme = info.FollowSystemTheme
+                ? L("跟随系统", "follow system", "システム連動") + " (" +
+                  (info.IsDark ? L("深色", "dark", "ダーク") : L("浅色", "light", "ライト")) + ")"
+                : (info.IsDark ? L("深色", "dark", "ダーク") : L("浅色", "light", "ライト"));
+
+            string accentMode = monet
+                ? L("Android 12+ Monet 取色", "Android 12+ Monet colors", "Android 12+ Monet 色")
+                : L("本地低对比度取色", "local low-contrast colors", "ローカル低コントラスト配色");
+
+            string font = info.CustomFontActive
+                ? L("自定义字体", "custom font", "カスタムフォント") + " (" +
+                  (string.IsNullOrWhiteSpace(info.CustomFontName) ? L("已启用", "enabled", "有効") : info.CustomFontName) + ")"
+                : L("系统默认", "system default", "システム標準");
+
+            string onOff(bool value) => value ? L("开启", "on", "オン") : L("关闭", "off", "オフ");
+            string shownHidden(bool value) => value ? L("隐藏", "hidden", "非表示") : L("显示", "shown", "表示");
+
+            var sb = new StringBuilder();
+            sb.AppendLine(L("实时状态与功能补充：", "Live status and feature notes:", "リアルタイム状態と機能補足："));
+            sb.AppendLine(L("权限与后台：", "Permissions & background: ", "権限とバックグラウンド：")
+                + L("音频读取(", "Audio read (", "オーディオ読み取り（")
+                + audioPerm
+                + L(") ", ") ", "）は")
+                + audioState
+                + L("；通知(", "; notifications (", "；通知（")
+                + (android13Plus ? "POST_NOTIFICATIONS" : L("系统通知", "system notifications", "システム通知"))
+                + L(") ", ") ", "）は")
+                + notifyState
+                + L("；电池优化", "; battery optimization ", "；電池最適化は")
+                + batteryState
+                + L("。", ".", "。"));
+            sb.AppendLine(L("播放链路：", "Playback pipeline: ", "再生経路：")
+                + L("三段式 Codec 流水线优先；不支持时回退双 MediaPlayer Gapless；",
+                    "three-stage codec pipeline first; unsupported formats fall back to dual MediaPlayer gapless; ",
+                    "3段コーデックパイプライン優先；非対応時はデュアル MediaPlayer Gapless にフォールバック；")
+                + compat
+                + L("。", ".", "。"));
+            sb.AppendLine(L("曲库与外观：", "Library & appearance: ", "ライブラリと外観：")
+                + L("已载入 ", "", "")
+                + info.TrackCount.ToString()
+                + L(" 首，挂载 ", " tracks loaded, ", " 曲を読み込み、")
+                + info.MountedFolderCount.ToString()
+                + L(" 个目录；文件夹模式", " folders mounted; folder-only mode ", " フォルダを登録；フォルダのみモード")
+                + onOff(info.FolderModeOnly)
+                + L("；舞台：", "; stage: ", "；ステージ：")
+                + ThemeModeName(info.ThemeMode)
+                + L("；主题：", "; theme: ", "；テーマ：")
+                + theme
+                + L("；液态玻璃", "; liquid glass ", "；リキッドグラス")
+                + onOff(info.GlassEnabled)
+                + L("；自动取色", "; auto accent ", "；自動色取得")
+                + onOff(info.AutoCoverAccent)
+                + (info.AutoCoverAccent ? " (" + accentMode + ")" : string.Empty)
+                + L("；状态栏", "; status bar ", "；ステータスバー")
+                + shownHidden(info.HideStatusBar)
+                + L("；字体：", "; font: ", "；フォント：")
+                + font
+                + L("。", ".", "。"));
+            sb.AppendLine(L("功能状态：", "Features: ", "機能：")
+                + L("无痕模式", "incognito mode ", "シークレットモード")
+                + onOff(info.Incognito)
+                + (info.Incognito
+                    ? L("（不记录最近播放与猜你喜欢）", " (recent plays and Guess You Like are not recorded)", "（最近再生とおすすめは記録されません）")
+                    : string.Empty)
+                + L("；手势操作", "; swipe actions ", "；スワイプ操作")
+                + onOff(info.GestureEnabled)
+                + L("（已绑定 ", " (", "（")
+                + info.GestureBindings.ToString()
+                + L("/4 个方向）；最近播放上限 ", "/4 directions bound); recent limit ", "/4 方向を設定）；最近再生の上限 ")
+                + info.RecentLimit.ToString()
+                + L(" 首；", " tracks; ", " 曲；")
+                + GuessYouLike()
+                + L("上限 ", " limit ", "の上限 ")
+                + info.GuessLimit.ToString()
+                + L(" 首；歌单导入导出 v1 + SHA-256 校验可用。",
+                    " tracks; playlist export/import v1 + SHA-256 verification available.",
+                    " 曲；プレイリスト入出力 v1 + SHA-256 検証が利用可能。"));
+
+            var notes = new List<string>();
+            if (!info.AudioPermissionGranted)
+                notes.Add(L("提示：音频读取权限未授权，扫描本机音乐前请在系统设置中授予；已挂载的 SAF 目录仍可读取。",
+                    "Note: audio read permission is not granted; grant it in system settings before scanning local music. Mounted SAF folders remain readable.",
+                    "ヒント：オーディオ読み取り権限が未許可です。ローカル音楽をスキャンする前にシステム設定で許可してください。登録済みの SAF フォルダは引き続き読み取れます。"));
+            if (android13Plus && !info.NotificationsEnabled)
+                notes.Add(L("提示：通知权限未开启，后台播放通知与媒体控制可能受限。",
+                    "Note: notification permission is disabled; background playback notifications and media controls may be limited.",
+                    "ヒント：通知権限が無効です。バックグラウンド再生の通知とメディア操作が制限される場合があります。"));
+            if (!info.BatteryOptimizationIgnored)
+                notes.Add(L("提示：电池优化未豁免，部分系统可能限制后台保活。",
+                    "Note: battery optimization is not exempted; some systems may limit background keep-alive.",
+                    "ヒント：電池最適化が未除外です。一部のシステムではバックグラウンド維持が制限される場合があります。"));
+            if (info.GestureEnabled && info.GestureBindings == 0)
+                notes.Add(L("提示：手势操作已开启，但四个方向均未绑定。",
+                    "Note: swipe actions are enabled, but all four directions are unbound.",
+                    "ヒント：スワイプ操作は有効ですが、4 方向すべて未設定です。"));
+            foreach (string note in notes) sb.AppendLine(note);
+
+            return sb.ToString().TrimEnd();
+        }
+
         public static string AboutCopyright()
         {
             switch (Current)
@@ -1151,6 +1291,38 @@ namespace SkeuoPlayer.Core.Theme
             }
         }
 
+        public static string AlbumDiscHeader(int disc)
+        {
+            int d = disc > 0 ? disc : 1;
+            switch (Current)
+            {
+                case AppLanguage.EnUs: return $"Disc {d}";
+                case AppLanguage.JaJp: return $"ディスク {d}";
+                default: return $"碟 {d}";
+            }
+        }
+
+        public static string AlbumTrackTitle(int disc, int track, string title, bool multiDisc)
+        {
+            string trackText = track > 0 ? track.ToString("00") : string.Empty;
+            if (multiDisc && disc > 1)
+            {
+                string discLabel = Current switch
+                {
+                    AppLanguage.EnUs => "Disc",
+                    AppLanguage.JaJp => "ディスク",
+                    _ => "碟"
+                };
+                string prefix = string.IsNullOrEmpty(trackText)
+                    ? $"{discLabel} {disc}"
+                    : $"{discLabel} {disc} · {trackText}";
+                return string.IsNullOrWhiteSpace(title) ? prefix : $"{prefix}  {title}";
+            }
+
+            if (!string.IsNullOrEmpty(trackText)) return $"{trackText}  {title}";
+            return title ?? string.Empty;
+        }
+
         public static string LibraryTitleAll()
         {
             switch (Current)
@@ -1454,6 +1626,669 @@ namespace SkeuoPlayer.Core.Theme
                 default: return "请输入 1 到 600 之间的数字";
             }
         }
+
+        public static string SoundEffectsOption()
+        {
+            switch (Current)
+            {
+                case AppLanguage.EnUs: return "Sound effects";
+                case AppLanguage.JaJp: return "サウンド効果";
+                default: return "音效选项";
+            }
+        }
+
+        public static string SoundEffectsSub()
+        {
+            switch (Current)
+            {
+                case AppLanguage.EnUs: return "Open the system audio effects settings";
+                case AppLanguage.JaJp: return "システムのサウンド効果設定を開く";
+                default: return "调用系统音效设置界面";
+            }
+        }
+
+        public static string SoundEffectsUnavailable()
+        {
+            switch (Current)
+            {
+                case AppLanguage.EnUs: return "Unable to open system sound effects settings";
+                case AppLanguage.JaJp: return "システムのサウンド効果設定を開けません";
+                default: return "无法打开系统音效设置";
+            }
+        }
+
+        public static string LibraryTitleRecent()
+        {
+            switch (Current)
+            {
+                case AppLanguage.EnUs: return "Recent";
+                case AppLanguage.JaJp: return "最近再生";
+                default: return "最近播放";
+            }
+        }
+
+        public static string RecentClear()
+        {
+            switch (Current)
+            {
+                case AppLanguage.EnUs: return "Clear recent";
+                case AppLanguage.JaJp: return "最近再生を消去";
+                default: return "清空最近播放";
+            }
+        }
+
+        public static string EmptyRecent()
+        {
+            switch (Current)
+            {
+                case AppLanguage.EnUs: return "No recent plays yet";
+                case AppLanguage.JaJp: return "最近再生した曲はありません";
+                default: return "还没有最近播放记录";
+            }
+        }
+
+        public static string EmptyRecentIncognito()
+        {
+            switch (Current)
+            {
+                case AppLanguage.EnUs: return "Incognito mode is on\nListening history is not recorded";
+                case AppLanguage.JaJp: return "シークレットモード中\n再生履歴は記録されません";
+                default: return "当前为无痕模式\n不会记录最近播放";
+            }
+        }
+
+        public static string SectionListening()
+        {
+            switch (Current)
+            {
+                case AppLanguage.EnUs: return "Listening history";
+                case AppLanguage.JaJp: return "再生履歴";
+                default: return "听歌记录";
+            }
+        }
+
+        public static string IncognitoRow()
+        {
+            switch (Current)
+            {
+                case AppLanguage.EnUs: return "Incognito mode";
+                case AppLanguage.JaJp: return "シークレットモード";
+                default: return "无痕模式";
+            }
+        }
+
+        public static string IncognitoSub()
+        {
+            switch (Current)
+            {
+                case AppLanguage.EnUs: return "Do not record recent plays or Guess You Like; clears existing listening history";
+                case AppLanguage.JaJp: return "最近再生とおすすめを記録せず、既存の再生履歴を消去します";
+                default: return "不记录最近播放和猜你喜欢，并清空已有听歌记录";
+            }
+        }
+
+        public static string IncognitoOnToast()
+        {
+            switch (Current)
+            {
+                case AppLanguage.EnUs: return "Incognito mode on — listening history cleared";
+                case AppLanguage.JaJp: return "シークレットモードを有効にし、再生履歴を消去しました";
+                default: return "已开启无痕模式，听歌记录已清空";
+            }
+        }
+
+        public static string RecentLimitRow()
+        {
+            switch (Current)
+            {
+                case AppLanguage.EnUs: return "Recent play limit";
+                case AppLanguage.JaJp: return "最近再生の保存件数";
+                default: return "最近播放数量";
+            }
+        }
+
+        public static string GuessLimitRow()
+        {
+            switch (Current)
+            {
+                case AppLanguage.EnUs: return "Guess You Like limit";
+                case AppLanguage.JaJp: return "おすすめの保存件数";
+                default: return "猜你喜欢数量";
+            }
+        }
+
+        public static string LimitValue(int count)
+        {
+            switch (Current)
+            {
+                case AppLanguage.EnUs: return $"{count} tracks";
+                case AppLanguage.JaJp: return $"{count} 曲";
+                default: return $"{count} 首";
+            }
+        }
+
+        public static string LimitSetButton()
+        {
+            switch (Current)
+            {
+                case AppLanguage.EnUs: return "Set";
+                case AppLanguage.JaJp: return "設定";
+                default: return "设置";
+            }
+        }
+
+        public static string RecentLimitTitle()
+        {
+            switch (Current)
+            {
+                case AppLanguage.EnUs: return "Number of recent plays to keep";
+                case AppLanguage.JaJp: return "最近再生の保存件数";
+                default: return "最近播放保留数量";
+            }
+        }
+
+        public static string GuessLimitTitle()
+        {
+            switch (Current)
+            {
+                case AppLanguage.EnUs: return "Number of Guess You Like tracks to keep";
+                case AppLanguage.JaJp: return "おすすめの保存件数";
+                default: return "猜你喜欢保留数量";
+            }
+        }
+
+        public static string LimitBad()
+        {
+            switch (Current)
+            {
+                case AppLanguage.EnUs: return "Enter an integer greater than 0";
+                case AppLanguage.JaJp: return "1 以上の整数を入力してください";
+                default: return "请输入大于 0 的整数";
+            }
+        }
+
+        public static string GuessYouLike()
+        {
+            switch (Current)
+            {
+                case AppLanguage.EnUs: return "Guess You Like";
+                case AppLanguage.JaJp: return "おすすめ";
+                default: return "猜你喜欢";
+            }
+        }
+
+        public static string ClearGuess()
+        {
+            switch (Current)
+            {
+                case AppLanguage.EnUs: return "Clear";
+                case AppLanguage.JaJp: return "消去";
+                default: return "清空";
+            }
+        }
+
+        public static string ClearGuessConfirm()
+        {
+            switch (Current)
+            {
+                case AppLanguage.EnUs: return "Clear Guess You Like? This resets listening time statistics.";
+                case AppLanguage.JaJp: return "おすすめを消去しますか？再生時間の統計もリセットされます。";
+                default: return "确定清空猜你喜欢吗？会同时重置播放时长统计。";
+            }
+        }
+
+        public static string EmptyGuessTracks()
+        {
+            switch (Current)
+            {
+                case AppLanguage.EnUs: return "No listening time data yet\nPlay some music to build recommendations";
+                case AppLanguage.JaJp: return "再生時間のデータがまだありません\n曲を再生するとおすすめが作成されます";
+                default: return "还没有足够的播放时长记录\n多听几首后会生成猜你喜欢";
+            }
+        }
+
+
+        public static string StoragePermissionTitle()
+        {
+            switch (Current)
+            {
+                case AppLanguage.EnUs: return "Storage permission needed";
+                case AppLanguage.JaJp: return "ストレージ権限が必要です";
+                default: return "需要存储权限";
+            }
+        }
+
+        public static string StoragePermissionMessage()
+        {
+            switch (Current)
+            {
+                case AppLanguage.EnUs: return "Storage access was not granted, so the local music library cannot be scanned. You can enable it manually on the app details page.";
+                case AppLanguage.JaJp: return "ストレージ権限が許可されていないため、端末の音楽をスキャンできません。アプリ情報画面で手動で有効にしてください。";
+                default: return "未授予存储权限，无法扫描本机音乐。可以到应用详情页手动开启。";
+            }
+        }
+
+        public static string StoragePermissionGoSettings()
+        {
+            switch (Current)
+            {
+                case AppLanguage.EnUs: return "Open app details";
+                case AppLanguage.JaJp: return "アプリ情報を開く";
+                default: return "去应用详情页";
+            }
+        }
+
+
+        public static string HideStatusBarRow()
+        {
+            switch (Current)
+            {
+                case AppLanguage.EnUs: return "Hide status bar";
+                case AppLanguage.JaJp: return "ステータスバーを隠す";
+                default: return "隐藏状态栏";
+            }
+        }
+
+        public static string HideStatusBarSub()
+        {
+            switch (Current)
+            {
+                case AppLanguage.EnUs: return "Full-screen display with the system status bar hidden";
+                case AppLanguage.JaJp: return "システムのステータスバーを隠して全画面表示します";
+                default: return "隐藏系统状态栏，内容全屏显示";
+            }
+        }
+
+        public static string FontRow()
+        {
+            switch (Current)
+            {
+                case AppLanguage.EnUs: return "Custom font";
+                case AppLanguage.JaJp: return "カスタムフォント";
+                default: return "自定义字体";
+            }
+        }
+
+        public static string FontCurrentSystem()
+        {
+            switch (Current)
+            {
+                case AppLanguage.EnUs: return "Current: System default";
+                case AppLanguage.JaJp: return "現在：システムデフォルト";
+                default: return "当前：系统默认";
+            }
+        }
+
+        public static string FontCurrent(string name)
+        {
+            switch (Current)
+            {
+                case AppLanguage.EnUs: return "Current: " + name;
+                case AppLanguage.JaJp: return "現在：" + name;
+                default: return "当前：" + name;
+            }
+        }
+
+        public static string FontPick()
+        {
+            switch (Current)
+            {
+                case AppLanguage.EnUs: return "Choose font";
+                case AppLanguage.JaJp: return "フォントを選択";
+                default: return "选择字体";
+            }
+        }
+
+        public static string FontReset()
+        {
+            switch (Current)
+            {
+                case AppLanguage.EnUs: return "Reset to system font";
+                case AppLanguage.JaJp: return "システムフォントに戻す";
+                default: return "恢复系统字体";
+            }
+        }
+
+        public static string FontInvalid()
+        {
+            switch (Current)
+            {
+                case AppLanguage.EnUs: return "Invalid or unreadable font file";
+                case AppLanguage.JaJp: return "フォントファイルが無効か読み取れません";
+                default: return "字体文件无效或无法读取";
+            }
+        }
+
+        public static string FontTooLarge()
+        {
+            switch (Current)
+            {
+                case AppLanguage.EnUs: return "Font file is too large";
+                case AppLanguage.JaJp: return "フォントファイルが大きすぎます";
+                default: return "字体文件过大";
+            }
+        }
+
+        public static string FontPickFailed()
+        {
+            switch (Current)
+            {
+                case AppLanguage.EnUs: return "Unable to open file picker";
+                case AppLanguage.JaJp: return "ファイル選択を開けません";
+                default: return "无法打开文件选择器";
+            }
+        }
+
+        public static string FontApplied()
+        {
+            switch (Current)
+            {
+                case AppLanguage.EnUs: return "Font applied";
+                case AppLanguage.JaJp: return "フォントを適用しました";
+                default: return "字体已应用";
+            }
+        }
+
+        public static string FontResetDone()
+        {
+            switch (Current)
+            {
+                case AppLanguage.EnUs: return "System font restored";
+                case AppLanguage.JaJp: return "システムフォントに戻しました";
+                default: return "已恢复系统字体";
+            }
+        }
+
+        public static string ExportPlaylist()
+        {
+            switch (Current)
+            {
+                case AppLanguage.EnUs: return "Export";
+                case AppLanguage.JaJp: return "エクスポート";
+                default: return "导出";
+            }
+        }
+
+        public static string ImportPlaylist()
+        {
+            switch (Current)
+            {
+                case AppLanguage.EnUs: return "Import";
+                case AppLanguage.JaJp: return "インポート";
+                default: return "导入";
+            }
+        }
+
+        public static string PlaylistExported()
+        {
+            switch (Current)
+            {
+                case AppLanguage.EnUs: return "Playlist exported";
+                case AppLanguage.JaJp: return "プレイリストをエクスポートしました";
+                default: return "歌单已导出";
+            }
+        }
+
+        public static string PlaylistExportFailed()
+        {
+            switch (Current)
+            {
+                case AppLanguage.EnUs: return "Export failed";
+                case AppLanguage.JaJp: return "エクスポートに失敗しました";
+                default: return "导出失败";
+            }
+        }
+
+        public static string PlaylistImportResultTitle()
+        {
+            switch (Current)
+            {
+                case AppLanguage.EnUs: return "Import result";
+                case AppLanguage.JaJp: return "インポート結果";
+                default: return "导入结果";
+            }
+        }
+
+        public static string PlaylistImportFormatError()
+        {
+            switch (Current)
+            {
+                case AppLanguage.EnUs: return "Invalid file format: not a Skeuo playlist";
+                case AppLanguage.JaJp: return "ファイル形式が無効です。Skeuo プレイリストではありません";
+                default: return "文件格式无效，不是 Skeuo 歌单文件";
+            }
+        }
+
+        public static string PlaylistImportTooLarge()
+        {
+            switch (Current)
+            {
+                case AppLanguage.EnUs: return "Playlist file is too large";
+                case AppLanguage.JaJp: return "プレイリストファイルが大きすぎます";
+                default: return "歌单文件过大";
+            }
+        }
+
+        public static string PlaylistImportFailed()
+        {
+            switch (Current)
+            {
+                case AppLanguage.EnUs: return "Import failed";
+                case AppLanguage.JaJp: return "インポートに失敗しました";
+                default: return "导入失败";
+            }
+        }
+
+        public static string PlaylistImportVerified()
+        {
+            switch (Current)
+            {
+                case AppLanguage.EnUs: return "Verified: file content is unchanged";
+                case AppLanguage.JaJp: return "検証済み：ファイル内容は変更されていません";
+                default: return "校验通过：文件内容未变更";
+            }
+        }
+
+        public static string PlaylistImportChanged()
+        {
+            switch (Current)
+            {
+                case AppLanguage.EnUs: return "Content changed: rows were filtered against the local library";
+                case AppLanguage.JaJp: return "内容が変更されています：ローカルライブラリで行ごとにフィルタしました";
+                default: return "内容已变更：已按当前媒体库逐行过滤";
+            }
+        }
+
+        public static string PlaylistImportStats(int imported, int skipped)
+        {
+            switch (Current)
+            {
+                case AppLanguage.EnUs: return $"Imported {imported}, skipped {skipped} not found";
+                case AppLanguage.JaJp: return $"{imported} 曲をインポート、見つからない {skipped} 曲をスキップ";
+                default: return $"成功导入 {imported} 首，跳过 {skipped} 首未找到";
+            }
+        }
+
+        public static string PlaylistImportNoTracks()
+        {
+            switch (Current)
+            {
+                case AppLanguage.EnUs: return "No tracks matched the local library; no playlist was created";
+                case AppLanguage.JaJp: return "ローカルに一致する曲がないため、プレイリストは作成されませんでした";
+                default: return "没有匹配到本机歌曲，未创建歌单";
+            }
+        }
+
+        public static string PlaylistImportSavedAs(string name)
+        {
+            switch (Current)
+            {
+                case AppLanguage.EnUs: return "Saved to playlist: " + name;
+                case AppLanguage.JaJp: return "プレイリストに保存：" + name;
+                default: return "已保存到歌单：" + name;
+            }
+        }
+
+        public static string ImportedPlaylistDefaultName()
+        {
+            switch (Current)
+            {
+                case AppLanguage.EnUs: return "Imported Playlist";
+                case AppLanguage.JaJp: return "インポートしたプレイリスト";
+                default: return "导入的歌单";
+            }
+        }
+
+        public static string GestureSwitchRow()
+        {
+            switch (Current)
+            {
+                case AppLanguage.EnUs: return "Swipe actions";
+                case AppLanguage.JaJp: return "スワイプ操作";
+                default: return "手势操作";
+            }
+        }
+
+        public static string GestureSwitchSub()
+        {
+            switch (Current)
+            {
+                case AppLanguage.EnUs: return "Swipe on the player stage to run the action bound to that direction; all directions are unbound by default";
+                case AppLanguage.JaJp: return "ステージ上をスワイプすると、その方向に割り当てた動作を実行します（初期状態はすべて未設定）";
+                default: return "在播放器舞台区域滑动，执行对应方向绑定的动作；四个方向默认均未绑定";
+            }
+        }
+
+        public static string GestureUp()
+        {
+            switch (Current)
+            {
+                case AppLanguage.EnUs: return "Swipe up";
+                case AppLanguage.JaJp: return "上スワイプ";
+                default: return "上滑";
+            }
+        }
+
+        public static string GestureDown()
+        {
+            switch (Current)
+            {
+                case AppLanguage.EnUs: return "Swipe down";
+                case AppLanguage.JaJp: return "下スワイプ";
+                default: return "下滑";
+            }
+        }
+
+        public static string GestureLeft()
+        {
+            switch (Current)
+            {
+                case AppLanguage.EnUs: return "Swipe left";
+                case AppLanguage.JaJp: return "左スワイプ";
+                default: return "左滑";
+            }
+        }
+
+        public static string GestureRight()
+        {
+            switch (Current)
+            {
+                case AppLanguage.EnUs: return "Swipe right";
+                case AppLanguage.JaJp: return "右スワイプ";
+                default: return "右滑";
+            }
+        }
+
+        public static string GestureActionTitle()
+        {
+            switch (Current)
+            {
+                case AppLanguage.EnUs: return "Swipe action";
+                case AppLanguage.JaJp: return "スワイプ動作";
+                default: return "手势动作";
+            }
+        }
+
+        public static string GestureActionNone()
+        {
+            switch (Current)
+            {
+                case AppLanguage.EnUs: return "Unbound";
+                case AppLanguage.JaJp: return "未設定";
+                default: return "未绑定";
+            }
+        }
+
+        public static string GestureActionPrevious()
+        {
+            switch (Current)
+            {
+                case AppLanguage.EnUs: return "Previous track";
+                case AppLanguage.JaJp: return "前の曲";
+                default: return "上一曲";
+            }
+        }
+
+        public static string GestureActionNext()
+        {
+            switch (Current)
+            {
+                case AppLanguage.EnUs: return "Next track";
+                case AppLanguage.JaJp: return "次の曲";
+                default: return "下一曲";
+            }
+        }
+
+        public static string GestureActionTogglePlay()
+        {
+            switch (Current)
+            {
+                case AppLanguage.EnUs: return "Pause / Resume";
+                case AppLanguage.JaJp: return "一時停止 / 再生";
+                default: return "暂停 / 继续";
+            }
+        }
+
+        public static string GestureActionOpenLibrary()
+        {
+            switch (Current)
+            {
+                case AppLanguage.EnUs: return "Open all music";
+                case AppLanguage.JaJp: return "すべての曲を開く";
+                default: return "打开所有音乐";
+            }
+        }
+
+        public static string GestureActionOpenPlaylists()
+        {
+            switch (Current)
+            {
+                case AppLanguage.EnUs: return "Open playlists";
+                case AppLanguage.JaJp: return "プレイリストを開く";
+                default: return "打开歌单";
+            }
+        }
+
+        public static string GestureActionOpenAlbums()
+        {
+            switch (Current)
+            {
+                case AppLanguage.EnUs: return "Open albums";
+                case AppLanguage.JaJp: return "アルバムを開く";
+                default: return "打开专辑";
+            }
+        }
+
+        public static string GestureActionOpenSettings()
+        {
+            switch (Current)
+            {
+                case AppLanguage.EnUs: return "Open settings";
+                case AppLanguage.JaJp: return "設定を開く";
+                default: return "打开设置";
+            }
+        }
+
     }
 
 }

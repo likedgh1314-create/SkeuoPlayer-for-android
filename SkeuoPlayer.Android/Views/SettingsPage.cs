@@ -49,20 +49,32 @@ public sealed class SettingsPage : FrameLayout
 
     public event Action? AboutRequested;
 
+    public event Action? SoundEffectsRequested;
+
+    public event Action? PickFontRequested;
+
+    public event Action? ResetFontRequested;
+
     private readonly LinearLayout _content;
     private readonly ScrollView _scroll;
     private readonly TextView _titleView;
     private readonly TextView _folderView;
     private readonly TextView _countView;
     private readonly GlassToggle _glassToggle;
+    private readonly GlassToggle _statusBarToggle;
     private readonly GlassToggle _accentToggle;
     private readonly GlassToggle _folderOnlyToggle;
+    private readonly GlassToggle _incognitoToggle;
+    private readonly GlassToggle _gestureToggle;
+    private readonly TextView _recentLimitView;
+    private readonly TextView _guessLimitView;
+    private readonly TextView _fontStatus;
     private readonly LinearLayout _folderListContainer;
     private readonly TextView _sleepStatus;
     private readonly List<TextView> _sleepChips = new List<TextView>();
     private long _sleepCustomMinutes = 30;
     private long _sleepPresetMinutes;
-    private bool _sleepStateSubscribed;
+    private Action? _sleepStateHandler;
     private string _lastSleepChipSig = string.Empty;
     private bool _scanning;
     private readonly List<ChipRef> _folderChips = new List<ChipRef>();
@@ -78,9 +90,13 @@ public sealed class SettingsPage : FrameLayout
 
     private readonly List<(TextView View, Func<string> Text)> _labels = new List<(TextView, Func<string>)>();
 
+    private readonly List<(TextView View, Func<PlayerGestureAction> Get)> _gestureActionViews = new List<(TextView, Func<PlayerGestureAction>)>();
+
     private AppSettings? _settings;
     private ThemePalette? _palette;
     private bool _glassOn;
+    private Bitmap? _glassBackdropBitmap;
+    private ImageView? _glassBackdropImage;
     private bool _syncing;
     private string? _folderText;
     private int _trackCount;
@@ -91,6 +107,10 @@ public sealed class SettingsPage : FrameLayout
 
         _content = new LinearLayout(context) { Orientation = global::Android.Widget.Orientation.Vertical };
         AddView(_content, new FrameLayout.LayoutParams(Mp, Mp));
+
+        _glassBackdropImage = new ImageView(context) { Clickable = false };
+        _glassBackdropImage.SetScaleType(ImageView.ScaleType.CenterCrop);
+        AddView(_glassBackdropImage, 0, new FrameLayout.LayoutParams(Mp, Mp));
 
         var header = new LinearLayout(context) { Orientation = global::Android.Widget.Orientation.Horizontal };
         header.SetGravity(GravityFlags.CenterVertical);
@@ -196,6 +216,20 @@ public sealed class SettingsPage : FrameLayout
 
         AddDivider(lookCard);
 
+        _statusBarToggle = new GlassToggle(context);
+        var statusBarLabels = AddSwitchRow(lookCard, I18n.HideStatusBarRow(), I18n.HideStatusBarSub(), _statusBarToggle);
+        _labels.Add((statusBarLabels.Title, I18n.HideStatusBarRow));
+        _labels.Add((statusBarLabels.Sub, I18n.HideStatusBarSub));
+        _statusBarToggle.CheckedChanged += on =>
+        {
+            if (_syncing || _settings == null) return;
+            _settings.HideStatusBar = on;
+            Persist();
+            SettingsChanged?.Invoke();
+        };
+
+        AddDivider(lookCard);
+
         _accentToggle = new GlassToggle(context);
         var accentLabels = AddSwitchRow(lookCard, I18n.AutoAccent(), I18n.AutoAccentSub(), _accentToggle);
         _labels.Add((accentLabels.Title, I18n.AutoAccent));
@@ -254,6 +288,31 @@ public sealed class SettingsPage : FrameLayout
                 SettingsChanged?.Invoke();
             }, _langChips);
 
+        AddDivider(lookCard);
+
+        var fontRow = AddRow(lookCard);
+        var fontCol = Column(fontRow);
+        Track(NewTextIn(fontCol, I18n.FontRow(), 15f, TextRole.Primary), I18n.FontRow);
+        _fontStatus = NewTextIn(fontCol, CurrentFontLabel(), 11.5f, TextRole.Muted, topGap: 3);
+        Track(_fontStatus, CurrentFontLabel);
+
+        var fontBtns = new LinearLayout(Context!) { Orientation = global::Android.Widget.Orientation.Horizontal };
+        var fontBtnsLp = new LinearLayout.LayoutParams(Mp, Wc);
+        fontBtnsLp.TopMargin = Dp(8);
+        fontCol.AddView(fontBtns, fontBtnsLp);
+
+        var pickFontBtn = NewChipButton(I18n.FontPick());
+        _labels.Add((pickFontBtn, I18n.FontPick));
+        pickFontBtn.Click += (_, _) => PickFontRequested?.Invoke();
+        var pickFontLp = new LinearLayout.LayoutParams(0, Dp(32), 1f);
+        pickFontLp.RightMargin = Dp(8);
+        fontBtns.AddView(pickFontBtn, pickFontLp);
+
+        var resetFontBtn = NewChipButton(I18n.FontReset());
+        _labels.Add((resetFontBtn, I18n.FontReset));
+        resetFontBtn.Click += (_, _) => ResetFontRequested?.Invoke();
+        fontBtns.AddView(resetFontBtn, new LinearLayout.LayoutParams(0, Dp(32), 1f));
+
         Track(AddSectionLabel(body, I18n.SectionPlayback()), I18n.SectionPlayback);
         var playCard = AddCard(body);
 
@@ -281,6 +340,94 @@ public sealed class SettingsPage : FrameLayout
         var battLp = new LinearLayout.LayoutParams(Dp(64), Dp(32));
         battLp.LeftMargin = Dp(12);
         battRow.AddView(battBtn, battLp);
+
+        AddDivider(playCard);
+
+        var fxRow = AddRow(playCard);
+        var fxCol = Column(fxRow);
+        Track(NewTextIn(fxCol, I18n.SoundEffectsOption(), 15f, TextRole.Primary), I18n.SoundEffectsOption);
+        Track(NewTextIn(fxCol, I18n.SoundEffectsSub(), 11.5f, TextRole.Muted, topGap: 3), I18n.SoundEffectsSub);
+        var fxBtn = NewChipButton(I18n.SoundEffectsOption());
+        _labels.Add((fxBtn, I18n.SoundEffectsOption));
+        fxBtn.Click += (_, _) => SoundEffectsRequested?.Invoke();
+        var fxLp = new LinearLayout.LayoutParams(Dp(88), Dp(32));
+        fxLp.LeftMargin = Dp(12);
+        fxRow.AddView(fxBtn, fxLp);
+
+        AddDivider(playCard);
+
+        _gestureToggle = new GlassToggle(context);
+        var gestureLabels = AddSwitchRow(playCard, I18n.GestureSwitchRow(), I18n.GestureSwitchSub(), _gestureToggle);
+        _labels.Add((gestureLabels.Title, I18n.GestureSwitchRow));
+        _labels.Add((gestureLabels.Sub, I18n.GestureSwitchSub));
+        _gestureToggle.CheckedChanged += on =>
+        {
+            if (_syncing || _settings == null) return;
+            _settings.GestureSwitchEnabled = on;
+            Persist();
+            SettingsChanged?.Invoke();
+        };
+
+        AddDivider(playCard);
+        AddGestureBindingRow(playCard, I18n.GestureUp,
+            () => _settings?.SwipeUpAction ?? PlayerGestureAction.None,
+            a => { if (_settings != null) _settings.SwipeUpAction = a; });
+        AddDivider(playCard);
+        AddGestureBindingRow(playCard, I18n.GestureDown,
+            () => _settings?.SwipeDownAction ?? PlayerGestureAction.None,
+            a => { if (_settings != null) _settings.SwipeDownAction = a; });
+        AddDivider(playCard);
+        AddGestureBindingRow(playCard, I18n.GestureLeft,
+            () => _settings?.SwipeLeftAction ?? PlayerGestureAction.None,
+            a => { if (_settings != null) _settings.SwipeLeftAction = a; });
+        AddDivider(playCard);
+        AddGestureBindingRow(playCard, I18n.GestureRight,
+            () => _settings?.SwipeRightAction ?? PlayerGestureAction.None,
+            a => { if (_settings != null) _settings.SwipeRightAction = a; });
+
+        Track(AddSectionLabel(body, I18n.SectionListening()), I18n.SectionListening);
+        var listenCard = AddCard(body);
+
+        _incognitoToggle = new GlassToggle(context);
+        var incLabels = AddSwitchRow(listenCard, I18n.IncognitoRow(), I18n.IncognitoSub(), _incognitoToggle);
+        _labels.Add((incLabels.Title, I18n.IncognitoRow));
+        _labels.Add((incLabels.Sub, I18n.IncognitoSub));
+        _incognitoToggle.CheckedChanged += on =>
+        {
+            if (_syncing || _settings == null) return;
+            _settings.Incognito = on;
+            Persist();
+            if (on) Toast.MakeText(Context!, I18n.IncognitoOnToast(), ToastLength.Short)?.Show();
+            SettingsChanged?.Invoke();
+        };
+
+        AddDivider(listenCard);
+
+        var recentRow = AddRow(listenCard);
+        var recentCol = Column(recentRow);
+        Track(NewTextIn(recentCol, I18n.RecentLimitRow(), 15f, TextRole.Primary), I18n.RecentLimitRow);
+        _recentLimitView = NewTextIn(recentCol, I18n.LimitValue(_settings?.RecentLimit ?? 100), 11.5f, TextRole.Muted, topGap: 3);
+        Track(_recentLimitView, () => I18n.LimitValue(_settings?.RecentLimit ?? 100));
+        var recentBtn = NewChipButton(I18n.LimitSetButton());
+        _labels.Add((recentBtn, I18n.LimitSetButton));
+        recentBtn.Click += (_, _) => AskLimit(true);
+        var recentLp = new LinearLayout.LayoutParams(Dp(64), Dp(32));
+        recentLp.LeftMargin = Dp(12);
+        recentRow.AddView(recentBtn, recentLp);
+
+        AddDivider(listenCard);
+
+        var guessRow = AddRow(listenCard);
+        var guessCol = Column(guessRow);
+        Track(NewTextIn(guessCol, I18n.GuessLimitRow(), 15f, TextRole.Primary), I18n.GuessLimitRow);
+        _guessLimitView = NewTextIn(guessCol, I18n.LimitValue(_settings?.GuessLimit ?? 10), 11.5f, TextRole.Muted, topGap: 3);
+        Track(_guessLimitView, () => I18n.LimitValue(_settings?.GuessLimit ?? 10));
+        var guessBtn = NewChipButton(I18n.LimitSetButton());
+        _labels.Add((guessBtn, I18n.LimitSetButton));
+        guessBtn.Click += (_, _) => AskLimit(false);
+        var guessLp = new LinearLayout.LayoutParams(Dp(64), Dp(32));
+        guessLp.LeftMargin = Dp(12);
+        guessRow.AddView(guessBtn, guessLp);
 
         Track(AddSectionLabel(body, I18n.SectionAbout()), I18n.SectionAbout);
         var aboutCard = AddCard(body);
@@ -310,10 +457,18 @@ public sealed class SettingsPage : FrameLayout
         }
     }
 
+    public Bitmap? GlassBackdropBitmap
+    {
+        set
+        {
+            _glassBackdropBitmap = value;
+            ApplyPalette(_palette);
+        }
+    }
+
     public void ApplyTopInset(int statusBarHeightPx)
     {
-        if (statusBarHeightPx <= 0) return;
-        _content.SetPadding(0, statusBarHeightPx, 0, 0);
+        _content.SetPadding(0, Math.Max(0, statusBarHeightPx), 0, 0);
     }
 
     public void Bind(AppSettings settings, ThemePalette? palette)
@@ -321,10 +476,9 @@ public sealed class SettingsPage : FrameLayout
         _settings = settings;
         ApplyPalette(palette);
 
-        if (!_sleepStateSubscribed)
+        if (_sleepStateHandler == null)
         {
-            _sleepStateSubscribed = true;
-            PlaybackHost.SleepStateChanged += () =>
+            _sleepStateHandler = () =>
             {
                 try
                 {
@@ -333,14 +487,18 @@ public sealed class SettingsPage : FrameLayout
                 }
                 catch { }
             };
+            PlaybackHost.SleepStateChanged += _sleepStateHandler;
         }
 
         _syncing = true;
         try
         {
             _glassToggle.SetCheckedSilently(settings.GlassEnabled);
+            _statusBarToggle.SetCheckedSilently(settings.HideStatusBar);
             _accentToggle.SetCheckedSilently(settings.AutoCoverAccent);
             _folderOnlyToggle.SetCheckedSilently(settings.FolderModeOnly);
+            _incognitoToggle.SetCheckedSilently(settings.Incognito);
+            _gestureToggle.SetCheckedSilently(settings.GestureSwitchEnabled);
         }
         finally
         {
@@ -348,6 +506,9 @@ public sealed class SettingsPage : FrameLayout
         }
         RefreshFolderList();
         RefreshSleepState();
+        RefreshLimitTexts();
+        RefreshFontStatus();
+        RefreshGestureBindings();
         RefreshChips();
     }
 
@@ -359,6 +520,9 @@ public sealed class SettingsPage : FrameLayout
         foreach (var updater in _chipLabelUpdaters) updater();
         RefreshFolderList();
         RefreshSleepState();
+        RefreshLimitTexts();
+        RefreshFontStatus();
+        RefreshGestureBindings();
         RefreshLibraryInfo(_folderText, _trackCount);
     }
 
@@ -395,7 +559,30 @@ public sealed class SettingsPage : FrameLayout
         var textMuted = palette?.TextMuted ?? RgbaColor.FromRgb(136, 140, 148);
         var accent = palette?.Accent ?? RgbaColor.FromRgb(224, 168, 74);
 
-        SetBackgroundColor(Color.Argb(_glassOn ? 238 : 255, bg.R, bg.G, bg.B));
+        if (_glassOn && _glassBackdropBitmap != null)
+        {
+            if (SkeuoPlayer.Android.Glass.AndroidGlassEngine.UsesSystemBlur)
+            {
+                _glassBackdropImage!.SetImageBitmap(_glassBackdropBitmap);
+                SkeuoPlayer.Android.Glass.AndroidGlassEngine.ConfigureDisplayView(_glassBackdropImage);
+                Background = null;
+                _glassBackdropImage.Visibility = ViewStates.Visible;
+            }
+            else
+            {
+                var backdrop = new BitmapDrawable(Resources, _glassBackdropBitmap);
+                backdrop.Paint!.FilterBitmap = true;
+                backdrop.Paint!.AntiAlias = true;
+                Background = backdrop;
+                if (_glassBackdropImage != null) _glassBackdropImage.Visibility = ViewStates.Gone;
+            }
+        }
+        else
+        {
+            if (_glassBackdropImage != null) _glassBackdropImage.Visibility = ViewStates.Gone;
+            Background = null;
+            SetBackgroundColor(Color.Argb(_glassOn ? (dark ? 168 : 204) : 255, bg.R, bg.G, bg.B));
+        }
 
         var colPrimary = Color.Argb(textPrimary.A, textPrimary.R, textPrimary.G, textPrimary.B);
         var colSecondary = Color.Argb(textSecondary.A, textSecondary.R, textSecondary.G, textSecondary.B);
@@ -423,6 +610,11 @@ public sealed class SettingsPage : FrameLayout
         _glassToggle.RimColor = dark ? Color.Argb(66, 255, 255, 255) : Color.Argb(42, 0, 0, 0);
         _glassToggle.Invalidate();
 
+        _statusBarToggle.OnColor = colAccent;
+        _statusBarToggle.OffColor = _glassToggle.OffColor;
+        _statusBarToggle.RimColor = _glassToggle.RimColor;
+        _statusBarToggle.Invalidate();
+
         _accentToggle.OnColor = colAccent;
         _accentToggle.OffColor = _glassToggle.OffColor;
         _accentToggle.RimColor = _glassToggle.RimColor;
@@ -432,6 +624,11 @@ public sealed class SettingsPage : FrameLayout
         _folderOnlyToggle.OffColor = _glassToggle.OffColor;
         _folderOnlyToggle.RimColor = _glassToggle.RimColor;
         _folderOnlyToggle.Invalidate();
+
+        _incognitoToggle.OnColor = colAccent;
+        _incognitoToggle.OffColor = _glassToggle.OffColor;
+        _incognitoToggle.RimColor = _glassToggle.RimColor;
+        _incognitoToggle.Invalidate();
 
         RefreshChips();
     }
@@ -672,6 +869,42 @@ public sealed class SettingsPage : FrameLayout
         RefreshSleepState();
     }
 
+    private void RefreshLimitTexts()
+    {
+        if (_recentLimitView != null) _recentLimitView.Text = I18n.LimitValue(_settings?.RecentLimit ?? 100);
+        if (_guessLimitView != null) _guessLimitView.Text = I18n.LimitValue(_settings?.GuessLimit ?? 10);
+    }
+
+    private void AskLimit(bool recent)
+    {
+        if (_settings == null) return;
+        var input = new EditText(Context!) { InputType = global::Android.Text.InputTypes.ClassNumber };
+        int current = recent ? _settings.RecentLimit : _settings.GuessLimit;
+        input.Text = current.ToString();
+        var dialog = new AlertDialog.Builder(Context!)
+            .SetTitle(recent ? I18n.RecentLimitTitle() : I18n.GuessLimitTitle())
+            .SetView(input)
+            .SetPositiveButton(I18n.Pick(), (_, _) =>
+            {
+                if (int.TryParse((input.Text ?? string.Empty).Trim(), out int v) && v > 0)
+                {
+                    int clamped = Math.Max(AppSettings.MinListLimit, Math.Min(AppSettings.MaxListLimit, v));
+                    if (recent) _settings.RecentLimit = clamped;
+                    else _settings.GuessLimit = clamped;
+                    Persist();
+                    RefreshLimitTexts();
+                    SettingsChanged?.Invoke();
+                }
+                else
+                {
+                    Toast.MakeText(Context!, I18n.LimitBad(), ToastLength.Short)?.Show();
+                }
+            })
+            .SetNegativeButton(I18n.Cancel(), (_, _) => { })
+            .Create();
+        ShowDialogWithFont(dialog);
+    }
+
     private void AskCustomMinutes()
     {
         var input = new EditText(Context!) { InputType = global::Android.Text.InputTypes.ClassNumber };
@@ -695,7 +928,7 @@ public sealed class SettingsPage : FrameLayout
             })
             .SetNegativeButton(I18n.Cancel(), (_, _) => { })
             .Create();
-        dialog.Show();
+        ShowDialogWithFont(dialog);
     }
 
     public void RefreshSleepState()
@@ -728,6 +961,7 @@ public sealed class SettingsPage : FrameLayout
             _folderListContainer.AddView(empty, new LinearLayout.LayoutParams(Wc, Wc));
             ApplyFolderTextColors();
             RefreshChips();
+            SkeuoPlayer.Android.AppFont.ApplyTree(_folderListContainer);
             return;
         }
 
@@ -754,6 +988,7 @@ public sealed class SettingsPage : FrameLayout
         }
         ApplyFolderTextColors();
         RefreshChips();
+        SkeuoPlayer.Android.AppFont.ApplyTree(_folderListContainer);
     }
 
     private void ApplyFolderTextColors()
@@ -767,11 +1002,29 @@ public sealed class SettingsPage : FrameLayout
             view.SetTextColor(role == TextRole.Primary ? colPrimary : colMuted);
     }
 
+    protected override void OnDetachedFromWindow()
+    {
+        if (_sleepStateHandler != null)
+        {
+            PlaybackHost.SleepStateChanged -= _sleepStateHandler;
+            _sleepStateHandler = null;
+        }
+        base.OnDetachedFromWindow();
+    }
+
     private static string FolderName(string folder)
     {
         if (string.IsNullOrWhiteSpace(folder)) return string.Empty;
-        if (folder.StartsWith("content://"))
+        if (folder.StartsWith("content://", StringComparison.OrdinalIgnoreCase))
         {
+            try
+            {
+                var uri = global::Android.Net.Uri.Parse(folder);
+                string? seg = uri?.LastPathSegment;
+                if (!string.IsNullOrWhiteSpace(seg))
+                    return global::System.Net.WebUtility.UrlDecode(seg!) ?? seg!;
+            }
+            catch { }
             try
             {
                 var last = folder.TrimEnd('/');
@@ -781,6 +1034,122 @@ public sealed class SettingsPage : FrameLayout
             catch { return folder; }
         }
         return System.IO.Path.GetFileName(folder.TrimEnd('/')) ?? folder;
+    }
+
+    private string CurrentFontLabel()
+    {
+        if (_settings == null || string.IsNullOrWhiteSpace(_settings.CustomFontPath))
+            return I18n.FontCurrentSystem();
+        string name = string.IsNullOrWhiteSpace(_settings.CustomFontName)
+            ? System.IO.Path.GetFileName(_settings.CustomFontPath)
+            : _settings.CustomFontName;
+        return I18n.FontCurrent(name);
+    }
+
+    private void RefreshFontStatus()
+    {
+        if (_fontStatus != null) _fontStatus.Text = CurrentFontLabel();
+    }
+
+
+    private void AddGestureBindingRow(LinearLayout card, Func<string> direction,
+        Func<PlayerGestureAction> getAction, Action<PlayerGestureAction> setAction)
+    {
+        var row = AddRow(card);
+        row.Clickable = true;
+        var title = NewText(direction(), 14.5f, TextRole.Primary);
+        Track(title, direction);
+        row.AddView(title, new LinearLayout.LayoutParams(0, Wc, 1f));
+
+        var btn = new TextView(Context!)
+        {
+            Text = GestureActionLabel(getAction()),
+            TextSize = 12.5f,
+            Gravity = GravityFlags.Center
+        };
+        btn.SetMaxLines(1);
+        btn.Clickable = true;
+        var btnLp = new LinearLayout.LayoutParams(Dp(136), Dp(32));
+        btnLp.LeftMargin = Dp(12);
+        row.AddView(btn, btnLp);
+        _chips.Add(new ChipRef { View = btn, IsOn = () => getAction() != PlayerGestureAction.None });
+        _gestureActionViews.Add((btn, getAction));
+
+        Action open = () => ShowGestureActionDialog(direction(), getAction(), action =>
+        {
+            setAction(action);
+            Persist();
+            RefreshGestureBindings();
+            RefreshChips();
+            SettingsChanged?.Invoke();
+        });
+        row.Click += (_, _) => open();
+        btn.Click += (_, _) => open();
+    }
+
+    private void RefreshGestureBindings()
+    {
+        foreach (var (view, getAction) in _gestureActionViews)
+            view.Text = GestureActionLabel(getAction());
+    }
+
+    private static string GestureActionLabel(PlayerGestureAction action)
+    {
+        switch (action)
+        {
+            case PlayerGestureAction.Previous: return I18n.GestureActionPrevious();
+            case PlayerGestureAction.Next: return I18n.GestureActionNext();
+            case PlayerGestureAction.TogglePlayPause: return I18n.GestureActionTogglePlay();
+            case PlayerGestureAction.OpenLibrary: return I18n.GestureActionOpenLibrary();
+            case PlayerGestureAction.OpenPlaylists: return I18n.GestureActionOpenPlaylists();
+            case PlayerGestureAction.OpenAlbums: return I18n.GestureActionOpenAlbums();
+            case PlayerGestureAction.OpenSettings: return I18n.GestureActionOpenSettings();
+            default: return I18n.GestureActionNone();
+        }
+    }
+
+    private void ShowGestureActionDialog(string direction, PlayerGestureAction current, Action<PlayerGestureAction> apply)
+    {
+        PlayerGestureAction[] actions =
+        {
+            PlayerGestureAction.None,
+            PlayerGestureAction.Previous,
+            PlayerGestureAction.Next,
+            PlayerGestureAction.TogglePlayPause,
+            PlayerGestureAction.OpenLibrary,
+            PlayerGestureAction.OpenPlaylists,
+            PlayerGestureAction.OpenAlbums,
+            PlayerGestureAction.OpenSettings
+        };
+        string[] labels = new string[actions.Length];
+        int checkedIndex = 0;
+        for (int i = 0; i < actions.Length; i++)
+        {
+            labels[i] = GestureActionLabel(actions[i]);
+            if (actions[i] == current) checkedIndex = i;
+        }
+
+        AlertDialog? dialog = null;
+        var builder = new AlertDialog.Builder(Context!)
+            .SetTitle($"{I18n.GestureActionTitle()} · {direction}")
+            .SetSingleChoiceItems(labels, checkedIndex, (_, e) =>
+            {
+                int which = e.Which;
+                if (which >= 0 && which < actions.Length)
+                {
+                    try { apply(actions[which]); } catch { }
+                }
+                try { dialog?.Dismiss(); } catch { }
+            })
+            .SetNegativeButton(I18n.Cancel(), (_, _) => { });
+        dialog = builder.Create();
+        ShowDialogWithFont(dialog);
+    }
+
+    private void ShowDialogWithFont(AlertDialog dialog)
+    {
+        dialog.Show();
+        try { SkeuoPlayer.Android.AppFont.ApplyTree(dialog.Window?.DecorView); } catch { }
     }
 
     private void Persist()

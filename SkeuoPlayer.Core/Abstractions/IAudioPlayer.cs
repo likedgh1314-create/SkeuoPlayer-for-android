@@ -15,11 +15,15 @@ public interface IAudioPlayer : IDisposable
     float Volume { get; set; }
     int ActiveSampleRate { get; }
     int ActiveChannels { get; }
+    int ActiveBitsPerSample { get; }
+    int ActiveAudioSessionId { get; }
     float ActiveGain { get; }
 
     event Action PlaybackCompleted;
     event Action<string> PlaybackFailed;
+    event Action<string> GaplessAdvanced;
 
+    void SetNextTrack(string nextPath);
     void StartStream(string path, AudioNormalizer normalizer, FormatAppliedCallback onFormat, AudioEffectPipeline pipeline, bool autoPlay = true);
     void Pause();
     void PlayOrResume();

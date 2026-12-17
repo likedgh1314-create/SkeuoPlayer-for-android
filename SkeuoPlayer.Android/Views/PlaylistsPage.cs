@@ -13,6 +13,11 @@ namespace SkeuoPlayer.Android.Views;
 
 public sealed class PlaylistsPage : FrameLayout
 {
+    public const string GuessPlaylistId = "__guess_you_like__";
+
+    private static bool IsGuessPlaylist(CustomPlaylist? pl) =>
+        pl != null && string.Equals(pl.Id, GuessPlaylistId, StringComparison.Ordinal);
+
     public enum PlaylistSort
     {
         Title,
@@ -25,12 +30,18 @@ public sealed class PlaylistsPage : FrameLayout
     public event Action<CustomPlaylist, string>? RemoveTrackRequested;
     public event Action<CustomPlaylist>? AddTracksRequested;
     public event Action<CustomPlaylist>? PlaylistLongPressed;
+    public event Action? ClearGuessRequested;
+    public event Action? ImportRequested;
+    public event Action<CustomPlaylist>? ExportRequested;
 
     private readonly LinearLayout _content;
     private readonly IconButton _backButton;
     private readonly TextView _titleView;
     private readonly TextView _createButton;
+    private readonly TextView _importButton;
+    private readonly TextView _exportButton;
     private readonly TextView _addTracksButton;
+    private readonly TextView _clearGuessButton;
     private readonly TextView _sortTitle;
     private readonly TextView _sortCreated;
     private readonly ListView _list;
@@ -41,11 +52,14 @@ public sealed class PlaylistsPage : FrameLayout
 
     private List<TrackInfo> _tracks = new List<TrackInfo>();
     private List<CustomPlaylist> _playlists = new List<CustomPlaylist>();
+    private List<TrackInfo> _guessTracks = new List<TrackInfo>();
     private ThemePalette? _palette;
 
     private string? _openPlaylistId;
     private PlaylistSort _sort = PlaylistSort.Title;
     private bool _glassEnabled;
+    private Bitmap? _glassBackdropBitmap;
+    private ImageView? _glassBackdropImage;
 
     private sealed class Row
     {
@@ -61,6 +75,14 @@ public sealed class PlaylistsPage : FrameLayout
         AddView(_content, new FrameLayout.LayoutParams(
             ViewGroup.LayoutParams.MatchParent, ViewGroup.LayoutParams.MatchParent));
 
+        _glassBackdropImage = new ImageView(context)
+        {
+            Clickable = false
+        };
+        _glassBackdropImage?.SetScaleType(ImageView.ScaleType.CenterCrop);
+        AddView(_glassBackdropImage, 0, new FrameLayout.LayoutParams(
+            ViewGroup.LayoutParams.MatchParent, ViewGroup.LayoutParams.MatchParent));
+
         var header = new LinearLayout(context) { Orientation = global::Android.Widget.Orientation.Horizontal };
         header.SetGravity(GravityFlags.CenterVertical);
         header.SetPadding(Dp(12), Dp(10), Dp(16), Dp(6));
@@ -73,11 +95,25 @@ public sealed class PlaylistsPage : FrameLayout
 
         _titleView = new TextView(context) { TextSize = 21f };
         _titleView.Typeface = Typeface.DefaultBold;
+        _titleView.SetMaxLines(1);
+        _titleView.Ellipsize = global::Android.Text.TextUtils.TruncateAt.End;
         var titleParams = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WrapContent, 1f)
         {
             LeftMargin = Dp(10)
         };
         header.AddView(_titleView, titleParams);
+
+        _importButton = new TextView(context)
+        {
+            TextSize = 13f,
+            Gravity = GravityFlags.Center,
+            Clickable = true,
+            Visibility = ViewStates.Gone
+        };
+        _importButton.SetPadding(Dp(8), 0, Dp(6), 0);
+        _importButton.Click += (_, _) => ImportRequested?.Invoke();
+        header.AddView(_importButton, new LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.WrapContent, Dp(38)));
 
         _createButton = new TextView(context)
         {
@@ -88,6 +124,18 @@ public sealed class PlaylistsPage : FrameLayout
         };
         _createButton.Click += (_, _) => CreateRequested?.Invoke();
         header.AddView(_createButton, new LinearLayout.LayoutParams(Dp(38), Dp(38)));
+
+        _clearGuessButton = new TextView(context)
+        {
+            TextSize = 13f,
+            Gravity = GravityFlags.Center,
+            Clickable = true,
+            Visibility = ViewStates.Gone
+        };
+        _clearGuessButton.SetPadding(Dp(8), 0, Dp(4), 0);
+        _clearGuessButton.Click += (_, _) => ClearGuessRequested?.Invoke();
+        header.AddView(_clearGuessButton, new LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.WrapContent, Dp(38)));
 
         _addTracksButton = new TextView(context)
         {
@@ -103,6 +151,22 @@ public sealed class PlaylistsPage : FrameLayout
             if (open != null) AddTracksRequested?.Invoke(open);
         };
         header.AddView(_addTracksButton, new LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.WrapContent, Dp(38)));
+
+        _exportButton = new TextView(context)
+        {
+            TextSize = 13f,
+            Gravity = GravityFlags.Center,
+            Clickable = true,
+            Visibility = ViewStates.Gone
+        };
+        _exportButton.SetPadding(Dp(8), 0, Dp(4), 0);
+        _exportButton.Click += (_, _) =>
+        {
+            var open = FindPlaylist(_openPlaylistId);
+            if (open != null && !IsGuessPlaylist(open)) ExportRequested?.Invoke(open);
+        };
+        header.AddView(_exportButton, new LinearLayout.LayoutParams(
             ViewGroup.LayoutParams.WrapContent, Dp(38)));
 
         _content.AddView(header);
@@ -149,16 +213,25 @@ public sealed class PlaylistsPage : FrameLayout
         }
     }
 
-    public void ApplyTopInset(int statusBarHeightPx)
+    public Bitmap? GlassBackdropBitmap
     {
-        if (statusBarHeightPx <= 0) return;
-        _content.SetPadding(0, statusBarHeightPx, 0, 0);
+        set
+        {
+            _glassBackdropBitmap = value;
+            ApplyPalette(_palette);
+        }
     }
 
-    public void Bind(List<TrackInfo> tracks, List<CustomPlaylist> playlists, ThemePalette? palette)
+    public void ApplyTopInset(int statusBarHeightPx)
+    {
+        _content.SetPadding(0, Math.Max(0, statusBarHeightPx), 0, 0);
+    }
+
+    public void Bind(List<TrackInfo> tracks, List<CustomPlaylist> playlists, ThemePalette? palette, List<TrackInfo>? guessTracks = null)
     {
         _tracks = tracks ?? new List<TrackInfo>();
         _playlists = playlists ?? new List<CustomPlaylist>();
+        _guessTracks = guessTracks ?? new List<TrackInfo>();
         _palette = palette;
 
         if (_openPlaylistId != null && FindPlaylist(_openPlaylistId) == null)
@@ -177,17 +250,44 @@ public sealed class PlaylistsPage : FrameLayout
     {
         _palette = palette;
         var bg = palette?.WindowBg ?? RgbaColor.FromRgb(18, 18, 20);
+        bool dark = palette?.IsDark ?? true;
         var textPrimary = palette?.TextPrimary ?? RgbaColor.FromRgb(236, 236, 240);
         var textSecondary = palette?.TextSecondary ?? RgbaColor.FromRgb(186, 186, 194);
         var textMuted = palette?.TextMuted ?? RgbaColor.FromRgb(140, 140, 148);
         var accent = palette?.Accent ?? RgbaColor.FromRgb(224, 168, 74);
 
-        SetBackgroundColor(Color.Argb(_glassEnabled ? 218 : 250, bg.R, bg.G, bg.B));
+        if (_glassEnabled && _glassBackdropBitmap != null)
+        {
+            if (SkeuoPlayer.Android.Glass.AndroidGlassEngine.UsesSystemBlur)
+            {
+                _glassBackdropImage!.SetImageBitmap(_glassBackdropBitmap);
+                SkeuoPlayer.Android.Glass.AndroidGlassEngine.ConfigureDisplayView(_glassBackdropImage);
+                Background = null;
+                _glassBackdropImage.Visibility = ViewStates.Visible;
+            }
+            else
+            {
+                var backdrop = new BitmapDrawable(Resources, _glassBackdropBitmap);
+                backdrop.Paint!.FilterBitmap = true;
+                backdrop.Paint!.AntiAlias = true;
+                Background = backdrop;
+                if (_glassBackdropImage != null) _glassBackdropImage.Visibility = ViewStates.Gone;
+            }
+        }
+        else
+        {
+            if (_glassBackdropImage != null) _glassBackdropImage.Visibility = ViewStates.Gone;
+            Background = null;
+            SetBackgroundColor(Color.Argb(_glassEnabled ? (dark ? 168 : 204) : 250, bg.R, bg.G, bg.B));
+        }
 
         _titleView.SetTextColor(Color.Argb(textPrimary.A, textPrimary.R, textPrimary.G, textPrimary.B));
         _backButton.SetTint(Color.Argb(textPrimary.A, textPrimary.R, textPrimary.G, textPrimary.B));
         _createButton.SetTextColor(Color.Argb(accent.A, accent.R, accent.G, accent.B));
         _addTracksButton.SetTextColor(Color.Argb(accent.A, accent.R, accent.G, accent.B));
+        _clearGuessButton.SetTextColor(Color.Argb(accent.A, accent.R, accent.G, accent.B));
+        _importButton.SetTextColor(Color.Argb(accent.A, accent.R, accent.G, accent.B));
+        _exportButton.SetTextColor(Color.Argb(accent.A, accent.R, accent.G, accent.B));
         _emptyView.SetTextColor(Color.Argb(textMuted.A, textMuted.R, textMuted.G, textMuted.B));
 
         Color accentCol = Color.Argb(accent.A, accent.R, accent.G, accent.B);
@@ -221,9 +321,15 @@ public sealed class PlaylistsPage : FrameLayout
         _sortTitle.Text = I18n.SortAZ();
         _sortCreated.Text = I18n.SortCreated();
         _addTracksButton.Text = I18n.AddTracks();
+        _clearGuessButton.Text = I18n.ClearGuess();
+        _importButton.Text = I18n.ImportPlaylist();
+        _exportButton.Text = I18n.ExportPlaylist();
 
         if (_openPlaylistId == null)
         {
+            var guess = new CustomPlaylist { Id = GuessPlaylistId, Name = I18n.GuessYouLike() };
+            _rows.Add(new Row { Playlist = guess });
+
             var ordered = new List<CustomPlaylist>(_playlists);
             switch (_sort)
             {
@@ -238,10 +344,13 @@ public sealed class PlaylistsPage : FrameLayout
             foreach (var pl in ordered)
                 _rows.Add(new Row { Playlist = pl });
 
-            _titleView.Text = I18n.PlaylistsTitleWithCount(ordered.Count);
+            _titleView.Text = I18n.PlaylistsTitleWithCount(ordered.Count + 1);
             _emptyView.Text = I18n.EmptyPlaylists();
             _createButton.Visibility = ViewStates.Visible;
+            _importButton.Visibility = ViewStates.Visible;
+            _exportButton.Visibility = ViewStates.Gone;
             _addTracksButton.Visibility = ViewStates.Gone;
+            _clearGuessButton.Visibility = ViewStates.Gone;
         }
         else
         {
@@ -253,13 +362,17 @@ public sealed class PlaylistsPage : FrameLayout
                 return;
             }
 
+            bool isGuess = IsGuessPlaylist(open);
             foreach (var track in Resolve(open))
                 _rows.Add(new Row { Playlist = open, Track = track });
 
             _titleView.Text = string.IsNullOrWhiteSpace(open.Name) ? I18n.PlaylistsTitle() : open.Name;
-            _emptyView.Text = I18n.EmptyPlaylistTracks();
+            _emptyView.Text = isGuess ? I18n.EmptyGuessTracks() : I18n.EmptyPlaylistTracks();
             _createButton.Visibility = ViewStates.Gone;
-            _addTracksButton.Visibility = ViewStates.Visible;
+            _importButton.Visibility = ViewStates.Gone;
+            _exportButton.Visibility = isGuess ? ViewStates.Gone : ViewStates.Visible;
+            _addTracksButton.Visibility = isGuess ? ViewStates.Gone : ViewStates.Visible;
+            _clearGuessButton.Visibility = isGuess ? ViewStates.Visible : ViewStates.Gone;
         }
 
         bool empty = _rows.Count == 0;
@@ -286,6 +399,8 @@ public sealed class PlaylistsPage : FrameLayout
     private CustomPlaylist? FindPlaylist(string? id)
     {
         if (string.IsNullOrEmpty(id)) return null;
+        if (string.Equals(id, GuessPlaylistId, StringComparison.OrdinalIgnoreCase))
+            return new CustomPlaylist { Id = GuessPlaylistId, Name = I18n.GuessYouLike() };
         foreach (var pl in _playlists)
         {
             if (string.Equals(pl.Id, id, StringComparison.OrdinalIgnoreCase)) return pl;
@@ -295,6 +410,18 @@ public sealed class PlaylistsPage : FrameLayout
 
     internal List<TrackInfo> Resolve(CustomPlaylist pl)
     {
+        if (IsGuessPlaylist(pl))
+        {
+            var guessed = new List<TrackInfo>();
+            var seenGuess = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            foreach (var track in _guessTracks)
+            {
+                if (track == null || string.IsNullOrWhiteSpace(track.FilePath)) continue;
+                if (seenGuess.Add(track.FilePath)) guessed.Add(track);
+            }
+            return guessed;
+        }
+
         var result = new List<TrackInfo>();
         var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         foreach (var path in pl.Paths)
@@ -346,7 +473,7 @@ public sealed class PlaylistsPage : FrameLayout
 
     private void OnLongPress(Row row)
     {
-        if (row.Playlist != null && row.Track == null)
+        if (row.Playlist != null && row.Track == null && !IsGuessPlaylist(row.Playlist))
             PlaylistLongPressed?.Invoke(row.Playlist);
     }
 
@@ -375,7 +502,7 @@ public sealed class PlaylistsPage : FrameLayout
         }
         else
         {
-            gd.SetColor(Color.Argb(120, panel.R, panel.G, panel.B));
+            gd.SetColor(Color.Argb(_glassEnabled ? 136 : 120, panel.R, panel.G, panel.B));
             gd.SetStroke(Math.Max(1, Dp(1)), Color.Argb(60, textMuted.R, textMuted.G, textMuted.B));
             chip.SetTextColor(Color.Argb(textMuted.A, textMuted.R, textMuted.G, textMuted.B));
         }
@@ -385,6 +512,7 @@ public sealed class PlaylistsPage : FrameLayout
 
     private int Dp(float dp) =>
         (int)TypedValue.ApplyDimension(ComplexUnitType.Dip, dp, Resources!.DisplayMetrics);
+
 
     private sealed class RowHolder : Java.Lang.Object
     {
@@ -478,6 +606,7 @@ public sealed class PlaylistsPage : FrameLayout
             view.Click += RowClick;
             view.LongClick -= RowLongClick;
             view.LongClick += RowLongClick;
+            SkeuoPlayer.Android.AppFont.ApplyTree(view);
             return view;
         }
 
@@ -514,16 +643,24 @@ public sealed class PlaylistsPage : FrameLayout
             else
             {
                 var track = entry.Track!;
+                bool isGuess = IsGuessPlaylist(entry.Playlist);
                 holder.Title.Text = track.DisplayTitle;
                 holder.Sub.Text = $"{track.DisplayArtist} · {track.Album}";
-                holder.Remove.Visibility = ViewStates.Visible;
+                holder.Remove.Visibility = isGuess ? ViewStates.Gone : ViewStates.Visible;
                 holder.Remove.SetTextColor(Color.Argb(textMuted.A, textMuted.R, textMuted.G, textMuted.B));
 
                 holder.Remove.Click -= holder.RemoveHandler;
-                string path = track.FilePath;
-                CustomPlaylist pl = entry.Playlist!;
-                holder.RemoveHandler = (_, _) => _owner.RemoveTrackRequested?.Invoke(pl, path);
-                holder.Remove.Click += holder.RemoveHandler;
+                if (!isGuess)
+                {
+                    string path = track.FilePath;
+                    CustomPlaylist pl = entry.Playlist!;
+                    holder.RemoveHandler = (_, _) => _owner.RemoveTrackRequested?.Invoke(pl, path);
+                    holder.Remove.Click += holder.RemoveHandler;
+                }
+                else
+                {
+                    holder.RemoveHandler = null;
+                }
             }
 
             holder.Title.SetTextColor(Color.Argb(textPrimary.A, textPrimary.R, textPrimary.G, textPrimary.B));

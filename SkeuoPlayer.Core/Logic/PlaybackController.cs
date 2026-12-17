@@ -19,13 +19,33 @@ public class PlaybackController : IDisposable
     private readonly IPlatformTimer _timer;
     private readonly Random _rng = new Random();
     private readonly SynchronizationContext _syncCtx;
+    private readonly SemaphoreSlim _loadGate = new SemaphoreSlim(1, 1);
+
+    private const long RapidSkipWindowMs = 450;
+    private const int RapidSkipSettleMs = 260;
+    private long _lastPlayRequestTick;
+
+    private Action _playerCompletedHandler;
+    private Action<string> _playerFailedHandler;
+    private Action<string> _playerGaplessHandler;
 
     private CancellationTokenSource _loadCts;
     private int _index = -1;
     private int _loadGeneration;
     private bool _completedHandled;
+    private int _failedSkipCount;
+    private PlayMode _mode = PlayMode.RepeatAll;
 
-    public PlayMode Mode { get; set; } = PlayMode.RepeatAll;
+    public PlayMode Mode
+    {
+        get => _mode;
+        set
+        {
+            if (_mode == value) return;
+            _mode = value;
+            UpdateGaplessHint();
+        }
+    }
     public int CurrentIndex => _index;
     public IReadOnlyList<TrackInfo> Playlist => _playlist;
     public TrackInfo CurrentTrack => _index >= 0 && _index < _playlist.Count ? _playlist[_index] : null;
@@ -62,7 +82,8 @@ public class PlaybackController : IDisposable
         _syncCtx = SynchronizationContext.Current;
 
         _timer.Tick += OnTick;
-        _player.PlaybackCompleted += () =>
+
+        _playerCompletedHandler = () =>
         {
             _completedHandled = true;
             int gen = _loadGeneration;
@@ -71,7 +92,7 @@ public class PlaybackController : IDisposable
                 if (gen == _loadGeneration) OnTrackCompleted();
             });
         };
-        _player.PlaybackFailed += msg =>
+        _playerFailedHandler = msg =>
         {
             int gen = _loadGeneration;
             RunOnUi(() =>
@@ -82,8 +103,88 @@ public class PlaybackController : IDisposable
                 string text = I18n.PlayFailed(msg);
                 StatusMessage?.Invoke(text);
                 PlaybackError?.Invoke(text);
+                ScheduleSkipFailedTrack();
             });
         };
+        _playerGaplessHandler = path =>
+        {
+            int gen = _loadGeneration;
+            RunOnUi(() =>
+            {
+                if (gen == _loadGeneration) OnGaplessAdvanced(path);
+            });
+        };
+
+        _player.PlaybackCompleted += _playerCompletedHandler;
+        _player.PlaybackFailed += _playerFailedHandler;
+        _player.GaplessAdvanced += _playerGaplessHandler;
+    }
+
+    private string GaplessNextPath()
+    {
+        if (_playlist == null || _playlist.Count == 0) return null;
+        if (_index < 0 || _index >= _playlist.Count) return null;
+        if (_mode == PlayMode.RepeatOne || _mode == PlayMode.Shuffle) return null;
+        if (_playlist.Count < 2) return null;
+        int next = (_index + 1) % _playlist.Count;
+        string path = _playlist[next].FilePath;
+        return string.IsNullOrWhiteSpace(path) ? null : path;
+    }
+
+    private void UpdateGaplessHint()
+    {
+        try { _player.SetNextTrack(GaplessNextPath()); } catch { }
+    }
+
+    private void OnGaplessAdvanced(string path)
+    {
+        if (string.IsNullOrWhiteSpace(path) || _playlist == null) return;
+        int idx = -1;
+        int expected = _playlist.Count > 0 && _index >= 0 && _index < _playlist.Count
+            ? (_index + 1) % _playlist.Count
+            : -1;
+        if (expected >= 0 && string.Equals(_playlist[expected].FilePath, path, StringComparison.OrdinalIgnoreCase))
+        {
+            idx = expected;
+        }
+        else
+        {
+            for (int i = 0; i < _playlist.Count; i++)
+            {
+                if (string.Equals(_playlist[i].FilePath, path, StringComparison.OrdinalIgnoreCase))
+                {
+                    idx = i;
+                    break;
+                }
+            }
+        }
+        if (idx < 0)
+        {
+            _index = -1;
+            return;
+        }
+
+        _index = idx;
+        _completedHandled = false;
+        var track = _playlist[idx];
+        _effectCoordinator.SetCurrentTrackExtension(track.FilePath);
+        track.SampleRate = _player.ActiveSampleRate;
+        track.Channels = _player.ActiveChannels;
+        track.AppliedGain = _player.ActiveGain;
+
+        TrackChanged?.Invoke(track);
+        PlayStateChanged?.Invoke(_player.IsPlaying);
+        ProgressChanged?.Invoke(0, _player.TotalDurationMs);
+        StatusMessage?.Invoke(I18n.PlayingStatus(
+            track.DisplayTitle,
+            track.Extension.TrimStart('.').ToUpperInvariant(),
+            _player.ActiveSampleRate,
+            track.SourceBitsPerSample > 0 ? track.SourceBitsPerSample : 16,
+            _player.ActiveChannels,
+            _player.ActiveGain,
+            track.IsHiRes));
+        if (_player.IsPlaying) _timer.Start();
+        UpdateGaplessHint();
     }
 
     public long GetCurrentPositionMs() => _player.GetPositionMs();
@@ -113,66 +214,105 @@ public class PlaybackController : IDisposable
         if (queue == null || queue.Count == 0) return;
         _playlist = new List<TrackInfo>(queue);
         _index = Math.Max(0, Math.Min(startIndex, _playlist.Count - 1));
+        UpdateGaplessHint();
     }
 
     public void ResetPlaylist(List<TrackInfo> playlist)
     {
         _playlist = playlist ?? new List<TrackInfo>();
         if (_index >= _playlist.Count) _index = -1;
+        UpdateGaplessHint();
+    }
+
+    public void RefreshGaplessHint()
+    {
+        UpdateGaplessHint();
     }
 
     public async void PlayAt(int index, bool autoPlay = true)
     {
         if (index < 0 || index >= _playlist.Count) return;
 
-        _loadCts?.Cancel();
-        _loadCts?.Dispose();
-        _loadCts = new CancellationTokenSource();
-        var ct = _loadCts.Token;
-        int gen = ++_loadGeneration;
+        var cts = new CancellationTokenSource();
+        var prev = _loadCts;
+        _loadCts = cts;
+        var ct = cts.Token;
+        try { prev?.Cancel(); } catch { }
+        if (prev != null)
+        {
+            var stale = prev;
+            _ = Task.Run(async () => { try { await Task.Delay(3000); stale.Dispose(); } catch { } });
+        }
 
-        _timer.Stop();
-        _player.Stop();
+        int gen = ++_loadGeneration;
+        long nowTick = Environment.TickCount64;
+        bool rapidBurst = _lastPlayRequestTick > 0 && nowTick - _lastPlayRequestTick < RapidSkipWindowMs;
+        _lastPlayRequestTick = nowTick;
+
+        try
+        {
+            _timer.Stop();
+            _player.Stop();
+        }
+        catch { }
 
         _index = index;
         _completedHandled = false;
         var track = _playlist[index];
+        UpdateGaplessHint();
         _effectCoordinator.SetCurrentTrackExtension(track.FilePath);
-        TrackChanged?.Invoke(track);
-        PlayStateChanged?.Invoke(false);
-        ProgressChanged?.Invoke(0, 0);
-        StatusMessage?.Invoke(I18n.DecodingStatus(track.DisplayTitle));
+        InvokeSafe(TrackChanged, track);
+        InvokeSafe(PlayStateChanged, false);
+        InvokeSafe(ProgressChanged, 0L, 0L);
+        InvokeSafeStr(StatusMessage, I18n.DecodingStatus(track.DisplayTitle));
 
         try
         {
-            await Task.Run(() =>
+            if (rapidBurst)
             {
-                ct.ThrowIfCancellationRequested();
-                _player.StartStream(track.FilePath, _normalizer, (srcRate, srcBits, srcBr, outRate, outCh, gain) =>
+                await Task.Delay(RapidSkipSettleMs, ct);
+                if (ct.IsCancellationRequested || gen != _loadGeneration) return;
+            }
+
+            await _loadGate.WaitAsync(ct);
+            try
+            {
+                if (ct.IsCancellationRequested || gen != _loadGeneration) return;
+
+                await Task.Run(() =>
                 {
-                    if (srcRate > 0 && track.SourceSampleRate <= 0) track.SourceSampleRate = srcRate;
-                    if (srcBits > 0 && track.SourceBitsPerSample <= 0) track.SourceBitsPerSample = srcBits;
-                    if (srcBr > 0 && track.SourceBitrateKbps <= 0) track.SourceBitrateKbps = srcBr;
-                    if (track.SourceChannels <= 0 && outCh > 0 && srcRate > 0) track.SourceChannels = outCh;
-                    track.SampleRate = outRate > 0 ? outRate : srcRate;
-                    track.Channels = outCh;
-                    track.BitsPerSample = srcBits > 0 ? srcBits : 16;
-                    track.AppliedGain = gain;
-                }, _effectPipeline, autoPlay);
-            }, ct);
+                    ct.ThrowIfCancellationRequested();
+                    _player.StartStream(track.FilePath, _normalizer, (srcRate, srcBits, srcBr, outRate, outCh, gain) =>
+                    {
+                        if (srcRate > 0 && track.SourceSampleRate <= 0) track.SourceSampleRate = srcRate;
+                        if (srcBits > 0 && track.SourceBitsPerSample <= 0) track.SourceBitsPerSample = srcBits;
+                        if (srcBr > 0 && track.SourceBitrateKbps <= 0) track.SourceBitrateKbps = srcBr;
+                        if (track.SourceChannels <= 0 && outCh > 0 && srcRate > 0) track.SourceChannels = outCh;
+                        track.SampleRate = outRate > 0 ? outRate : srcRate;
+                        track.Channels = outCh;
+                        track.BitsPerSample = srcBits > 0 ? srcBits : 16;
+                        track.AppliedGain = gain;
+                    }, _effectPipeline, autoPlay);
+                }, ct);
+            }
+            finally
+            {
+                _loadGate.Release();
+            }
 
             if (ct.IsCancellationRequested || gen != _loadGeneration) return;
 
+            _failedSkipCount = 0;
             track.SampleRate = _player.ActiveSampleRate;
             track.Channels = _player.ActiveChannels;
             track.AppliedGain = _player.ActiveGain;
 
-            TrackChanged?.Invoke(track);
-            PlayStateChanged?.Invoke(autoPlay);
+            InvokeSafe(TrackChanged, track);
+            InvokeSafe(PlayStateChanged, autoPlay);
             if (autoPlay)
             {
-                ProgressChanged?.Invoke(0, _player.TotalDurationMs);
-                StatusMessage?.Invoke(I18n.PlayingStatus(
+                InvokeSafe(ProgressChanged, 0L, _player.TotalDurationMs);
+                InvokeSafeStr(StatusMessage, I18n.PlayingStatus(
                     track.DisplayTitle,
                     track.Extension.TrimStart('.').ToUpperInvariant(),
                     _player.ActiveSampleRate,
@@ -190,27 +330,74 @@ public class PlaybackController : IDisposable
         {
             if (gen == _loadGeneration)
             {
-                PlayStateChanged?.Invoke(false);
+                InvokeSafe(PlayStateChanged, false);
                 string text = I18n.PlayFailed(ex.Message);
-                StatusMessage?.Invoke(text);
-                PlaybackError?.Invoke(text);
+                InvokeSafeStr(StatusMessage, text);
+                InvokeSafeStr(PlaybackError, text);
+                ScheduleSkipFailedTrack();
             }
         }
+        finally
+        {
+            if (!ReferenceEquals(_loadCts, cts))
+            {
+                _ = Task.Run(async () => { try { await Task.Delay(3000); cts.Dispose(); } catch { } });
+            }
+        }
+    }
+
+    private static void InvokeSafe<T>(Action<T> handler, T arg)
+    {
+        if (handler == null) return;
+        try { handler(arg); } catch { }
+    }
+
+    private static void InvokeSafe(Action handler)
+    {
+        if (handler == null) return;
+        try { handler(); } catch { }
+    }
+
+    private static void InvokeSafe(Action<long, long> handler, long a, long b)
+    {
+        if (handler == null) return;
+        try { handler(a, b); } catch { }
+    }
+
+    private static void InvokeSafeStr(Action<string> handler, string arg)
+    {
+        if (handler == null) return;
+        try { handler(arg); } catch { }
+    }
+
+    private void ScheduleSkipFailedTrack()
+    {
+        if (_playlist == null || _playlist.Count <= 1) return;
+        if (_failedSkipCount + 1 >= _playlist.Count)
+        {
+            _failedSkipCount = 0;
+            return;
+        }
+        _failedSkipCount++;
+        int target = _index < 0 ? 0 : (_index + 1) % _playlist.Count;
+        RunOnUi(() => PlayAt(target));
     }
 
     public void RebaseIndex(string currentPath)
     {
         _index = -1;
-        if (_playlist.Count == 0 || string.IsNullOrEmpty(currentPath)) return;
-
-        for (int i = 0; i < _playlist.Count; i++)
+        if (_playlist.Count > 0 && !string.IsNullOrEmpty(currentPath))
         {
-            if (string.Equals(_playlist[i].FilePath, currentPath, StringComparison.OrdinalIgnoreCase))
+            for (int i = 0; i < _playlist.Count; i++)
             {
-                _index = i;
-                return;
+                if (string.Equals(_playlist[i].FilePath, currentPath, StringComparison.OrdinalIgnoreCase))
+                {
+                    _index = i;
+                    break;
+                }
             }
         }
+        UpdateGaplessHint();
     }
 
     public void TogglePlayPause()
@@ -335,7 +522,11 @@ public class PlaybackController : IDisposable
             && pos >= total - 400)
         {
             _completedHandled = true;
-            OnTrackCompleted();
+            int gen = _loadGeneration;
+            RunOnUi(() =>
+            {
+                if (gen == _loadGeneration) OnTrackCompleted();
+            });
         }
     }
 
@@ -349,8 +540,17 @@ public class PlaybackController : IDisposable
     {
         _loadCts?.Cancel();
         _loadCts?.Dispose();
+
+        if (_playerCompletedHandler != null) _player.PlaybackCompleted -= _playerCompletedHandler;
+        if (_playerFailedHandler != null) _player.PlaybackFailed -= _playerFailedHandler;
+        if (_playerGaplessHandler != null) _player.GaplessAdvanced -= _playerGaplessHandler;
+        _playerCompletedHandler = null;
+        _playerFailedHandler = null;
+        _playerGaplessHandler = null;
+
         _timer.Stop();
         _timer.Dispose();
         _player.Dispose();
+        try { _loadGate.Dispose(); } catch { }
     }
 }

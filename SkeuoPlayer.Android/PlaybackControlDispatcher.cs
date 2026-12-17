@@ -71,7 +71,7 @@ internal static class PlaybackControlDispatcher
 
             case PlaybackKeepAliveService.ActionStop:
                 controller.Stop();
-                PlaybackKeepAliveService.StopKeepAlive(ctx);
+                PlaybackKeepAliveService.StopPlaybackService(ctx);
                 break;
 
             case PlaybackKeepAliveService.ActionSeek:

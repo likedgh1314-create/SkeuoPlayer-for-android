@@ -7,12 +7,15 @@ namespace SkeuoPlayer.Android.Glass;
 
 public sealed class AndroidGlassEngine : IGlassBackend
 {
+    public const int DefaultBlurRadius = 10;
+    public const int DefaultDownsample = 7;
+
     private Bitmap? _backdrop;
     private bool _disposed;
 
-    public int Downsample { get; set; } = 7;
+    public int Downsample { get; set; } = DefaultDownsample;
 
-    public int BlurRadius { get; set; } = 6;
+    public int BlurRadius { get; set; } = DefaultBlurRadius;
 
     public int BlurPasses { get; set; } = 3;
 
@@ -34,11 +37,29 @@ public sealed class AndroidGlassEngine : IGlassBackend
         }
     }
 
-    public event Action BackdropUpdated = delegate { };
-
     public AndroidGlassEngine() { }
 
+    public static bool UsesSystemBlur =>
+        global::Android.OS.Build.VERSION.SdkInt >= global::Android.OS.BuildVersionCodes.S;
+
+    public static void ConfigureDisplayView(View? view)
+    {
+        if (view == null || !UsesSystemBlur) return;
+        try
+        {
+            float radius = DefaultBlurRadius * (float)DefaultDownsample;
+            var effect = RenderEffect.CreateBlurEffect(radius, radius, Shader.TileMode.Clamp);
+            view.SetRenderEffect(effect);
+        }
+        catch { }
+    }
+
     public bool CaptureBackground(int x, int y, int width, int height, out byte[] rgba, out int outW, out int outH)
+    {
+        return Capture(extractRgba: true, out rgba, out outW, out outH);
+    }
+
+    private bool Capture(bool extractRgba, out byte[] rgba, out int outW, out int outH)
     {
         rgba = Array.Empty<byte>();
         outW = 0;
@@ -67,16 +88,19 @@ public sealed class AndroidGlassEngine : IGlassBackend
             outW = bw;
             outH = bh;
 
-            var pixels = new int[bw * bh];
-            small.GetPixels(pixels, 0, bw, 0, 0, bw, bh);
-            rgba = new byte[bw * bh * 4];
-            for (int i = 0; i < pixels.Length; i++)
+            if (extractRgba)
             {
-                int p = pixels[i];
-                rgba[i * 4 + 0] = (byte)(p >> 16 & 0xFF);
-                rgba[i * 4 + 1] = (byte)(p >> 8 & 0xFF);
-                rgba[i * 4 + 2] = (byte)(p & 0xFF);
-                rgba[i * 4 + 3] = (byte)(p >> 24 & 0xFF);
+                var pixels = new int[bw * bh];
+                small.GetPixels(pixels, 0, bw, 0, 0, bw, bh);
+                rgba = new byte[bw * bh * 4];
+                for (int i = 0; i < pixels.Length; i++)
+                {
+                    int p = pixels[i];
+                    rgba[i * 4 + 0] = (byte)(p >> 16 & 0xFF);
+                    rgba[i * 4 + 1] = (byte)(p >> 8 & 0xFF);
+                    rgba[i * 4 + 2] = (byte)(p & 0xFF);
+                    rgba[i * 4 + 3] = (byte)(p >> 24 & 0xFF);
+                }
             }
             return true;
         }
@@ -89,15 +113,16 @@ public sealed class AndroidGlassEngine : IGlassBackend
 
     public void RequestRefresh()
     {
-        if (CaptureBackground(0, 0, 0, 0, out _, out _, out _))
-            BackdropUpdated?.Invoke();
+        Capture(extractRgba: false, out _, out _, out _);
     }
 
     public void Dispose()
     {
         if (_disposed) return;
         _disposed = true;
-        Backdrop = null;
+        var old = _backdrop;
+        _backdrop = null;
+        try { if (old != null && !old.IsRecycled) old.Recycle(); } catch { }
     }
 
     private void Soften(Bitmap bmp)
@@ -111,7 +136,7 @@ public sealed class AndroidGlassEngine : IGlassBackend
 
         int radius = Math.Max(0, BlurRadius);
         int passes = Math.Max(0, BlurPasses);
-        if (radius > 0 && passes > 0)
+        if (!UsesSystemBlur && radius > 0 && passes > 0)
         {
             var tmp = new int[w * h];
             for (int i = 0; i < passes; i++)

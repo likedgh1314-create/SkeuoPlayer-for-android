@@ -11,6 +11,7 @@ public sealed class CoreTimer : IPlatformTimer
     private int _intervalMs = 100;
     private bool _running;
     private bool _disposed;
+    private int _ticking;
 
     public event Action Tick;
 
@@ -50,7 +51,10 @@ public sealed class CoreTimer : IPlatformTimer
     private void OnTick()
     {
         if (_disposed) return;
-        try { Tick?.Invoke(); } catch { }
+        if (Interlocked.Exchange(ref _ticking, 1) == 1) return;
+        try { Tick?.Invoke(); }
+        catch { }
+        finally { Interlocked.Exchange(ref _ticking, 0); }
     }
 
     public void Dispose()

@@ -51,7 +51,7 @@ namespace SkeuoPlayer.Core.Metadata
 
         public static TrackInfo Read(string path)
         {
-            var t = new TrackInfo { FilePath = path, Title = Path.GetFileNameWithoutExtension(path) };
+            var t = new TrackInfo { FilePath = path, FileName = Path.GetFileName(path) ?? string.Empty, Title = Path.GetFileNameWithoutExtension(path) };
             try
             {
                 switch (Path.GetExtension(path).ToLowerInvariant())

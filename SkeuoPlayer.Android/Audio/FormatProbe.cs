@@ -80,6 +80,38 @@ internal static class FormatProbe
 
         if (track.SourceSampleRate <= 0 || track.DurationMs <= 0 || track.Year <= 0)
             FillFromMetadata(ctx, track);
+
+        if (track.IsOgg && track.SourceBitrateKbps <= 0 && track.DurationMs > 0)
+        {
+            long size = TryGetFileSize(ctx, track.FilePath);
+            if (size > 0)
+            {
+                long kbps = size * 8 / Math.Max(1, track.DurationMs);
+                if (kbps > 0 && kbps < int.MaxValue) track.SourceBitrateKbps = (int)kbps;
+            }
+        }
+    }
+
+    private static long TryGetFileSize(Context? ctx, string path)
+    {
+        if (string.IsNullOrEmpty(path)) return 0;
+        try
+        {
+            if (path.StartsWith("content://", StringComparison.OrdinalIgnoreCase))
+            {
+                if (ctx?.ContentResolver == null) return 0;
+                var uri = Uri.Parse(path);
+                if (uri == null) return 0;
+                using var afd = ctx.ContentResolver.OpenAssetFileDescriptor(uri, "r");
+                if (afd != null && afd.Length > 0) return afd.Length;
+                return 0;
+            }
+            return new FileInfo(path).Length;
+        }
+        catch
+        {
+            return 0;
+        }
     }
 
     private static bool IsLosslessExtension(string path)
@@ -120,17 +152,18 @@ internal static class FormatProbe
             return false;
         }
 
-        if (read < 24) return false;
+        if (read < 26) return false;
 
         if (head[0] == (byte)'f' && head[1] == (byte)'L' && head[2] == (byte)'a' && head[3] == (byte)'C')
         {
+            if ((head[4] & 0x7F) != 0) return false;
 
-            int sampleRate = (head[16] << 12) | (head[17] << 4) | (head[18] >> 4);
-            int channels = ((head[18] >> 1) & 0x07) + 1;
-            int bits = (((head[18] & 0x01) << 4) | (head[19] >> 4)) + 1;
-            long totalSamples = ((long)(head[19] & 0x0F) << 32)
-                              | ((long)head[20] << 24) | ((long)head[21] << 16)
-                              | ((long)head[22] << 8) | head[23];
+            int sampleRate = (head[18] << 12) | (head[19] << 4) | (head[20] >> 4);
+            int channels = ((head[20] >> 1) & 0x07) + 1;
+            int bits = (((head[20] & 0x01) << 4) | (head[21] >> 4)) + 1;
+            long totalSamples = ((long)(head[21] & 0x0F) << 32)
+                              | ((long)head[22] << 24) | ((long)head[23] << 16)
+                              | ((long)head[24] << 8) | head[25];
 
             if (sampleRate > 0 && sampleRate <= 768000) track.SourceSampleRate = sampleRate;
             if (bits >= 4 && bits <= 64) track.SourceBitsPerSample = bits;
@@ -216,21 +249,21 @@ internal static class FormatProbe
 
             if (track.SourceSampleRate <= 0)
             {
-                string? rate = ReadMeta(retriever, MetaKeySampleRate, "android.samplerate");
+                string? rate = SafeExtract(retriever, 38);
                 if (int.TryParse(rate, out int sr) && sr > 0)
                     track.SourceSampleRate = sr;
             }
 
             if (track.DurationMs <= 0)
             {
-                string? dur = ReadMeta(retriever, MetaKeyDuration, "android.duration");
+                string? dur = retriever.ExtractMetadata(MetadataKey.Duration);
                 if (int.TryParse(dur, out int ms) && ms > 0)
                     track.DurationMs = ms;
             }
 
             if (track.Year <= 0)
             {
-                string? year = ReadMeta(retriever, MetaKeyYear, "android.year");
+                string? year = retriever.ExtractMetadata(MetadataKey.Year);
                 if (int.TryParse(year, out int y) && y >= 1900 && y <= 2999)
                     track.Year = y;
             }
@@ -245,35 +278,15 @@ internal static class FormatProbe
         }
     }
 
-    private const int MetaKeyYear = 6;
-    private const int MetaKeyDuration = 9;
-    private const int MetaKeySampleRate = 38;
-
-    private static string? ReadMeta(global::Android.Media.MediaMetadataRetriever retriever,
-                                    int keyCode, string keyName)
+    private static string? SafeExtract(global::Android.Media.MediaMetadataRetriever retriever, int keyCode)
     {
         try
         {
-            foreach (var mi in retriever.GetType().GetMethods())
-            {
-                if (mi.Name != "ExtractMetadata") continue;
-                var ps = mi.GetParameters();
-                if (ps.Length != 1) continue;
-
-                var pt = ps[0].ParameterType;
-                object arg;
-                if (pt == typeof(string)) arg = keyName;
-                else if (pt.IsEnum) arg = Enum.ToObject(pt, keyCode);
-                else if (pt == typeof(int)) arg = keyCode;
-                else continue;
-
-                return mi.Invoke(retriever, new[] { arg }) as string;
-            }
+            return retriever.ExtractMetadata(keyCode);
         }
         catch
         {
-
+            return null;
         }
-        return null;
     }
 }
