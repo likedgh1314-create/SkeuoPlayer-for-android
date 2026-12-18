@@ -363,12 +363,15 @@ internal static class PlaybackHost
 
     internal static void ShutdownPlaybackOnly()
     {
+        System.Threading.Interlocked.Increment(ref _nowPlayingGen);
         EndListenSegment();
         try { ListeningStore.FlushToDisk(); } catch { }
         PersistState();
         StopSleepTimer();
         _resumeOnFocus = false;
         _currentTrack = null;
+        _lastPlayState = -1;
+        _lastPlayStateAtMs = 0;
         StorageEventReceiver.Unregister(global::Android.App.Application.Context);
         try { PlaybackMediaSession.Release(); } catch { }
         try { _controller?.Dispose(); } catch { }

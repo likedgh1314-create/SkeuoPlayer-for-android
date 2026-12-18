@@ -107,10 +107,19 @@ internal static class PlaybackMediaSession
                 await Task.Delay(70);
                 if (gen != Volatile.Read(ref _metadataGeneration)) return;
                 var art = DecodeCoverBitmap(coverRef);
-                if (art == null || gen != Volatile.Read(ref _metadataGeneration)) return;
+                if (art == null) return;
+                if (gen != Volatile.Read(ref _metadataGeneration))
+                {
+                    DisposeArt(art);
+                    return;
+                }
                 MainHandler.Post(() =>
                 {
-                    if (gen != Volatile.Read(ref _metadataGeneration)) return;
+                    if (gen != Volatile.Read(ref _metadataGeneration))
+                    {
+                        DisposeArt(art);
+                        return;
+                    }
                     var oldArt = _art;
                     _art = art;
                     ApplyMetadata(t, a, al, dur, art);

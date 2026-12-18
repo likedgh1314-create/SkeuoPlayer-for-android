@@ -98,6 +98,7 @@ public class PlaybackController : IDisposable
             RunOnUi(() =>
             {
                 if (gen != _loadGeneration) return;
+                if (_player.IsPlaying) return;
                 _timer.Stop();
                 PlayStateChanged?.Invoke(false);
                 string text = I18n.PlayFailed(msg);
@@ -297,7 +298,7 @@ public class PlaybackController : IDisposable
             }
             finally
             {
-                _loadGate.Release();
+                try { _loadGate.Release(); } catch { }
             }
 
             if (ct.IsCancellationRequested || gen != _loadGeneration) return;
@@ -324,6 +325,9 @@ public class PlaybackController : IDisposable
             }
         }
         catch (OperationCanceledException)
+        {
+        }
+        catch (ObjectDisposedException)
         {
         }
         catch (Exception ex)

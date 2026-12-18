@@ -202,7 +202,7 @@ public sealed class AndroidAudioPlayer : IAudioPlayer
 
         Task.Run(() =>
         {
-            _startGate.Wait();
+            try { _startGate.Wait(); } catch { return; }
             MediaPlayer? mp = null;
             bool committed = false;
             try
@@ -262,6 +262,7 @@ public sealed class AndroidAudioPlayer : IAudioPlayer
             }
             catch
             {
+                bool stillCurrent = false;
                 lock (_sync)
                 {
                     if (ReferenceEquals(_mp, mp))
@@ -269,8 +270,9 @@ public sealed class AndroidAudioPlayer : IAudioPlayer
                         DetachCurrentLocked(mp);
                         _mp = null;
                     }
+                    stillCurrent = !_disposed && token == _streamToken && _mp == null;
                 }
-                if (!committed) { try { PlaybackFailed?.Invoke(message); } catch { } }
+                if (!committed && stillCurrent) { try { PlaybackFailed?.Invoke(message); } catch { } }
             }
             finally
             {
@@ -282,7 +284,7 @@ public sealed class AndroidAudioPlayer : IAudioPlayer
                     }
                     ReleaseMedia(mp);
                 }
-                _startGate.Release();
+                try { _startGate.Release(); } catch { }
             }
         });
     }
@@ -303,7 +305,8 @@ public sealed class AndroidAudioPlayer : IAudioPlayer
             _desiredPlayback = autoPlay;
         }
 
-        _startGate.Wait();
+        try { _startGate.Wait(); }
+        catch { throw new global::System.OperationCanceledException(); }
         try
         {
             lock (_sync)
@@ -421,14 +424,14 @@ public sealed class AndroidAudioPlayer : IAudioPlayer
         }
         finally
         {
-            _startGate.Release();
+            try { _startGate.Release(); } catch { }
         }
     }
 
     private void AttachCurrentLocked(MediaPlayer mp)
     {
         var completion = new EventHandler((s, e) => OnCurrentCompletion(mp));
-        var error = new EventHandler<MediaPlayer.ErrorEventArgs>((s, e) => OnCurrentError(mp));
+        var error = new EventHandler<MediaPlayer.ErrorEventArgs>((s, e) => OnCurrentError(mp, e));
         _currentCompletionHandler = completion;
         _currentErrorHandler = error;
         try { mp.Completion += completion; } catch { }
@@ -854,6 +857,56 @@ public sealed class AndroidAudioPlayer : IAudioPlayer
         !string.IsNullOrEmpty(path)
         && path!.StartsWith("content://", StringComparison.OrdinalIgnoreCase);
 
+    private bool PromoteNextLocked(MediaPlayer old, out string? advancedPath, out MediaPlayer? oldToRelease)
+    {
+        advancedPath = null;
+        oldToRelease = null;
+        if (_nextMp == null || string.IsNullOrEmpty(_nextPreparedPath)) return false;
+
+        var promoted = _nextMp;
+        string path = _nextPreparedPath!;
+        bool shouldPlay = _playing;
+
+        DetachNextErrorLocked(promoted);
+        DetachCurrentLocked(old);
+        _nextMp = null;
+        _nextPreparedPath = null;
+        _mp = promoted;
+        _pendingSeekMs = -1;
+        ActiveSampleRate = _nextRate > 0 ? _nextRate : 44100;
+        ActiveChannels = _nextChannels > 0 ? _nextChannels : 2;
+        _nextRate = 0;
+        _nextChannels = 0;
+
+        AttachCurrentLocked(promoted);
+        try { promoted.SetVolume(EffectiveVolume, EffectiveVolume); } catch { }
+        oldToRelease = old;
+
+        _loaded = true;
+        if (shouldPlay)
+        {
+            _playing = true;
+            _paused = false;
+        }
+        else
+        {
+            try { promoted.Pause(); } catch { }
+            _playing = false;
+            _paused = true;
+        }
+        advancedPath = path;
+        return true;
+    }
+
+    private void ReleaseCompletedAsync(MediaPlayer old)
+    {
+        Task.Run(() =>
+        {
+            try { old.SetNextMediaPlayer(null); } catch { }
+            ReleaseMedia(old, stop: false);
+        });
+    }
+
     private void OnCurrentCompletion(MediaPlayer completed)
     {
         string? advancedPath = null;
@@ -864,41 +917,8 @@ public sealed class AndroidAudioPlayer : IAudioPlayer
         {
             if (_mp == null || !ReferenceEquals(_mp, completed)) return;
 
-            if (_nextMp != null && !string.IsNullOrEmpty(_nextPreparedPath))
+            if (PromoteNextLocked(completed, out advancedPath, out oldToRelease))
             {
-                var old = _mp;
-                var promoted = _nextMp;
-                string path = _nextPreparedPath!;
-                bool shouldPlay = _playing;
-
-                DetachNextErrorLocked(promoted);
-                DetachCurrentLocked(old);
-                _nextMp = null;
-                _nextPreparedPath = null;
-                _mp = promoted;
-                _pendingSeekMs = -1;
-                ActiveSampleRate = _nextRate > 0 ? _nextRate : 44100;
-                ActiveChannels = _nextChannels > 0 ? _nextChannels : 2;
-                _nextRate = 0;
-                _nextChannels = 0;
-
-                AttachCurrentLocked(promoted);
-                try { promoted.SetVolume(EffectiveVolume, EffectiveVolume); } catch { }
-                oldToRelease = old;
-
-                _loaded = true;
-                if (shouldPlay)
-                {
-                    _playing = true;
-                    _paused = false;
-                }
-                else
-                {
-                    try { promoted.Pause(); } catch { }
-                    _playing = false;
-                    _paused = true;
-                }
-                advancedPath = path;
             }
             else
             {
@@ -913,11 +933,7 @@ public sealed class AndroidAudioPlayer : IAudioPlayer
         if (oldToRelease != null)
         {
             var old = oldToRelease;
-            Task.Run(() =>
-            {
-                try { old.SetNextMediaPlayer(null); } catch { }
-                ReleaseMedia(old, stop: false);
-            });
+            ReleaseCompletedAsync(old);
         }
 
         if (advancedPath != null)
@@ -930,39 +946,118 @@ public sealed class AndroidAudioPlayer : IAudioPlayer
         }
     }
 
-    private void OnCurrentError(MediaPlayer failed)
+    private void OnCurrentError(MediaPlayer failed, MediaPlayer.ErrorEventArgs? e)
     {
+        string? advancedPath = null;
+        bool fireCompleted = false;
         bool failCurrent = false;
+        MediaPlayer? oldToRelease = null;
+        MediaPlayer? nextToRelease = null;
+        string failMessage = "MediaPlayer 播放失败";
 
         lock (_sync)
         {
+            if (_disposed) return;
             if (_mp == null || !ReferenceEquals(_mp, failed)) return;
 
-            DetachCurrentLocked(failed);
-            var next = _nextMp;
-            _nextMp = null;
-            _nextPreparedPath = null;
-            _nextRate = 0;
-            _nextChannels = 0;
-            DetachNextErrorLocked(next);
-            try { _mp?.SetNextMediaPlayer(null); } catch { }
-            _mp = null;
-            ReleaseMedia(next);
-            _loaded = false;
-            _playing = false;
-            _paused = false;
-            _pendingSeekMs = -1;
-            failCurrent = true;
+            if (CodecActive)
+            {
+                DetachCurrentLocked(failed);
+                _mp = null;
+                oldToRelease = failed;
+            }
+            else
+            {
+                int dur = 0, pos = 0;
+                try { dur = failed.Duration; pos = failed.CurrentPosition; } catch { }
+                bool nearEnd = dur > 0 && pos > 0 && pos >= dur - 1500;
+
+                // 硬错误：码流损坏 / 格式不支持 / 容器不适合渐进播放，属于真实不可播。
+                // 其余（IO、超时、媒体服务死亡、未知）按软错误处理，避免曲目正常播放时误报。
+                bool hardError = e != null
+                    && (e.What == MediaError.Malformed
+                        || e.What == MediaError.Unsupported
+                        || e.What == MediaError.NotValidForProgressivePlayback);
+                bool wasPlaying = _playing;
+
+                if (PromoteNextLocked(failed, out advancedPath, out oldToRelease))
+                {
+                }
+                else if (nearEnd)
+                {
+                    DetachCurrentLocked(failed);
+                    _mp = null;
+                    _loaded = false;
+                    _playing = false;
+                    _paused = false;
+                    _pendingSeekMs = -1;
+                    fireCompleted = true;
+                    oldToRelease = failed;
+                }
+                else if (!_loaded || hardError)
+                {
+                    DetachCurrentLocked(failed);
+                    try { failed.SetNextMediaPlayer(null); } catch { }
+                    nextToRelease = _nextMp;
+                    _nextMp = null;
+                    _nextPreparedPath = null;
+                    _nextRate = 0;
+                    _nextChannels = 0;
+                    DetachNextErrorLocked(nextToRelease);
+                    _mp = null;
+                    _loaded = false;
+                    _playing = false;
+                    _paused = false;
+                    _pendingSeekMs = -1;
+                    failCurrent = true;
+                    failMessage = "MediaPlayer 播放失败";
+                }
+                else
+                {
+                    // 软错误：曲目已成功加载后收到的误报，静默清理，不弹失败提示。
+                    // 正在播放则按正常完成推进下一首；暂停态不产生任何播放事件。
+                    DetachCurrentLocked(failed);
+                    try { failed.SetNextMediaPlayer(null); } catch { }
+                    nextToRelease = _nextMp;
+                    _nextMp = null;
+                    _nextPreparedPath = null;
+                    _nextRate = 0;
+                    _nextChannels = 0;
+                    DetachNextErrorLocked(nextToRelease);
+                    _mp = null;
+                    _loaded = false;
+                    _playing = false;
+                    _paused = false;
+                    _pendingSeekMs = -1;
+                    oldToRelease = failed;
+                    if (wasPlaying) fireCompleted = true;
+                }
+            }
         }
 
-        if (failCurrent)
+        if (oldToRelease != null)
         {
-            Task.Run(() =>
-            {
-                try { failed.SetNextMediaPlayer(null); } catch { }
-                ReleaseMedia(failed, stop: false);
-            });
-            try { PlaybackFailed?.Invoke("MediaPlayer 播放失败"); } catch { }
+            var old = oldToRelease;
+            if (failCurrent) Task.Run(() => { try { old.SetNextMediaPlayer(null); } catch { } ReleaseMedia(old, stop: false); });
+            else ReleaseCompletedAsync(old);
+        }
+        if (nextToRelease != null)
+        {
+            var nxt = nextToRelease;
+            Task.Run(() => ReleaseMedia(nxt));
+        }
+
+        if (advancedPath != null)
+        {
+            try { GaplessAdvanced?.Invoke(advancedPath); } catch { }
+        }
+        else if (fireCompleted)
+        {
+            try { PlaybackCompleted?.Invoke(); } catch { }
+        }
+        else if (failCurrent)
+        {
+            try { PlaybackFailed?.Invoke(failMessage); } catch { }
         }
     }
 
