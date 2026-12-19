@@ -1,9 +1,13 @@
 using System;
+using System.IO;
+using System.Text;
 using Android.Content;
 using Android.Graphics;
 using Android.Graphics.Drawables;
+using Android.OS;
 using Android.Views;
 using Android.Widget;
+using SkeuoPlayer.Android.Audio;
 using SkeuoPlayer.Core.Model;
 using SkeuoPlayer.Core.Theme;
 
@@ -12,6 +16,8 @@ namespace SkeuoPlayer.Android.Views;
 public sealed class AboutPage : FrameLayout
 {
     public event Action? CloseRequested;
+
+    public event Action? ExportRequested;
 
     public Func<AboutDynamicInfo>? InfoProvider { get; set; }
 
@@ -26,6 +32,7 @@ public sealed class AboutPage : FrameLayout
     private readonly TextView _permissionsView;
     private readonly TextView _dynamicView;
     private readonly TextView _copyrightView;
+    private readonly TextView _exportButton;
     private readonly TextView _closeButton;
     private readonly bool _showCloseButton;
 
@@ -81,6 +88,25 @@ public sealed class AboutPage : FrameLayout
         _dynamicView = BuildParagraph(context, body, string.Empty, 12.5f, false, 14);
         _copyrightView = BuildParagraph(context, body, I18n.AboutCopyright(), 12.5f, false, 14);
 
+        _exportButton = new TextView(context)
+        {
+            Text = I18n.ExportLogsButton(),
+            TextSize = 15f,
+            Gravity = GravityFlags.Center,
+            Clickable = true
+        };
+        _exportButton.Typeface = Typeface.DefaultBold;
+        _exportButton.Click += (_, _) => ExportRequested?.Invoke();
+        var exportLp = new LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.MatchParent, Dp(46))
+        {
+            LeftMargin = Dp(20),
+            RightMargin = Dp(20),
+            TopMargin = Dp(10),
+            BottomMargin = Dp(2)
+        };
+        _content.AddView(_exportButton, exportLp);
+
         _closeButton = new TextView(context)
         {
             Text = I18n.CloseButton(),
@@ -118,6 +144,7 @@ public sealed class AboutPage : FrameLayout
         _permissionsView.Text = I18n.AboutPermissions();
         RefreshDynamic();
         _copyrightView.Text = I18n.AboutCopyright();
+        _exportButton.Text = I18n.ExportLogsButton();
         _closeButton.Text = I18n.CloseButton();
     }
 
@@ -175,6 +202,13 @@ public sealed class AboutPage : FrameLayout
         bgDrawable.SetCornerRadius(Dp(23));
         bgDrawable.SetColor(Color.Argb(255, accent.R, accent.G, accent.B));
         _closeButton.Background = bgDrawable;
+
+        _exportButton.SetTextColor(Color.Argb(accent.A, accent.R, accent.G, accent.B));
+        var exportBg = new GradientDrawable();
+        exportBg.SetCornerRadius(Dp(23));
+        exportBg.SetColor(Color.Argb(0, 0, 0, 0));
+        exportBg.SetStroke(Dp(1), Color.Argb(255, accent.R, accent.G, accent.B));
+        _exportButton.Background = exportBg;
     }
 
     private void OpenUrl()

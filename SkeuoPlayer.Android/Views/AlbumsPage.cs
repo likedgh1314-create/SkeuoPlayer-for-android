@@ -486,7 +486,6 @@ public sealed class AlbumsPage : FrameLayout
     private int Dp(float dp) =>
         (int)TypedValue.ApplyDimension(ComplexUnitType.Dip, dp, Resources!.DisplayMetrics);
 
-
     private sealed class RowHolder : Java.Lang.Object
     {
         public TextView Title = null!;

@@ -189,6 +189,7 @@ internal static class PlaybackHost
                 EndListenSegment();
                 _currentTrack = track;
                 PersistState();
+                try { Widgets.StageWidgets.RequestUpdate(150); } catch { }
 
                 var target = track;
                 _ = System.Threading.Tasks.Task.Run(async () =>
@@ -222,12 +223,14 @@ internal static class PlaybackHost
                 {
                     if (!playing) EndListenSegment();
                     PersistState();
+                    try { Widgets.StageWidgets.RequestUpdate(150); } catch { }
                     return;
                 }
                 if (!changed)
                 {
                     if (!playing) EndListenSegment();
                     PersistState();
+                    try { Widgets.StageWidgets.RequestUpdate(150); } catch { }
                     return;
                 }
                 _lastPlayState = playing ? 1 : 0;
@@ -241,6 +244,7 @@ internal static class PlaybackHost
                 if (playing) BeginListenSegment();
                 else EndListenSegment();
                 PersistState();
+                try { Widgets.StageWidgets.RequestUpdate(150); } catch { }
             });
         };
 
@@ -259,6 +263,7 @@ internal static class PlaybackHost
                     _lastStateSaveMs = stamp;
                     PersistState();
                 }
+                try { Widgets.StageWidgets.RequestProgress(); } catch { }
             });
         };
     }
@@ -377,5 +382,6 @@ internal static class PlaybackHost
         try { _controller?.Dispose(); } catch { }
         _controller = null;
         _player = null;
+        try { Widgets.StageWidgets.RequestUpdate(0); } catch { }
     }
 }

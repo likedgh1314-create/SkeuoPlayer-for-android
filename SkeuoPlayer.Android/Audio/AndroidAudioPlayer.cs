@@ -50,6 +50,12 @@ public sealed class AndroidAudioPlayer : IAudioPlayer
 
     private bool CodecActive => _codecPlayer != null && (_codecPlayer.IsLoaded || _codecPlayer.IsPlaying || _codecPlayer.IsPaused);
 
+    private static void SafeLog(string message)
+    {
+        try { global::Android.Util.Log.Debug("SkeuoAudio", message); } catch { }
+        AppLog.Info("Audio", message);
+    }
+
     public bool IsLoaded => CodecActive ? _codecPlayer!.IsLoaded : _loaded;
     public bool IsPlaying => CodecActive ? _codecPlayer!.IsPlaying : _playing;
     public bool IsPaused => CodecActive ? _codecPlayer!.IsPaused : _paused;
@@ -178,6 +184,9 @@ public sealed class AndroidAudioPlayer : IAudioPlayer
 
     private void HandleCodecRuntimeFail(string message)
     {
+        SafeLog("codec pipeline failed: " + message);
+        AppLog.Error("Backend", "codec pipeline failed: " + message);
+        AppLog.SetBackend("MediaPlayer fallback");
         string? path;
         int token;
         bool desiredPlay;
@@ -255,6 +264,7 @@ public sealed class AndroidAudioPlayer : IAudioPlayer
                     _pendingSeekMs = -1;
                     ActiveSampleRate = srcRate > 0 ? srcRate : 44100;
                     ActiveChannels = srcCh > 0 ? srcCh : 2;
+                    AppLog.Info("Backend", "MediaPlayer fallback committed");
                     prefetchPath = _nextPath;
                 }
                 if (!string.IsNullOrWhiteSpace(prefetchPath))
@@ -335,6 +345,8 @@ public sealed class AndroidAudioPlayer : IAudioPlayer
                     RequestAudioFocus();
                 }
                 StartCodecHealthWatchdog(token);
+                SafeLog("codec pipeline active");
+                AppLog.SetBackend("codec pipeline");
                 return;
             }
             catch (global::System.OperationCanceledException)
@@ -342,8 +354,11 @@ public sealed class AndroidAudioPlayer : IAudioPlayer
                 try { codec.Dispose(); } catch { }
                 throw;
             }
-            catch
+            catch (Exception ex)
             {
+                SafeLog("codec pipeline unavailable: " + ex.Message);
+                AppLog.Warn("Backend", "codec pipeline unavailable: " + CodecAudioPipelinePlayer.Describe(ex));
+                AppLog.SetBackend("MediaPlayer fallback");
                 try { codec.Dispose(); } catch { }
                 lock (_sync) { DisposeCodecLocked(); }
             }
@@ -395,6 +410,8 @@ public sealed class AndroidAudioPlayer : IAudioPlayer
                     _loaded = true;
                     _playing = autoPlay;
                     _paused = !autoPlay;
+                    AppLog.SetBackend("MediaPlayer fallback");
+                    AppLog.Info("Backend", "MediaPlayer backend active");
                     prefetchPath = _nextPath;
                 }
 
@@ -402,8 +419,9 @@ public sealed class AndroidAudioPlayer : IAudioPlayer
                 if (!string.IsNullOrWhiteSpace(prefetchPath))
                     TryPrefetchNext(token, prefetchPath);
             }
-            catch
+            catch (Exception ex)
             {
+                AppLog.Error("Backend", "MediaPlayer backend start failed: " + ex.Message);
                 if (!committed)
                 {
                     lock (_sync)
@@ -954,6 +972,8 @@ public sealed class AndroidAudioPlayer : IAudioPlayer
         MediaPlayer? oldToRelease = null;
         MediaPlayer? nextToRelease = null;
         string failMessage = "MediaPlayer 播放失败";
+        int errWhat = (int)(e?.What ?? 0);
+        int errExtra = (int)(e?.Extra ?? 0);
 
         lock (_sync)
         {
@@ -972,8 +992,6 @@ public sealed class AndroidAudioPlayer : IAudioPlayer
                 try { dur = failed.Duration; pos = failed.CurrentPosition; } catch { }
                 bool nearEnd = dur > 0 && pos > 0 && pos >= dur - 1500;
 
-                // 硬错误：码流损坏 / 格式不支持 / 容器不适合渐进播放，属于真实不可播。
-                // 其余（IO、超时、媒体服务死亡、未知）按软错误处理，避免曲目正常播放时误报。
                 bool hardError = e != null
                     && (e.What == MediaError.Malformed
                         || e.What == MediaError.Unsupported
@@ -1014,8 +1032,7 @@ public sealed class AndroidAudioPlayer : IAudioPlayer
                 }
                 else
                 {
-                    // 软错误：曲目已成功加载后收到的误报，静默清理，不弹失败提示。
-                    // 正在播放则按正常完成推进下一首；暂停态不产生任何播放事件。
+
                     DetachCurrentLocked(failed);
                     try { failed.SetNextMediaPlayer(null); } catch { }
                     nextToRelease = _nextMp;
@@ -1034,6 +1051,13 @@ public sealed class AndroidAudioPlayer : IAudioPlayer
                 }
             }
         }
+
+        if (failCurrent)
+            AppLog.Error("MediaPlayer", $"hard error what={errWhat} extra={errExtra}");
+        else if (fireCompleted)
+            AppLog.Info("MediaPlayer", $"near-end completion after error what={errWhat} extra={errExtra}");
+        else
+            AppLog.Warn("MediaPlayer", $"soft error swallowed what={errWhat} extra={errExtra}");
 
         if (oldToRelease != null)
         {

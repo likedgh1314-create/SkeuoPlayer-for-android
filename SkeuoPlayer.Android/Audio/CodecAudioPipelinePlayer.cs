@@ -262,7 +262,7 @@ internal sealed class CodecAudioPipelinePlayer : IAudioPlayer
 
             s.DurationMs = ReadDurationMs(s.SourceFormat);
             s.Loaded = true;
-            s.Playing = false;
+            s.Playing = autoPlay;
             s.Paused = !autoPlay;
             if (!autoPlay) s.PauseGate.Reset();
             s.FormatCallback = onFormat;
@@ -362,6 +362,7 @@ internal sealed class CodecAudioPipelinePlayer : IAudioPlayer
 
     private void DecodeLoop(Session s, CancellationToken ct)
     {
+        string stage = "init";
         try
         {
             bool inputEos = false;
@@ -373,21 +374,26 @@ internal sealed class CodecAudioPipelinePlayer : IAudioPlayer
             {
                 if (!inputEos)
                 {
+                    stage = "dequeue-input";
                     int inputIndex = codec.DequeueInputBuffer(10_000);
                     if (inputIndex >= 0)
                     {
+                        stage = "get-input-buffer";
                         var input = codec.GetInputBuffer(inputIndex);
                         if (input != null)
                         {
                             input.Clear();
-                            int size = extractor.ReadSampleData(input, input.Remaining());
+                            stage = "read-sample";
+                            int size = extractor.ReadSampleData(input, 0);
                             if (size < 0)
                             {
+                                stage = "queue-eos";
                                 codec.QueueInputBuffer(inputIndex, 0, 0, 0, MediaCodecBufferFlags.EndOfStream);
                                 inputEos = true;
                             }
                             else
                             {
+                                stage = "queue-input";
                                 long sampleTime = extractor.SampleTime;
                                 var flags = (MediaCodecBufferFlags)extractor.SampleFlags;
                                 codec.QueueInputBuffer(inputIndex, 0, size, sampleTime, flags);
@@ -397,31 +403,43 @@ internal sealed class CodecAudioPipelinePlayer : IAudioPlayer
                     }
                 }
 
+                stage = "dequeue-output";
                 var info = new MediaCodec.BufferInfo();
                 int status = codec.DequeueOutputBuffer(info, 10_000);
                 var state = (MediaCodecInfoState)status;
                 if (state == MediaCodecInfoState.TryAgainLater) continue;
                 if (state == MediaCodecInfoState.OutputFormatChanged)
                 {
+                    stage = "build-track";
                     BuildTrack(s, codec.OutputFormat);
                     continue;
                 }
                 if (state == MediaCodecInfoState.OutputBuffersChanged) continue;
 
+                stage = "get-output-buffer";
                 var output = codec.GetOutputBuffer(status);
+                byte[]? block = null;
                 if (output != null && info.Size > 0)
                 {
-                    output.Position(info.Offset);
-                    output.Limit(info.Offset + info.Size);
-                    int remaining = output.Remaining();
-                    if (remaining > 0)
+                    output.Clear();
+                    int limit = info.Offset + info.Size;
+                    if (limit > output.Capacity()) limit = output.Capacity();
+                    if (info.Offset < limit)
                     {
-                        var block = new byte[remaining];
-                        output.Get(block, 0, remaining);
-                        EnqueueBlock(s, block, ct);
+                        output.Position(info.Offset);
+                        output.Limit(limit);
+                        int remaining = output.Remaining();
+                        if (remaining > 0)
+                        {
+                            block = new byte[remaining];
+                            output.Get(block!, 0, remaining);
+                        }
                     }
                 }
+                stage = "release-output";
                 codec.ReleaseOutputBuffer(status, false);
+
+                if (block != null) EnqueueBlock(s, block, ct);
 
                 if (info.Flags.HasFlag(MediaCodecBufferFlags.EndOfStream)) outputEos = true;
             }
@@ -432,7 +450,7 @@ internal sealed class CodecAudioPipelinePlayer : IAudioPlayer
         }
         catch (Exception ex)
         {
-            Fail(s, ex.Message);
+            Fail(s, "decode@" + stage + ": " + Describe(ex));
             return;
         }
 
@@ -440,11 +458,63 @@ internal sealed class CodecAudioPipelinePlayer : IAudioPlayer
         try { s.Data.Release(); } catch { }
     }
 
-    private void WriteLoop(Session s, CancellationToken ct)
+    internal static string Describe(Exception ex)
     {
+        var sb = new System.Text.StringBuilder();
+        var e = ex;
+        int depth = 0;
+        while (e != null && depth < 3)
+        {
+            if (depth > 0) sb.Append(" <- ");
+            sb.Append(e.GetType().FullName).Append(": ").Append(e.Message ?? "(no message)");
+            if (e is Java.Lang.Throwable jt)
+            {
+                try
+                {
+                    var cause = jt.Cause;
+                    if (cause != null)
+                        sb.Append(" [cause ").Append(cause.GetType().FullName).Append(": ")
+                          .Append(cause.Message ?? "(no message)").Append(']');
+                }
+                catch { }
+            }
+            e = e.InnerException;
+            depth++;
+        }
         try
         {
-            if (!s.TrackReady.Wait(TimeSpan.FromSeconds(3), ct)) return;
+            string? st = ex.StackTrace;
+            if (!string.IsNullOrEmpty(st))
+            {
+                var lines = st!.Split('\n');
+                int take = Math.Min(lines.Length, 4);
+                sb.Append(" |");
+                for (int i = 0; i < take; i++) sb.Append(' ').Append(lines[i].Trim());
+            }
+        }
+        catch { }
+        return sb.ToString();
+    }
+
+    private void WriteLoop(Session s, CancellationToken ct)
+    {
+        string stage = "wait-track";
+        try
+        {
+            bool trackReady = false;
+            while (!ct.IsCancellationRequested)
+            {
+                try
+                {
+                    if (s.TrackReady.Wait(200, ct)) { trackReady = true; break; }
+                }
+                catch (ObjectDisposedException)
+                {
+                    return;
+                }
+                if (s.Failed) return;
+            }
+            if (!trackReady) return;
 
             long prebufferBytes = Math.Max(BlockBytes, s.SampleRate * s.Channels * s.EncodingBytes / 4);
             var pending = new List<byte[]>();
@@ -453,7 +523,14 @@ internal sealed class CodecAudioPipelinePlayer : IAudioPlayer
 
             while (!ct.IsCancellationRequested)
             {
-                if (!s.PauseGate.Wait(100, ct)) return;
+                bool gateOpen;
+                try { gateOpen = s.PauseGate.Wait(100, ct); }
+                catch (ObjectDisposedException) { return; }
+                if (!gateOpen)
+                {
+                    if (ct.IsCancellationRequested) return;
+                    continue;
+                }
 
                 if (!TryDequeueBlock(s, out var block, ct))
                 {
@@ -470,10 +547,12 @@ internal sealed class CodecAudioPipelinePlayer : IAudioPlayer
                 lock (s.Sync) { track = s.Track; }
                 if (track == null) break;
 
+                stage = "play";
                 track.Play();
                 playing = true;
                 foreach (var buffered in pending)
                 {
+                    stage = "write";
                     WriteBlock(s, track, buffered, ct);
                     if (ct.IsCancellationRequested) return;
                 }
@@ -488,7 +567,7 @@ internal sealed class CodecAudioPipelinePlayer : IAudioPlayer
         }
         catch (Exception ex)
         {
-            Fail(s, ex.Message);
+            Fail(s, "write@" + stage + ": " + Describe(ex));
         }
     }
 
@@ -559,6 +638,9 @@ internal sealed class CodecAudioPipelinePlayer : IAudioPlayer
             s.SampleRate = format.ContainsKey(MediaFormat.KeySampleRate) ? format.GetInteger(MediaFormat.KeySampleRate) : 44100;
             s.Channels = format.ContainsKey(MediaFormat.KeyChannelCount) ? format.GetInteger(MediaFormat.KeyChannelCount) : 2;
 
+            if (s.SampleRate <= 0 || s.Channels <= 0 || s.Channels > 8)
+                throw new InvalidOperationException($"Bad output format rate={s.SampleRate} ch={s.Channels}; fallback to MediaPlayer");
+
             var encoding = Encoding.Pcm16bit;
             if (format.ContainsKey(MediaFormat.KeyPcmEncoding))
                 encoding = (Encoding)format.GetInteger(MediaFormat.KeyPcmEncoding);
@@ -587,13 +669,14 @@ internal sealed class CodecAudioPipelinePlayer : IAudioPlayer
             if (track.State != AudioTrackState.Initialized)
             {
                 try { track.Release(); } catch { }
-                throw new InvalidOperationException("AudioTrack init failed");
+                throw new InvalidOperationException($"AudioTrack init failed (rate={s.SampleRate} ch={s.Channels} enc={encoding} minBuf={minBuffer} buf={safeBuffer})");
             }
 
             s.Track = track;
             s.AudioSessionId = track.AudioSessionId;
             try { track.SetVolume(s.Volume); } catch { }
             s.TrackBuilt = true;
+            AppLog.Info("Codec", $"track built rate={s.SampleRate} ch={s.Channels} enc={encoding} buf={safeBuffer}");
 
             if (!s.FormatReported)
             {
@@ -620,7 +703,7 @@ internal sealed class CodecAudioPipelinePlayer : IAudioPlayer
 
     private static void EnqueueBlock(Session s, byte[] block, CancellationToken ct)
     {
-        if (!s.Slots.Wait(0, ct)) return;
+        s.Slots.Wait(ct);
         s.Queue.Enqueue(block);
         try { s.Data.Release(); } catch { }
     }
@@ -772,7 +855,7 @@ internal sealed class CodecAudioPipelinePlayer : IAudioPlayer
                 {
                     if (gen == _generation) _seeking = false;
                 }
-                try { PlaybackFailed?.Invoke(ex.Message); } catch { }
+                try { PlaybackFailed?.Invoke("seek: " + Describe(ex)); } catch { }
             }
             finally
             {
@@ -809,6 +892,7 @@ internal sealed class CodecAudioPipelinePlayer : IAudioPlayer
         }
         BeginCleanup(s);
         if (!IsCurrent(s)) return;
+        AppLog.Error("Codec", message);
         try { PlaybackFailed?.Invoke(message); } catch { }
     }
 

@@ -8,7 +8,15 @@ namespace SkeuoPlayer.Core.Theme
 {
     public static class I18n
     {
-        public static AppLanguage Current { get; set; } = AppLanguage.ZhCn;
+        public static string CurrentCode { get; set; } = LanguageRegistry.SystemCode;
+
+    public static AppLanguage Current { get; set; } = AppLanguage.ZhCn;
+
+    public static void ApplyCode(string code)
+    {
+        CurrentCode = string.IsNullOrWhiteSpace(code) ? LanguageRegistry.SystemCode : code;
+        Current = LanguageRegistry.FallbackOf(CurrentCode);
+    }
 
         public static string CycleLanguageLabel()
         {
@@ -22,6 +30,7 @@ namespace SkeuoPlayer.Core.Theme
 
         public static string AppTitle()
         {
+            { var __p = LangPack.T(CurrentCode, "AppTitle"); if (__p != null) return __p; }
             switch (Current)
             {
                 case AppLanguage.EnUs: return "Skeuo Player — Walkman";
@@ -32,6 +41,7 @@ namespace SkeuoPlayer.Core.Theme
 
         public static string UnknownArtist()
         {
+            { var __p = LangPack.T(CurrentCode, "UnknownArtist"); if (__p != null) return __p; }
             switch (Current)
             {
                 case AppLanguage.EnUs: return "Unknown Artist";
@@ -42,6 +52,7 @@ namespace SkeuoPlayer.Core.Theme
 
         public static string LanguageTooltip()
         {
+            { var __p = LangPack.T(CurrentCode, "LanguageTooltip"); if (__p != null) return __p; }
             switch (Current)
             {
                 case AppLanguage.EnUs: return "Language: English (Switch)";
@@ -52,6 +63,7 @@ namespace SkeuoPlayer.Core.Theme
 
         public static string OpenFolderTooltip()
         {
+            { var __p = LangPack.T(CurrentCode, "OpenFolderTooltip"); if (__p != null) return __p; }
             switch (Current)
             {
                 case AppLanguage.EnUs: return "Open Music Folder";
@@ -62,6 +74,7 @@ namespace SkeuoPlayer.Core.Theme
 
         public static string PickImageTooltip()
         {
+            { var __p = LangPack.T(CurrentCode, "PickImageTooltip"); if (__p != null) return __p; }
             switch (Current)
             {
                 case AppLanguage.EnUs: return "Extract Theme Color from Image";
@@ -72,6 +85,7 @@ namespace SkeuoPlayer.Core.Theme
 
         public static string AutoColorTooltip()
         {
+            { var __p = LangPack.T(CurrentCode, "AutoColorTooltip"); if (__p != null) return __p; }
             switch (Current)
             {
                 case AppLanguage.EnUs: return "Auto Accent from Cover Art";
@@ -82,6 +96,7 @@ namespace SkeuoPlayer.Core.Theme
 
         public static string ThemeTooltip()
         {
+            { var __p = LangPack.T(CurrentCode, "ThemeTooltip"); if (__p != null) return __p; }
             switch (Current)
             {
                 case AppLanguage.EnUs: return "Toggle Dark / Light Theme";
@@ -92,6 +107,7 @@ namespace SkeuoPlayer.Core.Theme
 
         public static string CassetteModeTooltip()
         {
+            { var __p = LangPack.T(CurrentCode, "CassetteModeTooltip"); if (__p != null) return __p; }
             switch (Current)
             {
                 case AppLanguage.EnUs: return "Cassette Reel Mode";
@@ -128,6 +144,7 @@ namespace SkeuoPlayer.Core.Theme
 
         public static string PlaylistDrawerTooltip()
         {
+            { var __p = LangPack.T(CurrentCode, "PlaylistDrawerTooltip"); if (__p != null) return __p; }
             switch (Current)
             {
                 case AppLanguage.EnUs: return "Toggle Queue Drawer";
@@ -138,6 +155,7 @@ namespace SkeuoPlayer.Core.Theme
 
         public static string DrawerTitle()
         {
+            { var __p = LangPack.T(CurrentCode, "DrawerTitle"); if (__p != null) return __p; }
             switch (Current)
             {
                 case AppLanguage.EnUs: return "PLAYLIST QUEUE";
@@ -167,6 +185,7 @@ namespace SkeuoPlayer.Core.Theme
 
         public static string FavTooltip()
         {
+            { var __p = LangPack.T(CurrentCode, "FavTooltip"); if (__p != null) return __p; }
             switch (Current)
             {
                 case AppLanguage.EnUs: return "Favorite / Unfavorite Track";
@@ -177,6 +196,7 @@ namespace SkeuoPlayer.Core.Theme
 
         public static string VolumeTooltip()
         {
+            { var __p = LangPack.T(CurrentCode, "VolumeTooltip"); if (__p != null) return __p; }
             switch (Current)
             {
                 case AppLanguage.EnUs: return "Volume";
@@ -236,6 +256,7 @@ namespace SkeuoPlayer.Core.Theme
 
         public static string FolderDialogDescription()
         {
+            { var __p = LangPack.T(CurrentCode, "FolderDialogDescription"); if (__p != null) return __p; }
             switch (Current)
             {
                 case AppLanguage.EnUs: return "Select a folder with music files (MP3 / FLAC / WAV / M4A / AAC)";
@@ -246,6 +267,7 @@ namespace SkeuoPlayer.Core.Theme
 
         public static string ScanningStatus()
         {
+            { var __p = LangPack.T(CurrentCode, "ScanningStatus"); if (__p != null) return __p; }
             switch (Current)
             {
                 case AppLanguage.EnUs: return "Scanning folder...";
@@ -276,6 +298,7 @@ namespace SkeuoPlayer.Core.Theme
 
         public static string ScanFailedTitle()
         {
+            { var __p = LangPack.T(CurrentCode, "ScanFailedTitle"); if (__p != null) return __p; }
             switch (Current)
             {
                 case AppLanguage.EnUs: return "Error";
@@ -296,6 +319,7 @@ namespace SkeuoPlayer.Core.Theme
 
         public static string NoSupportedFilesStatus()
         {
+            { var __p = LangPack.T(CurrentCode, "NoSupportedFilesStatus"); if (__p != null) return __p; }
             switch (Current)
             {
                 case AppLanguage.EnUs: return "No supported audio files found";
@@ -306,6 +330,7 @@ namespace SkeuoPlayer.Core.Theme
 
         public static string NoSupportedFilesMsg()
         {
+            { var __p = LangPack.T(CurrentCode, "NoSupportedFilesMsg"); if (__p != null) return __p; }
             switch (Current)
             {
                 case AppLanguage.EnUs: return "No supported audio files found in this folder.";
@@ -316,6 +341,7 @@ namespace SkeuoPlayer.Core.Theme
 
         public static string InfoTitle()
         {
+            { var __p = LangPack.T(CurrentCode, "InfoTitle"); if (__p != null) return __p; }
             switch (Current)
             {
                 case AppLanguage.EnUs: return "Info";
@@ -336,6 +362,7 @@ namespace SkeuoPlayer.Core.Theme
 
         public static string PickImageTitle()
         {
+            { var __p = LangPack.T(CurrentCode, "PickImageTitle"); if (__p != null) return __p; }
             switch (Current)
             {
                 case AppLanguage.EnUs: return "Select an image to extract theme color";
@@ -346,6 +373,7 @@ namespace SkeuoPlayer.Core.Theme
 
         public static string ImageFilter()
         {
+            { var __p = LangPack.T(CurrentCode, "ImageFilter"); if (__p != null) return __p; }
             switch (Current)
             {
                 case AppLanguage.EnUs: return "Images|*.jpg;*.jpeg;*.png;*.bmp;*.gif|All Files|*.*";
@@ -366,6 +394,7 @@ namespace SkeuoPlayer.Core.Theme
 
         public static string EmptyStageHint()
         {
+            { var __p = LangPack.T(CurrentCode, "EmptyStageHint"); if (__p != null) return __p; }
             switch (Current)
             {
                 case AppLanguage.EnUs: return "Click top-left folder to load tracks";
@@ -419,6 +448,7 @@ namespace SkeuoPlayer.Core.Theme
 
         public static string SettingsTitle()
         {
+            { var __p = LangPack.T(CurrentCode, "SettingsTitle"); if (__p != null) return __p; }
             switch (Current)
             {
                 case AppLanguage.EnUs: return "Settings";
@@ -429,6 +459,7 @@ namespace SkeuoPlayer.Core.Theme
 
         public static string SectionLibrary()
         {
+            { var __p = LangPack.T(CurrentCode, "SectionLibrary"); if (__p != null) return __p; }
             switch (Current)
             {
                 case AppLanguage.EnUs: return "Library";
@@ -439,6 +470,7 @@ namespace SkeuoPlayer.Core.Theme
 
         public static string SectionAppearance()
         {
+            { var __p = LangPack.T(CurrentCode, "SectionAppearance"); if (__p != null) return __p; }
             switch (Current)
             {
                 case AppLanguage.EnUs: return "Appearance";
@@ -449,6 +481,7 @@ namespace SkeuoPlayer.Core.Theme
 
         public static string SectionPlayback()
         {
+            { var __p = LangPack.T(CurrentCode, "SectionPlayback"); if (__p != null) return __p; }
             switch (Current)
             {
                 case AppLanguage.EnUs: return "Playback";
@@ -459,6 +492,7 @@ namespace SkeuoPlayer.Core.Theme
 
         public static string SectionAbout()
         {
+            { var __p = LangPack.T(CurrentCode, "SectionAbout"); if (__p != null) return __p; }
             switch (Current)
             {
                 case AppLanguage.EnUs: return "About";
@@ -469,6 +503,7 @@ namespace SkeuoPlayer.Core.Theme
 
         public static string MusicFolder()
         {
+            { var __p = LangPack.T(CurrentCode, "MusicFolder"); if (__p != null) return __p; }
             switch (Current)
             {
                 case AppLanguage.EnUs: return "Music folder";
@@ -479,6 +514,7 @@ namespace SkeuoPlayer.Core.Theme
 
         public static string FolderUnset()
         {
+            { var __p = LangPack.T(CurrentCode, "FolderUnset"); if (__p != null) return __p; }
             switch (Current)
             {
                 case AppLanguage.EnUs: return "Not selected (system media library)";
@@ -489,6 +525,7 @@ namespace SkeuoPlayer.Core.Theme
 
         public static string Pick()
         {
+            { var __p = LangPack.T(CurrentCode, "Pick"); if (__p != null) return __p; }
             switch (Current)
             {
                 case AppLanguage.EnUs: return "Browse";
@@ -499,6 +536,7 @@ namespace SkeuoPlayer.Core.Theme
 
         public static string RescanLibrary()
         {
+            { var __p = LangPack.T(CurrentCode, "RescanLibrary"); if (__p != null) return __p; }
             switch (Current)
             {
                 case AppLanguage.EnUs: return "Rescan library";
@@ -509,6 +547,7 @@ namespace SkeuoPlayer.Core.Theme
 
         public static string RescanShort()
         {
+            { var __p = LangPack.T(CurrentCode, "RescanShort"); if (__p != null) return __p; }
             switch (Current)
             {
                 case AppLanguage.EnUs: return "Scan";
@@ -529,6 +568,7 @@ namespace SkeuoPlayer.Core.Theme
 
         public static string ScanningState()
         {
+            { var __p = LangPack.T(CurrentCode, "ScanningState"); if (__p != null) return __p; }
             switch (Current)
             {
                 case AppLanguage.EnUs: return "Scanning...";
@@ -549,6 +589,7 @@ namespace SkeuoPlayer.Core.Theme
 
         public static string FolderOnlyNeedFolder()
         {
+            { var __p = LangPack.T(CurrentCode, "FolderOnlyNeedFolder"); if (__p != null) return __p; }
             switch (Current)
             {
                 case AppLanguage.EnUs: return "Add and mount a folder before enabling folder-only scan";
@@ -559,6 +600,7 @@ namespace SkeuoPlayer.Core.Theme
 
         public static string GlassToggle()
         {
+            { var __p = LangPack.T(CurrentCode, "GlassToggle"); if (__p != null) return __p; }
             switch (Current)
             {
                 case AppLanguage.EnUs: return "Liquid Glass";
@@ -569,6 +611,7 @@ namespace SkeuoPlayer.Core.Theme
 
         public static string GlassSub()
         {
+            { var __p = LangPack.T(CurrentCode, "GlassSub"); if (__p != null) return __p; }
             switch (Current)
             {
                 case AppLanguage.EnUs: return "Strong soft-focus backdrop + frosted translucent cards";
@@ -577,8 +620,31 @@ namespace SkeuoPlayer.Core.Theme
             }
         }
 
+        public static string WidgetAnimationRow()
+        {
+            { var __p = LangPack.T(CurrentCode, "WidgetAnimationRow"); if (__p != null) return __p; }
+            switch (Current)
+            {
+                case AppLanguage.EnUs: return "Widget animation";
+                case AppLanguage.JaJp: return "ウィジェットアニメーション";
+                default: return "小组件动效";
+            }
+        }
+
+        public static string WidgetAnimationSub()
+        {
+            { var __p = LangPack.T(CurrentCode, "WidgetAnimationSub"); if (__p != null) return __p; }
+            switch (Current)
+            {
+                case AppLanguage.EnUs: return "Animate reel and disc in the home-screen widget while playing";
+                case AppLanguage.JaJp: return "再生中にホーム画面のウィジェットのリールやレコードを動かす";
+                default: return "播放时让桌面小组件的滚轮和唱片保持转动";
+            }
+        }
+
         public static string AutoAccent()
         {
+            { var __p = LangPack.T(CurrentCode, "AutoAccent"); if (__p != null) return __p; }
             switch (Current)
             {
                 case AppLanguage.EnUs: return "Accent from cover";
@@ -589,6 +655,7 @@ namespace SkeuoPlayer.Core.Theme
 
         public static string AutoAccentSub()
         {
+            { var __p = LangPack.T(CurrentCode, "AutoAccentSub"); if (__p != null) return __p; }
             switch (Current)
             {
                 case AppLanguage.EnUs: return "Drive accent color from the cover artwork";
@@ -599,6 +666,7 @@ namespace SkeuoPlayer.Core.Theme
 
         public static string ThemeRow()
         {
+            { var __p = LangPack.T(CurrentCode, "ThemeRow"); if (__p != null) return __p; }
             switch (Current)
             {
                 case AppLanguage.EnUs: return "Theme";
@@ -609,6 +677,7 @@ namespace SkeuoPlayer.Core.Theme
 
         public static string ThemeSystem()
         {
+            { var __p = LangPack.T(CurrentCode, "ThemeSystem"); if (__p != null) return __p; }
             switch (Current)
             {
                 case AppLanguage.EnUs: return "System";
@@ -619,6 +688,7 @@ namespace SkeuoPlayer.Core.Theme
 
         public static string ThemeLight()
         {
+            { var __p = LangPack.T(CurrentCode, "ThemeLight"); if (__p != null) return __p; }
             switch (Current)
             {
                 case AppLanguage.EnUs: return "Light";
@@ -629,6 +699,7 @@ namespace SkeuoPlayer.Core.Theme
 
         public static string ThemeDark()
         {
+            { var __p = LangPack.T(CurrentCode, "ThemeDark"); if (__p != null) return __p; }
             switch (Current)
             {
                 case AppLanguage.EnUs: return "Dark";
@@ -639,6 +710,7 @@ namespace SkeuoPlayer.Core.Theme
 
         public static string PlayModeRow()
         {
+            { var __p = LangPack.T(CurrentCode, "PlayModeRow"); if (__p != null) return __p; }
             switch (Current)
             {
                 case AppLanguage.EnUs: return "Play mode";
@@ -649,6 +721,7 @@ namespace SkeuoPlayer.Core.Theme
 
         public static string ModeRepeatAll()
         {
+            { var __p = LangPack.T(CurrentCode, "ModeRepeatAll"); if (__p != null) return __p; }
             switch (Current)
             {
                 case AppLanguage.EnUs: return "Repeat all";
@@ -659,6 +732,7 @@ namespace SkeuoPlayer.Core.Theme
 
         public static string ModeRepeatOne()
         {
+            { var __p = LangPack.T(CurrentCode, "ModeRepeatOne"); if (__p != null) return __p; }
             switch (Current)
             {
                 case AppLanguage.EnUs: return "Repeat one";
@@ -669,6 +743,7 @@ namespace SkeuoPlayer.Core.Theme
 
         public static string ModeShuffle()
         {
+            { var __p = LangPack.T(CurrentCode, "ModeShuffle"); if (__p != null) return __p; }
             switch (Current)
             {
                 case AppLanguage.EnUs: return "Shuffle";
@@ -679,6 +754,7 @@ namespace SkeuoPlayer.Core.Theme
 
         public static string LanguageRow()
         {
+            { var __p = LangPack.T(CurrentCode, "LanguageRow"); if (__p != null) return __p; }
             switch (Current)
             {
                 case AppLanguage.EnUs: return "Language";
@@ -689,6 +765,7 @@ namespace SkeuoPlayer.Core.Theme
 
         public static string CloseButton()
         {
+            { var __p = LangPack.T(CurrentCode, "CloseButton"); if (__p != null) return __p; }
             switch (Current)
             {
                 case AppLanguage.EnUs: return "Close";
@@ -699,6 +776,7 @@ namespace SkeuoPlayer.Core.Theme
 
         public static string AboutUrlLabel()
         {
+            { var __p = LangPack.T(CurrentCode, "AboutUrlLabel"); if (__p != null) return __p; }
             switch (Current)
             {
                 case AppLanguage.EnUs: return "Project address";
@@ -709,6 +787,7 @@ namespace SkeuoPlayer.Core.Theme
 
         public static string AboutEntry()
         {
+            { var __p = LangPack.T(CurrentCode, "AboutEntry"); if (__p != null) return __p; }
             switch (Current)
             {
                 case AppLanguage.EnUs: return "About this app";
@@ -719,6 +798,7 @@ namespace SkeuoPlayer.Core.Theme
 
         public static string AboutEntrySub()
         {
+            { var __p = LangPack.T(CurrentCode, "AboutEntrySub"); if (__p != null) return __p; }
             switch (Current)
             {
                 case AppLanguage.EnUs: return "Project address, usage, icons, permissions and copyright";
@@ -752,6 +832,7 @@ namespace SkeuoPlayer.Core.Theme
 
         public static string AboutPermissions()
         {
+            { var __p = LangPack.T(CurrentCode, "AboutPermissions"); if (__p != null) return __p; }
             switch (Current)
             {
                 case AppLanguage.EnUs: return "Permissions: read audio files to scan your library; notifications for background playback and media controls; foreground service, wake lock and battery-optimization exemption keep playback running in the background. Required permissions may be updated as development continues.";
@@ -900,6 +981,7 @@ namespace SkeuoPlayer.Core.Theme
 
         public static string AboutCopyright()
         {
+            { var __p = LangPack.T(CurrentCode, "AboutCopyright"); if (__p != null) return __p; }
             switch (Current)
             {
                 case AppLanguage.EnUs: return "Copyright © 小猪TV🐖. This app is open-source software written in pure C#. If you like it, please support me on GitHub.";
@@ -908,8 +990,42 @@ namespace SkeuoPlayer.Core.Theme
             }
         }
 
+        public static string ExportLogsButton()
+        {
+            { var __p = LangPack.T(CurrentCode, "ExportLogsButton"); if (__p != null) return __p; }
+            switch (Current)
+            {
+                case AppLanguage.EnUs: return "Export diagnostic logs";
+                case AppLanguage.JaJp: return "診断ログを書き出す";
+                default: return "导出诊断日志";
+            }
+        }
+
+        public static string LogsExported()
+        {
+            { var __p = LangPack.T(CurrentCode, "LogsExported"); if (__p != null) return __p; }
+            switch (Current)
+            {
+                case AppLanguage.EnUs: return "Logs saved to the selected folder";
+                case AppLanguage.JaJp: return "ログを選択したフォルダに保存しました";
+                default: return "日志已保存到所选文件夹";
+            }
+        }
+
+        public static string LogsExportFailed()
+        {
+            { var __p = LangPack.T(CurrentCode, "LogsExportFailed"); if (__p != null) return __p; }
+            switch (Current)
+            {
+                case AppLanguage.EnUs: return "Failed to save logs";
+                case AppLanguage.JaJp: return "ログの保存に失敗しました";
+                default: return "日志保存失败";
+            }
+        }
+
         public static string LibraryTitleFavorites()
         {
+            { var __p = LangPack.T(CurrentCode, "LibraryTitleFavorites"); if (__p != null) return __p; }
             switch (Current)
             {
                 case AppLanguage.EnUs: return "Favorites";
@@ -920,6 +1036,7 @@ namespace SkeuoPlayer.Core.Theme
 
         public static string LibraryTitleHires()
         {
+            { var __p = LangPack.T(CurrentCode, "LibraryTitleHires"); if (__p != null) return __p; }
             switch (Current)
             {
                 case AppLanguage.EnUs: return "Hi-Res";
@@ -930,6 +1047,7 @@ namespace SkeuoPlayer.Core.Theme
 
         public static string SortLabel()
         {
+            { var __p = LangPack.T(CurrentCode, "SortLabel"); if (__p != null) return __p; }
             switch (Current)
             {
                 case AppLanguage.EnUs: return "Sort";
@@ -942,6 +1060,7 @@ namespace SkeuoPlayer.Core.Theme
 
         public static string SortDuration()
         {
+            { var __p = LangPack.T(CurrentCode, "SortDuration"); if (__p != null) return __p; }
             switch (Current)
             {
                 case AppLanguage.EnUs: return "Duration";
@@ -952,6 +1071,7 @@ namespace SkeuoPlayer.Core.Theme
 
         public static string SortYear()
         {
+            { var __p = LangPack.T(CurrentCode, "SortYear"); if (__p != null) return __p; }
             switch (Current)
             {
                 case AppLanguage.EnUs: return "Year";
@@ -972,6 +1092,7 @@ namespace SkeuoPlayer.Core.Theme
 
         public static string EmptyFavorites()
         {
+            { var __p = LangPack.T(CurrentCode, "EmptyFavorites"); if (__p != null) return __p; }
             switch (Current)
             {
                 case AppLanguage.EnUs: return "No favorite tracks yet\nTap the star on the player to add one";
@@ -982,6 +1103,7 @@ namespace SkeuoPlayer.Core.Theme
 
         public static string EmptyHires()
         {
+            { var __p = LangPack.T(CurrentCode, "EmptyHires"); if (__p != null) return __p; }
             switch (Current)
             {
                 case AppLanguage.EnUs: return "No Hi-Res tracks found\n(lossless files ≥88.2kHz or ≥24bit)";
@@ -992,6 +1114,7 @@ namespace SkeuoPlayer.Core.Theme
 
         public static string NotPlaying()
         {
+            { var __p = LangPack.T(CurrentCode, "NotPlaying"); if (__p != null) return __p; }
             switch (Current)
             {
                 case AppLanguage.EnUs: return "Not playing";
@@ -1002,6 +1125,7 @@ namespace SkeuoPlayer.Core.Theme
 
         public static string NotificationPlaying()
         {
+            { var __p = LangPack.T(CurrentCode, "NotificationPlaying"); if (__p != null) return __p; }
             switch (Current)
             {
                 case AppLanguage.EnUs: return "Playing in background";
@@ -1012,6 +1136,7 @@ namespace SkeuoPlayer.Core.Theme
 
         public static string ActionPrev()
         {
+            { var __p = LangPack.T(CurrentCode, "ActionPrev"); if (__p != null) return __p; }
             switch (Current)
             {
                 case AppLanguage.EnUs: return "Previous";
@@ -1022,6 +1147,7 @@ namespace SkeuoPlayer.Core.Theme
 
         public static string ActionToggle()
         {
+            { var __p = LangPack.T(CurrentCode, "ActionToggle"); if (__p != null) return __p; }
             switch (Current)
             {
                 case AppLanguage.EnUs: return "Play/Pause";
@@ -1032,6 +1158,7 @@ namespace SkeuoPlayer.Core.Theme
 
         public static string ActionNext()
         {
+            { var __p = LangPack.T(CurrentCode, "ActionNext"); if (__p != null) return __p; }
             switch (Current)
             {
                 case AppLanguage.EnUs: return "Next";
@@ -1042,6 +1169,7 @@ namespace SkeuoPlayer.Core.Theme
 
         public static string NotificationChannelName()
         {
+            { var __p = LangPack.T(CurrentCode, "NotificationChannelName"); if (__p != null) return __p; }
             switch (Current)
             {
                 case AppLanguage.EnUs: return "Playback";
@@ -1052,6 +1180,7 @@ namespace SkeuoPlayer.Core.Theme
 
         public static string NotificationChannelDesc()
         {
+            { var __p = LangPack.T(CurrentCode, "NotificationChannelDesc"); if (__p != null) return __p; }
             switch (Current)
             {
                 case AppLanguage.EnUs: return "Keeps playback running in the background";
@@ -1062,6 +1191,7 @@ namespace SkeuoPlayer.Core.Theme
 
         public static string ActionPlay()
         {
+            { var __p = LangPack.T(CurrentCode, "ActionPlay"); if (__p != null) return __p; }
             switch (Current)
             {
                 case AppLanguage.EnUs: return "Play";
@@ -1072,6 +1202,7 @@ namespace SkeuoPlayer.Core.Theme
 
         public static string ActionPause()
         {
+            { var __p = LangPack.T(CurrentCode, "ActionPause"); if (__p != null) return __p; }
             switch (Current)
             {
                 case AppLanguage.EnUs: return "Pause";
@@ -1082,6 +1213,7 @@ namespace SkeuoPlayer.Core.Theme
 
         public static string ActionStop()
         {
+            { var __p = LangPack.T(CurrentCode, "ActionStop"); if (__p != null) return __p; }
             switch (Current)
             {
                 case AppLanguage.EnUs: return "Stop";
@@ -1092,6 +1224,7 @@ namespace SkeuoPlayer.Core.Theme
 
         public static string PlaylistsTitle()
         {
+            { var __p = LangPack.T(CurrentCode, "PlaylistsTitle"); if (__p != null) return __p; }
             switch (Current)
             {
                 case AppLanguage.EnUs: return "Playlists";
@@ -1102,6 +1235,7 @@ namespace SkeuoPlayer.Core.Theme
 
         public static string AlbumsTitle()
         {
+            { var __p = LangPack.T(CurrentCode, "AlbumsTitle"); if (__p != null) return __p; }
             switch (Current)
             {
                 case AppLanguage.EnUs: return "Albums";
@@ -1132,6 +1266,7 @@ namespace SkeuoPlayer.Core.Theme
 
         public static string AddTracks()
         {
+            { var __p = LangPack.T(CurrentCode, "AddTracks"); if (__p != null) return __p; }
             switch (Current)
             {
                 case AppLanguage.EnUs: return "Add tracks";
@@ -1142,6 +1277,7 @@ namespace SkeuoPlayer.Core.Theme
 
         public static string PlaylistNameDuplicate()
         {
+            { var __p = LangPack.T(CurrentCode, "PlaylistNameDuplicate"); if (__p != null) return __p; }
             switch (Current)
             {
                 case AppLanguage.EnUs: return "Playlist name already exists";
@@ -1152,6 +1288,7 @@ namespace SkeuoPlayer.Core.Theme
 
         public static string SortCreated()
         {
+            { var __p = LangPack.T(CurrentCode, "SortCreated"); if (__p != null) return __p; }
             switch (Current)
             {
                 case AppLanguage.EnUs: return "Created";
@@ -1162,6 +1299,7 @@ namespace SkeuoPlayer.Core.Theme
 
         public static string SortTrackCount()
         {
+            { var __p = LangPack.T(CurrentCode, "SortTrackCount"); if (__p != null) return __p; }
             switch (Current)
             {
                 case AppLanguage.EnUs: return "Tracks";
@@ -1172,6 +1310,7 @@ namespace SkeuoPlayer.Core.Theme
 
         public static string NewPlaylist()
         {
+            { var __p = LangPack.T(CurrentCode, "NewPlaylist"); if (__p != null) return __p; }
             switch (Current)
             {
                 case AppLanguage.EnUs: return "New playlist";
@@ -1182,6 +1321,7 @@ namespace SkeuoPlayer.Core.Theme
 
         public static string RenamePlaylist()
         {
+            { var __p = LangPack.T(CurrentCode, "RenamePlaylist"); if (__p != null) return __p; }
             switch (Current)
             {
                 case AppLanguage.EnUs: return "Rename";
@@ -1192,6 +1332,7 @@ namespace SkeuoPlayer.Core.Theme
 
         public static string DeletePlaylist()
         {
+            { var __p = LangPack.T(CurrentCode, "DeletePlaylist"); if (__p != null) return __p; }
             switch (Current)
             {
                 case AppLanguage.EnUs: return "Delete";
@@ -1202,6 +1343,7 @@ namespace SkeuoPlayer.Core.Theme
 
         public static string AddToPlaylist()
         {
+            { var __p = LangPack.T(CurrentCode, "AddToPlaylist"); if (__p != null) return __p; }
             switch (Current)
             {
                 case AppLanguage.EnUs: return "Add to playlist";
@@ -1212,6 +1354,7 @@ namespace SkeuoPlayer.Core.Theme
 
         public static string PlaylistNameHint()
         {
+            { var __p = LangPack.T(CurrentCode, "PlaylistNameHint"); if (__p != null) return __p; }
             switch (Current)
             {
                 case AppLanguage.EnUs: return "Playlist name";
@@ -1222,6 +1365,7 @@ namespace SkeuoPlayer.Core.Theme
 
         public static string EmptyPlaylists()
         {
+            { var __p = LangPack.T(CurrentCode, "EmptyPlaylists"); if (__p != null) return __p; }
             switch (Current)
             {
                 case AppLanguage.EnUs: return "No playlists yet\nCreate one from all music";
@@ -1232,6 +1376,7 @@ namespace SkeuoPlayer.Core.Theme
 
         public static string EmptyPlaylistTracks()
         {
+            { var __p = LangPack.T(CurrentCode, "EmptyPlaylistTracks"); if (__p != null) return __p; }
             switch (Current)
             {
                 case AppLanguage.EnUs: return "No tracks in this playlist\nAdd from all music";
@@ -1242,6 +1387,7 @@ namespace SkeuoPlayer.Core.Theme
 
         public static string EmptyAlbums()
         {
+            { var __p = LangPack.T(CurrentCode, "EmptyAlbums"); if (__p != null) return __p; }
             switch (Current)
             {
                 case AppLanguage.EnUs: return "No albums found";
@@ -1252,6 +1398,7 @@ namespace SkeuoPlayer.Core.Theme
 
         public static string UnknownAlbum()
         {
+            { var __p = LangPack.T(CurrentCode, "UnknownAlbum"); if (__p != null) return __p; }
             switch (Current)
             {
                 case AppLanguage.EnUs: return "Unknown Album";
@@ -1262,6 +1409,7 @@ namespace SkeuoPlayer.Core.Theme
 
         public static string DeletePlaylistConfirm()
         {
+            { var __p = LangPack.T(CurrentCode, "DeletePlaylistConfirm"); if (__p != null) return __p; }
             switch (Current)
             {
                 case AppLanguage.EnUs: return "Delete this playlist?";
@@ -1272,6 +1420,7 @@ namespace SkeuoPlayer.Core.Theme
 
         public static string RemoveFromPlaylist()
         {
+            { var __p = LangPack.T(CurrentCode, "RemoveFromPlaylist"); if (__p != null) return __p; }
             switch (Current)
             {
                 case AppLanguage.EnUs: return "Remove";
@@ -1325,6 +1474,7 @@ namespace SkeuoPlayer.Core.Theme
 
         public static string LibraryTitleAll()
         {
+            { var __p = LangPack.T(CurrentCode, "LibraryTitleAll"); if (__p != null) return __p; }
             switch (Current)
             {
                 case AppLanguage.EnUs: return "All";
@@ -1335,6 +1485,7 @@ namespace SkeuoPlayer.Core.Theme
 
         public static string EmptyAll()
         {
+            { var __p = LangPack.T(CurrentCode, "EmptyAll"); if (__p != null) return __p; }
             switch (Current)
             {
                 case AppLanguage.EnUs: return "No tracks yet\nPick a music folder in Settings";
@@ -1345,6 +1496,7 @@ namespace SkeuoPlayer.Core.Theme
 
         public static string BatteryRow()
         {
+            { var __p = LangPack.T(CurrentCode, "BatteryRow"); if (__p != null) return __p; }
             switch (Current)
             {
                 case AppLanguage.EnUs: return "Background playback";
@@ -1355,6 +1507,7 @@ namespace SkeuoPlayer.Core.Theme
 
         public static string BatterySub()
         {
+            { var __p = LangPack.T(CurrentCode, "BatterySub"); if (__p != null) return __p; }
             switch (Current)
             {
                 case AppLanguage.EnUs: return "Allow the system to keep audio running after the screen locks";
@@ -1365,6 +1518,7 @@ namespace SkeuoPlayer.Core.Theme
 
         public static string BatteryOpen()
         {
+            { var __p = LangPack.T(CurrentCode, "BatteryOpen"); if (__p != null) return __p; }
             switch (Current)
             {
                 case AppLanguage.EnUs: return "Open";
@@ -1375,6 +1529,7 @@ namespace SkeuoPlayer.Core.Theme
 
         public static string SearchHint()
         {
+            { var __p = LangPack.T(CurrentCode, "SearchHint"); if (__p != null) return __p; }
             switch (Current)
             {
                 case AppLanguage.EnUs: return "Search title / artist / album";
@@ -1385,6 +1540,7 @@ namespace SkeuoPlayer.Core.Theme
 
         public static string SearchHistoryLabel()
         {
+            { var __p = LangPack.T(CurrentCode, "SearchHistoryLabel"); if (__p != null) return __p; }
             switch (Current)
             {
                 case AppLanguage.EnUs: return "Recent";
@@ -1395,6 +1551,7 @@ namespace SkeuoPlayer.Core.Theme
 
         public static string SearchClearHistory()
         {
+            { var __p = LangPack.T(CurrentCode, "SearchClearHistory"); if (__p != null) return __p; }
             switch (Current)
             {
                 case AppLanguage.EnUs: return "Clear";
@@ -1405,6 +1562,7 @@ namespace SkeuoPlayer.Core.Theme
 
         public static string SearchNoResult()
         {
+            { var __p = LangPack.T(CurrentCode, "SearchNoResult"); if (__p != null) return __p; }
             switch (Current)
             {
                 case AppLanguage.EnUs: return "No tracks match this search";
@@ -1425,6 +1583,7 @@ namespace SkeuoPlayer.Core.Theme
 
         public static string ModeCycleAction()
         {
+            { var __p = LangPack.T(CurrentCode, "ModeCycleAction"); if (__p != null) return __p; }
             switch (Current)
             {
                 case AppLanguage.EnUs: return "Play mode";
@@ -1445,6 +1604,7 @@ namespace SkeuoPlayer.Core.Theme
 
         public static string FolderOnlyRow()
         {
+            { var __p = LangPack.T(CurrentCode, "FolderOnlyRow"); if (__p != null) return __p; }
             switch (Current)
             {
                 case AppLanguage.EnUs: return "Only mounted folders";
@@ -1455,6 +1615,7 @@ namespace SkeuoPlayer.Core.Theme
 
         public static string FolderOnlySub()
         {
+            { var __p = LangPack.T(CurrentCode, "FolderOnlySub"); if (__p != null) return __p; }
             switch (Current)
             {
                 case AppLanguage.EnUs: return "Skip system media store; scan only the folders below";
@@ -1465,6 +1626,7 @@ namespace SkeuoPlayer.Core.Theme
 
         public static string AddFolder()
         {
+            { var __p = LangPack.T(CurrentCode, "AddFolder"); if (__p != null) return __p; }
             switch (Current)
             {
                 case AppLanguage.EnUs: return "Add folder";
@@ -1475,6 +1637,7 @@ namespace SkeuoPlayer.Core.Theme
 
         public static string RemoveFolder()
         {
+            { var __p = LangPack.T(CurrentCode, "RemoveFolder"); if (__p != null) return __p; }
             switch (Current)
             {
                 case AppLanguage.EnUs: return "Remove";
@@ -1485,6 +1648,7 @@ namespace SkeuoPlayer.Core.Theme
 
         public static string FolderEmpty()
         {
+            { var __p = LangPack.T(CurrentCode, "FolderEmpty"); if (__p != null) return __p; }
             switch (Current)
             {
                 case AppLanguage.EnUs: return "No folders mounted yet";
@@ -1505,6 +1669,7 @@ namespace SkeuoPlayer.Core.Theme
 
         public static string SleepRow()
         {
+            { var __p = LangPack.T(CurrentCode, "SleepRow"); if (__p != null) return __p; }
             switch (Current)
             {
                 case AppLanguage.EnUs: return "Sleep timer";
@@ -1515,6 +1680,7 @@ namespace SkeuoPlayer.Core.Theme
 
         public static string SleepSub()
         {
+            { var __p = LangPack.T(CurrentCode, "SleepSub"); if (__p != null) return __p; }
             switch (Current)
             {
                 case AppLanguage.EnUs: return "Pause playback after the chosen duration";
@@ -1525,6 +1691,7 @@ namespace SkeuoPlayer.Core.Theme
 
         public static string Sleep15()
         {
+            { var __p = LangPack.T(CurrentCode, "Sleep15"); if (__p != null) return __p; }
             switch (Current)
             {
                 case AppLanguage.EnUs: return "15 min";
@@ -1535,6 +1702,7 @@ namespace SkeuoPlayer.Core.Theme
 
         public static string Sleep30()
         {
+            { var __p = LangPack.T(CurrentCode, "Sleep30"); if (__p != null) return __p; }
             switch (Current)
             {
                 case AppLanguage.EnUs: return "30 min";
@@ -1545,6 +1713,7 @@ namespace SkeuoPlayer.Core.Theme
 
         public static string SleepCustom()
         {
+            { var __p = LangPack.T(CurrentCode, "SleepCustom"); if (__p != null) return __p; }
             switch (Current)
             {
                 case AppLanguage.EnUs: return "Custom";
@@ -1555,6 +1724,7 @@ namespace SkeuoPlayer.Core.Theme
 
         public static string SleepOff()
         {
+            { var __p = LangPack.T(CurrentCode, "SleepOff"); if (__p != null) return __p; }
             switch (Current)
             {
                 case AppLanguage.EnUs: return "Off";
@@ -1565,6 +1735,7 @@ namespace SkeuoPlayer.Core.Theme
 
         public static string Cancel()
         {
+            { var __p = LangPack.T(CurrentCode, "Cancel"); if (__p != null) return __p; }
             switch (Current)
             {
                 case AppLanguage.EnUs: return "Cancel";
@@ -1575,6 +1746,7 @@ namespace SkeuoPlayer.Core.Theme
 
         public static string SleepOffState()
         {
+            { var __p = LangPack.T(CurrentCode, "SleepOffState"); if (__p != null) return __p; }
             switch (Current)
             {
                 case AppLanguage.EnUs: return "Off";
@@ -1599,6 +1771,7 @@ namespace SkeuoPlayer.Core.Theme
 
         public static string SleepCustomTitle()
         {
+            { var __p = LangPack.T(CurrentCode, "SleepCustomTitle"); if (__p != null) return __p; }
             switch (Current)
             {
                 case AppLanguage.EnUs: return "Custom minutes";
@@ -1609,6 +1782,7 @@ namespace SkeuoPlayer.Core.Theme
 
         public static string SleepCustomHint()
         {
+            { var __p = LangPack.T(CurrentCode, "SleepCustomHint"); if (__p != null) return __p; }
             switch (Current)
             {
                 case AppLanguage.EnUs: return "1 – 600 minutes";
@@ -1619,6 +1793,7 @@ namespace SkeuoPlayer.Core.Theme
 
         public static string SleepCustomBad()
         {
+            { var __p = LangPack.T(CurrentCode, "SleepCustomBad"); if (__p != null) return __p; }
             switch (Current)
             {
                 case AppLanguage.EnUs: return "Enter a number between 1 and 600";
@@ -1629,6 +1804,7 @@ namespace SkeuoPlayer.Core.Theme
 
         public static string SoundEffectsOption()
         {
+            { var __p = LangPack.T(CurrentCode, "SoundEffectsOption"); if (__p != null) return __p; }
             switch (Current)
             {
                 case AppLanguage.EnUs: return "Sound effects";
@@ -1639,6 +1815,7 @@ namespace SkeuoPlayer.Core.Theme
 
         public static string SoundEffectsSub()
         {
+            { var __p = LangPack.T(CurrentCode, "SoundEffectsSub"); if (__p != null) return __p; }
             switch (Current)
             {
                 case AppLanguage.EnUs: return "Open the system audio effects settings";
@@ -1649,6 +1826,7 @@ namespace SkeuoPlayer.Core.Theme
 
         public static string SoundEffectsUnavailable()
         {
+            { var __p = LangPack.T(CurrentCode, "SoundEffectsUnavailable"); if (__p != null) return __p; }
             switch (Current)
             {
                 case AppLanguage.EnUs: return "Unable to open system sound effects settings";
@@ -1659,6 +1837,7 @@ namespace SkeuoPlayer.Core.Theme
 
         public static string LibraryTitleRecent()
         {
+            { var __p = LangPack.T(CurrentCode, "LibraryTitleRecent"); if (__p != null) return __p; }
             switch (Current)
             {
                 case AppLanguage.EnUs: return "Recent";
@@ -1669,6 +1848,7 @@ namespace SkeuoPlayer.Core.Theme
 
         public static string RecentClear()
         {
+            { var __p = LangPack.T(CurrentCode, "RecentClear"); if (__p != null) return __p; }
             switch (Current)
             {
                 case AppLanguage.EnUs: return "Clear recent";
@@ -1679,6 +1859,7 @@ namespace SkeuoPlayer.Core.Theme
 
         public static string EmptyRecent()
         {
+            { var __p = LangPack.T(CurrentCode, "EmptyRecent"); if (__p != null) return __p; }
             switch (Current)
             {
                 case AppLanguage.EnUs: return "No recent plays yet";
@@ -1689,6 +1870,7 @@ namespace SkeuoPlayer.Core.Theme
 
         public static string EmptyRecentIncognito()
         {
+            { var __p = LangPack.T(CurrentCode, "EmptyRecentIncognito"); if (__p != null) return __p; }
             switch (Current)
             {
                 case AppLanguage.EnUs: return "Incognito mode is on\nListening history is not recorded";
@@ -1699,6 +1881,7 @@ namespace SkeuoPlayer.Core.Theme
 
         public static string SectionListening()
         {
+            { var __p = LangPack.T(CurrentCode, "SectionListening"); if (__p != null) return __p; }
             switch (Current)
             {
                 case AppLanguage.EnUs: return "Listening history";
@@ -1709,6 +1892,7 @@ namespace SkeuoPlayer.Core.Theme
 
         public static string IncognitoRow()
         {
+            { var __p = LangPack.T(CurrentCode, "IncognitoRow"); if (__p != null) return __p; }
             switch (Current)
             {
                 case AppLanguage.EnUs: return "Incognito mode";
@@ -1719,6 +1903,7 @@ namespace SkeuoPlayer.Core.Theme
 
         public static string IncognitoSub()
         {
+            { var __p = LangPack.T(CurrentCode, "IncognitoSub"); if (__p != null) return __p; }
             switch (Current)
             {
                 case AppLanguage.EnUs: return "Do not record recent plays or Guess You Like; clears existing listening history";
@@ -1729,6 +1914,7 @@ namespace SkeuoPlayer.Core.Theme
 
         public static string IncognitoOnToast()
         {
+            { var __p = LangPack.T(CurrentCode, "IncognitoOnToast"); if (__p != null) return __p; }
             switch (Current)
             {
                 case AppLanguage.EnUs: return "Incognito mode on — listening history cleared";
@@ -1739,6 +1925,7 @@ namespace SkeuoPlayer.Core.Theme
 
         public static string RecentLimitRow()
         {
+            { var __p = LangPack.T(CurrentCode, "RecentLimitRow"); if (__p != null) return __p; }
             switch (Current)
             {
                 case AppLanguage.EnUs: return "Recent play limit";
@@ -1749,6 +1936,7 @@ namespace SkeuoPlayer.Core.Theme
 
         public static string GuessLimitRow()
         {
+            { var __p = LangPack.T(CurrentCode, "GuessLimitRow"); if (__p != null) return __p; }
             switch (Current)
             {
                 case AppLanguage.EnUs: return "Guess You Like limit";
@@ -1769,6 +1957,7 @@ namespace SkeuoPlayer.Core.Theme
 
         public static string LimitSetButton()
         {
+            { var __p = LangPack.T(CurrentCode, "LimitSetButton"); if (__p != null) return __p; }
             switch (Current)
             {
                 case AppLanguage.EnUs: return "Set";
@@ -1779,6 +1968,7 @@ namespace SkeuoPlayer.Core.Theme
 
         public static string RecentLimitTitle()
         {
+            { var __p = LangPack.T(CurrentCode, "RecentLimitTitle"); if (__p != null) return __p; }
             switch (Current)
             {
                 case AppLanguage.EnUs: return "Number of recent plays to keep";
@@ -1789,6 +1979,7 @@ namespace SkeuoPlayer.Core.Theme
 
         public static string GuessLimitTitle()
         {
+            { var __p = LangPack.T(CurrentCode, "GuessLimitTitle"); if (__p != null) return __p; }
             switch (Current)
             {
                 case AppLanguage.EnUs: return "Number of Guess You Like tracks to keep";
@@ -1799,6 +1990,7 @@ namespace SkeuoPlayer.Core.Theme
 
         public static string LimitBad()
         {
+            { var __p = LangPack.T(CurrentCode, "LimitBad"); if (__p != null) return __p; }
             switch (Current)
             {
                 case AppLanguage.EnUs: return "Enter an integer greater than 0";
@@ -1809,6 +2001,7 @@ namespace SkeuoPlayer.Core.Theme
 
         public static string GuessYouLike()
         {
+            { var __p = LangPack.T(CurrentCode, "GuessYouLike"); if (__p != null) return __p; }
             switch (Current)
             {
                 case AppLanguage.EnUs: return "Guess You Like";
@@ -1819,6 +2012,7 @@ namespace SkeuoPlayer.Core.Theme
 
         public static string ClearGuess()
         {
+            { var __p = LangPack.T(CurrentCode, "ClearGuess"); if (__p != null) return __p; }
             switch (Current)
             {
                 case AppLanguage.EnUs: return "Clear";
@@ -1829,6 +2023,7 @@ namespace SkeuoPlayer.Core.Theme
 
         public static string ClearGuessConfirm()
         {
+            { var __p = LangPack.T(CurrentCode, "ClearGuessConfirm"); if (__p != null) return __p; }
             switch (Current)
             {
                 case AppLanguage.EnUs: return "Clear Guess You Like? This resets listening time statistics.";
@@ -1839,6 +2034,7 @@ namespace SkeuoPlayer.Core.Theme
 
         public static string EmptyGuessTracks()
         {
+            { var __p = LangPack.T(CurrentCode, "EmptyGuessTracks"); if (__p != null) return __p; }
             switch (Current)
             {
                 case AppLanguage.EnUs: return "No listening time data yet\nPlay some music to build recommendations";
@@ -1847,9 +2043,9 @@ namespace SkeuoPlayer.Core.Theme
             }
         }
 
-
         public static string StoragePermissionTitle()
         {
+            { var __p = LangPack.T(CurrentCode, "StoragePermissionTitle"); if (__p != null) return __p; }
             switch (Current)
             {
                 case AppLanguage.EnUs: return "Storage permission needed";
@@ -1860,6 +2056,7 @@ namespace SkeuoPlayer.Core.Theme
 
         public static string StoragePermissionMessage()
         {
+            { var __p = LangPack.T(CurrentCode, "StoragePermissionMessage"); if (__p != null) return __p; }
             switch (Current)
             {
                 case AppLanguage.EnUs: return "Storage access was not granted, so the local music library cannot be scanned. You can enable it manually on the app details page.";
@@ -1870,6 +2067,7 @@ namespace SkeuoPlayer.Core.Theme
 
         public static string StoragePermissionGoSettings()
         {
+            { var __p = LangPack.T(CurrentCode, "StoragePermissionGoSettings"); if (__p != null) return __p; }
             switch (Current)
             {
                 case AppLanguage.EnUs: return "Open app details";
@@ -1878,9 +2076,9 @@ namespace SkeuoPlayer.Core.Theme
             }
         }
 
-
         public static string HideStatusBarRow()
         {
+            { var __p = LangPack.T(CurrentCode, "HideStatusBarRow"); if (__p != null) return __p; }
             switch (Current)
             {
                 case AppLanguage.EnUs: return "Hide status bar";
@@ -1891,6 +2089,7 @@ namespace SkeuoPlayer.Core.Theme
 
         public static string HideStatusBarSub()
         {
+            { var __p = LangPack.T(CurrentCode, "HideStatusBarSub"); if (__p != null) return __p; }
             switch (Current)
             {
                 case AppLanguage.EnUs: return "Full-screen display with the system status bar hidden";
@@ -1901,6 +2100,7 @@ namespace SkeuoPlayer.Core.Theme
 
         public static string FontRow()
         {
+            { var __p = LangPack.T(CurrentCode, "FontRow"); if (__p != null) return __p; }
             switch (Current)
             {
                 case AppLanguage.EnUs: return "Custom font";
@@ -1911,6 +2111,7 @@ namespace SkeuoPlayer.Core.Theme
 
         public static string FontCurrentSystem()
         {
+            { var __p = LangPack.T(CurrentCode, "FontCurrentSystem"); if (__p != null) return __p; }
             switch (Current)
             {
                 case AppLanguage.EnUs: return "Current: System default";
@@ -1931,6 +2132,7 @@ namespace SkeuoPlayer.Core.Theme
 
         public static string FontPick()
         {
+            { var __p = LangPack.T(CurrentCode, "FontPick"); if (__p != null) return __p; }
             switch (Current)
             {
                 case AppLanguage.EnUs: return "Choose font";
@@ -1941,6 +2143,7 @@ namespace SkeuoPlayer.Core.Theme
 
         public static string FontReset()
         {
+            { var __p = LangPack.T(CurrentCode, "FontReset"); if (__p != null) return __p; }
             switch (Current)
             {
                 case AppLanguage.EnUs: return "Reset to system font";
@@ -1951,6 +2154,7 @@ namespace SkeuoPlayer.Core.Theme
 
         public static string FontInvalid()
         {
+            { var __p = LangPack.T(CurrentCode, "FontInvalid"); if (__p != null) return __p; }
             switch (Current)
             {
                 case AppLanguage.EnUs: return "Invalid or unreadable font file";
@@ -1961,6 +2165,7 @@ namespace SkeuoPlayer.Core.Theme
 
         public static string FontTooLarge()
         {
+            { var __p = LangPack.T(CurrentCode, "FontTooLarge"); if (__p != null) return __p; }
             switch (Current)
             {
                 case AppLanguage.EnUs: return "Font file is too large";
@@ -1971,6 +2176,7 @@ namespace SkeuoPlayer.Core.Theme
 
         public static string FontPickFailed()
         {
+            { var __p = LangPack.T(CurrentCode, "FontPickFailed"); if (__p != null) return __p; }
             switch (Current)
             {
                 case AppLanguage.EnUs: return "Unable to open file picker";
@@ -1981,6 +2187,7 @@ namespace SkeuoPlayer.Core.Theme
 
         public static string FontApplied()
         {
+            { var __p = LangPack.T(CurrentCode, "FontApplied"); if (__p != null) return __p; }
             switch (Current)
             {
                 case AppLanguage.EnUs: return "Font applied";
@@ -1991,6 +2198,7 @@ namespace SkeuoPlayer.Core.Theme
 
         public static string FontResetDone()
         {
+            { var __p = LangPack.T(CurrentCode, "FontResetDone"); if (__p != null) return __p; }
             switch (Current)
             {
                 case AppLanguage.EnUs: return "System font restored";
@@ -2001,6 +2209,7 @@ namespace SkeuoPlayer.Core.Theme
 
         public static string ExportPlaylist()
         {
+            { var __p = LangPack.T(CurrentCode, "ExportPlaylist"); if (__p != null) return __p; }
             switch (Current)
             {
                 case AppLanguage.EnUs: return "Export";
@@ -2011,6 +2220,7 @@ namespace SkeuoPlayer.Core.Theme
 
         public static string ImportPlaylist()
         {
+            { var __p = LangPack.T(CurrentCode, "ImportPlaylist"); if (__p != null) return __p; }
             switch (Current)
             {
                 case AppLanguage.EnUs: return "Import";
@@ -2021,6 +2231,7 @@ namespace SkeuoPlayer.Core.Theme
 
         public static string PlaylistExported()
         {
+            { var __p = LangPack.T(CurrentCode, "PlaylistExported"); if (__p != null) return __p; }
             switch (Current)
             {
                 case AppLanguage.EnUs: return "Playlist exported";
@@ -2031,6 +2242,7 @@ namespace SkeuoPlayer.Core.Theme
 
         public static string PlaylistExportFailed()
         {
+            { var __p = LangPack.T(CurrentCode, "PlaylistExportFailed"); if (__p != null) return __p; }
             switch (Current)
             {
                 case AppLanguage.EnUs: return "Export failed";
@@ -2041,6 +2253,7 @@ namespace SkeuoPlayer.Core.Theme
 
         public static string PlaylistImportResultTitle()
         {
+            { var __p = LangPack.T(CurrentCode, "PlaylistImportResultTitle"); if (__p != null) return __p; }
             switch (Current)
             {
                 case AppLanguage.EnUs: return "Import result";
@@ -2051,6 +2264,7 @@ namespace SkeuoPlayer.Core.Theme
 
         public static string PlaylistImportFormatError()
         {
+            { var __p = LangPack.T(CurrentCode, "PlaylistImportFormatError"); if (__p != null) return __p; }
             switch (Current)
             {
                 case AppLanguage.EnUs: return "Invalid file format: not a Skeuo playlist";
@@ -2061,6 +2275,7 @@ namespace SkeuoPlayer.Core.Theme
 
         public static string PlaylistImportTooLarge()
         {
+            { var __p = LangPack.T(CurrentCode, "PlaylistImportTooLarge"); if (__p != null) return __p; }
             switch (Current)
             {
                 case AppLanguage.EnUs: return "Playlist file is too large";
@@ -2071,6 +2286,7 @@ namespace SkeuoPlayer.Core.Theme
 
         public static string PlaylistImportFailed()
         {
+            { var __p = LangPack.T(CurrentCode, "PlaylistImportFailed"); if (__p != null) return __p; }
             switch (Current)
             {
                 case AppLanguage.EnUs: return "Import failed";
@@ -2081,6 +2297,7 @@ namespace SkeuoPlayer.Core.Theme
 
         public static string PlaylistImportVerified()
         {
+            { var __p = LangPack.T(CurrentCode, "PlaylistImportVerified"); if (__p != null) return __p; }
             switch (Current)
             {
                 case AppLanguage.EnUs: return "Verified: file content is unchanged";
@@ -2091,6 +2308,7 @@ namespace SkeuoPlayer.Core.Theme
 
         public static string PlaylistImportChanged()
         {
+            { var __p = LangPack.T(CurrentCode, "PlaylistImportChanged"); if (__p != null) return __p; }
             switch (Current)
             {
                 case AppLanguage.EnUs: return "Content changed: rows were filtered against the local library";
@@ -2111,6 +2329,7 @@ namespace SkeuoPlayer.Core.Theme
 
         public static string PlaylistImportNoTracks()
         {
+            { var __p = LangPack.T(CurrentCode, "PlaylistImportNoTracks"); if (__p != null) return __p; }
             switch (Current)
             {
                 case AppLanguage.EnUs: return "No tracks matched the local library; no playlist was created";
@@ -2131,6 +2350,7 @@ namespace SkeuoPlayer.Core.Theme
 
         public static string ImportedPlaylistDefaultName()
         {
+            { var __p = LangPack.T(CurrentCode, "ImportedPlaylistDefaultName"); if (__p != null) return __p; }
             switch (Current)
             {
                 case AppLanguage.EnUs: return "Imported Playlist";
@@ -2141,6 +2361,7 @@ namespace SkeuoPlayer.Core.Theme
 
         public static string GestureSwitchRow()
         {
+            { var __p = LangPack.T(CurrentCode, "GestureSwitchRow"); if (__p != null) return __p; }
             switch (Current)
             {
                 case AppLanguage.EnUs: return "Swipe actions";
@@ -2151,6 +2372,7 @@ namespace SkeuoPlayer.Core.Theme
 
         public static string GestureSwitchSub()
         {
+            { var __p = LangPack.T(CurrentCode, "GestureSwitchSub"); if (__p != null) return __p; }
             switch (Current)
             {
                 case AppLanguage.EnUs: return "Swipe on the player stage to run the action bound to that direction; all directions are unbound by default";
@@ -2161,6 +2383,7 @@ namespace SkeuoPlayer.Core.Theme
 
         public static string GestureUp()
         {
+            { var __p = LangPack.T(CurrentCode, "GestureUp"); if (__p != null) return __p; }
             switch (Current)
             {
                 case AppLanguage.EnUs: return "Swipe up";
@@ -2171,6 +2394,7 @@ namespace SkeuoPlayer.Core.Theme
 
         public static string GestureDown()
         {
+            { var __p = LangPack.T(CurrentCode, "GestureDown"); if (__p != null) return __p; }
             switch (Current)
             {
                 case AppLanguage.EnUs: return "Swipe down";
@@ -2181,6 +2405,7 @@ namespace SkeuoPlayer.Core.Theme
 
         public static string GestureLeft()
         {
+            { var __p = LangPack.T(CurrentCode, "GestureLeft"); if (__p != null) return __p; }
             switch (Current)
             {
                 case AppLanguage.EnUs: return "Swipe left";
@@ -2191,6 +2416,7 @@ namespace SkeuoPlayer.Core.Theme
 
         public static string GestureRight()
         {
+            { var __p = LangPack.T(CurrentCode, "GestureRight"); if (__p != null) return __p; }
             switch (Current)
             {
                 case AppLanguage.EnUs: return "Swipe right";
@@ -2201,6 +2427,7 @@ namespace SkeuoPlayer.Core.Theme
 
         public static string GestureActionTitle()
         {
+            { var __p = LangPack.T(CurrentCode, "GestureActionTitle"); if (__p != null) return __p; }
             switch (Current)
             {
                 case AppLanguage.EnUs: return "Swipe action";
@@ -2211,6 +2438,7 @@ namespace SkeuoPlayer.Core.Theme
 
         public static string GestureActionNone()
         {
+            { var __p = LangPack.T(CurrentCode, "GestureActionNone"); if (__p != null) return __p; }
             switch (Current)
             {
                 case AppLanguage.EnUs: return "Unbound";
@@ -2221,6 +2449,7 @@ namespace SkeuoPlayer.Core.Theme
 
         public static string GestureActionPrevious()
         {
+            { var __p = LangPack.T(CurrentCode, "GestureActionPrevious"); if (__p != null) return __p; }
             switch (Current)
             {
                 case AppLanguage.EnUs: return "Previous track";
@@ -2231,6 +2460,7 @@ namespace SkeuoPlayer.Core.Theme
 
         public static string GestureActionNext()
         {
+            { var __p = LangPack.T(CurrentCode, "GestureActionNext"); if (__p != null) return __p; }
             switch (Current)
             {
                 case AppLanguage.EnUs: return "Next track";
@@ -2241,6 +2471,7 @@ namespace SkeuoPlayer.Core.Theme
 
         public static string GestureActionTogglePlay()
         {
+            { var __p = LangPack.T(CurrentCode, "GestureActionTogglePlay"); if (__p != null) return __p; }
             switch (Current)
             {
                 case AppLanguage.EnUs: return "Pause / Resume";
@@ -2251,6 +2482,7 @@ namespace SkeuoPlayer.Core.Theme
 
         public static string GestureActionOpenLibrary()
         {
+            { var __p = LangPack.T(CurrentCode, "GestureActionOpenLibrary"); if (__p != null) return __p; }
             switch (Current)
             {
                 case AppLanguage.EnUs: return "Open all music";
@@ -2261,6 +2493,7 @@ namespace SkeuoPlayer.Core.Theme
 
         public static string GestureActionOpenPlaylists()
         {
+            { var __p = LangPack.T(CurrentCode, "GestureActionOpenPlaylists"); if (__p != null) return __p; }
             switch (Current)
             {
                 case AppLanguage.EnUs: return "Open playlists";
@@ -2271,6 +2504,7 @@ namespace SkeuoPlayer.Core.Theme
 
         public static string GestureActionOpenAlbums()
         {
+            { var __p = LangPack.T(CurrentCode, "GestureActionOpenAlbums"); if (__p != null) return __p; }
             switch (Current)
             {
                 case AppLanguage.EnUs: return "Open albums";
@@ -2281,6 +2515,7 @@ namespace SkeuoPlayer.Core.Theme
 
         public static string GestureActionOpenSettings()
         {
+            { var __p = LangPack.T(CurrentCode, "GestureActionOpenSettings"); if (__p != null) return __p; }
             switch (Current)
             {
                 case AppLanguage.EnUs: return "Open settings";

@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+  <string name="widget_name_normal">Skeuo 播放器</string>
+  <string name="widget_name_cassette">Skeuo 磁帶</string>
+  <string name="widget_name_cd">Skeuo CD</string>
+  <string name="widget_name_vinyl">Skeuo 黑膠</string>
+</resources>

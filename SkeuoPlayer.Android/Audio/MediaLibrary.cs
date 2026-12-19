@@ -138,6 +138,23 @@ internal static class MediaLibrary
         return false;
     }
 
+    private static ICursor? QueryAudio(ContentResolver resolver, string[] projection)
+    {
+        ICursor? cursor = null;
+        try
+        {
+            cursor = resolver.Query(MediaStore.Audio.Media.ExternalContentUri!, projection,
+                "is_music=1", null, null);
+        }
+        catch { }
+        if (cursor == null)
+        {
+            try { cursor = resolver.Query(MediaStore.Audio.Media.ExternalContentUri!, projection, null, null, null); }
+            catch { }
+        }
+        return cursor;
+    }
+
     public static List<TrackInfo> ScanMediaStore(Context ctx)
     {
         var list = new List<TrackInfo>();
@@ -147,19 +164,26 @@ internal static class MediaLibrary
         var projectionList = new List<string>
         {
             ColId, ColData, ColTitle, ColArtist, ColAlbum, ColAlbumId, ColDisplayName, ColMime,
-            ColDuration, ColYear, ColSize, ColIsRingtone, ColTrackNumber, ColDiscNumber
+            ColDuration, ColYear, ColSize, ColIsRingtone, ColTrackNumber
         };
-        if (Build.VERSION.SdkInt >= BuildVersionCodes.Q) projectionList.Add(ColRelativePath);
+        if (Build.VERSION.SdkInt >= BuildVersionCodes.Q)
+        {
+            projectionList.Add(ColDiscNumber);
+            projectionList.Add(ColRelativePath);
+        }
         if (Build.VERSION.SdkInt >= BuildVersionCodes.R) projectionList.Add(ColBitrate);
         string[] projection = projectionList.ToArray();
+        string[] coreProjection =
+        {
+            ColId, ColData, ColTitle, ColArtist, ColAlbum, ColAlbumId, ColDisplayName, ColMime,
+            ColDuration, ColYear, ColSize, ColIsRingtone, ColTrackNumber
+        };
         ICursor? cursor = null;
         try
         {
-
-            cursor = resolver.Query(MediaStore.Audio.Media.ExternalContentUri!, projection,
-                "is_music=1", null, null);
-            if (cursor == null)
-                cursor = resolver.Query(MediaStore.Audio.Media.ExternalContentUri!, projection, null, null, null);
+            cursor = QueryAudio(resolver, projection);
+            if (cursor == null && projection.Length != coreProjection.Length)
+                cursor = QueryAudio(resolver, coreProjection);
             if (cursor == null) return list;
 
             int iId = cursor.GetColumnIndex(ColId);

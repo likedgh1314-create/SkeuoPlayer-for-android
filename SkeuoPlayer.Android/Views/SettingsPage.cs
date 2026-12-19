@@ -63,6 +63,7 @@ public sealed class SettingsPage : FrameLayout
     private readonly GlassToggle _glassToggle;
     private readonly GlassToggle _statusBarToggle;
     private readonly GlassToggle _accentToggle;
+    private readonly GlassToggle _widgetAnimationToggle;
     private readonly GlassToggle _folderOnlyToggle;
     private readonly GlassToggle _incognitoToggle;
     private readonly GlassToggle _gestureToggle;
@@ -85,7 +86,6 @@ public sealed class SettingsPage : FrameLayout
     private readonly List<TextItem> _texts = new List<TextItem>();
     private readonly List<ChipRef> _chips = new List<ChipRef>();
     private readonly List<TextView> _themeChips = new List<TextView>();
-    private readonly List<TextView> _langChips = new List<TextView>();
     private readonly List<Action> _chipLabelUpdaters = new List<Action>();
 
     private readonly List<(TextView View, Func<string> Text)> _labels = new List<(TextView, Func<string>)>();
@@ -244,6 +244,21 @@ public sealed class SettingsPage : FrameLayout
 
         AddDivider(lookCard);
 
+        _widgetAnimationToggle = new GlassToggle(context);
+        var widgetAnimLabels = AddSwitchRow(lookCard, I18n.WidgetAnimationRow(), I18n.WidgetAnimationSub(), _widgetAnimationToggle);
+        _labels.Add((widgetAnimLabels.Title, I18n.WidgetAnimationRow));
+        _labels.Add((widgetAnimLabels.Sub, I18n.WidgetAnimationSub));
+        _widgetAnimationToggle.CheckedChanged += on =>
+        {
+            if (_syncing || _settings == null) return;
+            _settings.WidgetAnimationEnabled = on;
+            Persist();
+            Widgets.StageWidgets.RequestUpdate(150);
+            SettingsChanged?.Invoke();
+        };
+
+        AddDivider(lookCard);
+
         AddChipRow(lookCard, I18n.ThemeRow, () => new[] { I18n.ThemeSystem(), I18n.ThemeLight(), I18n.ThemeDark() },
             i =>
             {
@@ -264,29 +279,6 @@ public sealed class SettingsPage : FrameLayout
                 RefreshChips();
                 SettingsChanged?.Invoke();
             }, _themeChips);
-
-        AddDivider(lookCard);
-
-        AddChipRow(lookCard, I18n.LanguageRow, () => new[] { "中文", "English", "日本語" },
-            i =>
-            {
-                var cur = _settings?.Language ?? AppLanguage.ZhCn;
-                return i == 0 ? cur == AppLanguage.ZhCn
-                     : i == 1 ? cur == AppLanguage.EnUs
-                     : cur == AppLanguage.JaJp;
-            },
-            i =>
-            {
-                if (_settings == null) return;
-                _settings.Language = i == 1 ? AppLanguage.EnUs
-                                   : i == 2 ? AppLanguage.JaJp
-                                   : AppLanguage.ZhCn;
-                Persist();
-                I18n.Current = _settings.Language;
-                RefreshChips();
-                Relocalize();
-                SettingsChanged?.Invoke();
-            }, _langChips);
 
         AddDivider(lookCard);
 
@@ -347,10 +339,10 @@ public sealed class SettingsPage : FrameLayout
         var fxCol = Column(fxRow);
         Track(NewTextIn(fxCol, I18n.SoundEffectsOption(), 15f, TextRole.Primary), I18n.SoundEffectsOption);
         Track(NewTextIn(fxCol, I18n.SoundEffectsSub(), 11.5f, TextRole.Muted, topGap: 3), I18n.SoundEffectsSub);
-        var fxBtn = NewChipButton(I18n.SoundEffectsOption());
-        _labels.Add((fxBtn, I18n.SoundEffectsOption));
+        var fxBtn = NewChipButton(I18n.BatteryOpen());
+        _labels.Add((fxBtn, I18n.BatteryOpen));
         fxBtn.Click += (_, _) => SoundEffectsRequested?.Invoke();
-        var fxLp = new LinearLayout.LayoutParams(Dp(88), Dp(32));
+        var fxLp = new LinearLayout.LayoutParams(Dp(64), Dp(32));
         fxLp.LeftMargin = Dp(12);
         fxRow.AddView(fxBtn, fxLp);
 
@@ -496,6 +488,7 @@ public sealed class SettingsPage : FrameLayout
             _glassToggle.SetCheckedSilently(settings.GlassEnabled);
             _statusBarToggle.SetCheckedSilently(settings.HideStatusBar);
             _accentToggle.SetCheckedSilently(settings.AutoCoverAccent);
+            _widgetAnimationToggle.SetCheckedSilently(settings.WidgetAnimationEnabled);
             _folderOnlyToggle.SetCheckedSilently(settings.FolderModeOnly);
             _incognitoToggle.SetCheckedSilently(settings.Incognito);
             _gestureToggle.SetCheckedSilently(settings.GestureSwitchEnabled);
@@ -605,30 +598,20 @@ public sealed class SettingsPage : FrameLayout
         foreach (var dv in _dividers)
             dv.SetBackgroundColor(dividerColor);
 
-        _glassToggle.OnColor = colAccent;
-        _glassToggle.OffColor = Color.Argb(dark ? 92 : 60, colMuted.R, colMuted.G, colMuted.B);
-        _glassToggle.RimColor = dark ? Color.Argb(66, 255, 255, 255) : Color.Argb(42, 0, 0, 0);
-        _glassToggle.Invalidate();
-
-        _statusBarToggle.OnColor = colAccent;
-        _statusBarToggle.OffColor = _glassToggle.OffColor;
-        _statusBarToggle.RimColor = _glassToggle.RimColor;
-        _statusBarToggle.Invalidate();
-
-        _accentToggle.OnColor = colAccent;
-        _accentToggle.OffColor = _glassToggle.OffColor;
-        _accentToggle.RimColor = _glassToggle.RimColor;
-        _accentToggle.Invalidate();
-
-        _folderOnlyToggle.OnColor = colAccent;
-        _folderOnlyToggle.OffColor = _glassToggle.OffColor;
-        _folderOnlyToggle.RimColor = _glassToggle.RimColor;
-        _folderOnlyToggle.Invalidate();
-
-        _incognitoToggle.OnColor = colAccent;
-        _incognitoToggle.OffColor = _glassToggle.OffColor;
-        _incognitoToggle.RimColor = _glassToggle.RimColor;
-        _incognitoToggle.Invalidate();
+        Color offColor = Color.Argb(dark ? 92 : 60, colMuted.R, colMuted.G, colMuted.B);
+        Color rimColor = dark ? Color.Argb(66, 255, 255, 255) : Color.Argb(42, 0, 0, 0);
+        GlassToggle[] allToggles =
+        {
+            _glassToggle, _statusBarToggle, _accentToggle, _widgetAnimationToggle,
+            _folderOnlyToggle, _incognitoToggle, _gestureToggle
+        };
+        foreach (var toggle in allToggles)
+        {
+            toggle.OnColor = colAccent;
+            toggle.OffColor = offColor;
+            toggle.RimColor = rimColor;
+            toggle.Invalidate();
+        }
 
         RefreshChips();
     }
@@ -1050,7 +1033,6 @@ public sealed class SettingsPage : FrameLayout
     {
         if (_fontStatus != null) _fontStatus.Text = CurrentFontLabel();
     }
-
 
     private void AddGestureBindingRow(LinearLayout card, Func<string> direction,
         Func<PlayerGestureAction> getAction, Action<PlayerGestureAction> setAction)

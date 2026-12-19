@@ -773,7 +773,6 @@ public sealed class LibraryPage : FrameLayout
     private int Dp(float dp) =>
         (int)TypedValue.ApplyDimension(ComplexUnitType.Dip, dp, Resources!.DisplayMetrics);
 
-
     private static string FormatClock(long ms)
     {
         if (ms < 0) ms = 0;

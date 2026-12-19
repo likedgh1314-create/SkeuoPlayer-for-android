@@ -85,6 +85,34 @@ public class StageView : View
         set { _progressFraction = value; WakeTimer(); }
     }
 
+    public float DiscAngle
+    {
+        get => _discAngle;
+        set => _discAngle = NormalizeAngle(value);
+    }
+
+    public float ReelAngle
+    {
+        get => _reelAngle;
+        set => _reelAngle = NormalizeAngle(value);
+    }
+
+    public float ArmCurrent
+    {
+        get => _armCurrent;
+        set => _armCurrent = Math.Max(0f, Math.Min(1f, value));
+    }
+
+    public long CurrentPositionMs { get; set; }
+
+    public long TotalDurationMs { get; set; }
+
+    private static float NormalizeAngle(float angle)
+    {
+        angle %= 360f;
+        return angle < 0f ? angle + 360f : angle;
+    }
+
     private struct CassetteStyle
     {
         public Color ShellTop;
@@ -667,8 +695,8 @@ public class StageView : View
         _rimPaint.StrokeWidth = 1.2f;
         canvas.DrawRoundRect(lcd, 4f, 4f, _rimPaint);
 
-        long cur = Controller?.GetCurrentPositionMs() ?? 0;
-        long total = Controller?.TotalDurationMs ?? 0;
+        long cur = Controller?.GetCurrentPositionMs() ?? CurrentPositionMs;
+        long total = Controller?.TotalDurationMs ?? TotalDurationMs;
         DrawLedClock(canvas, lcd, cur, total, skin.LedOn);
 
         _subPaint.TextAlign = Paint.Align.Center;

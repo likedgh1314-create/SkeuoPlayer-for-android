@@ -4,6 +4,7 @@ using System.Globalization;
 using System.IO;
 using System.Text;
 using SkeuoPlayer.Core.AudioEffect;
+using SkeuoPlayer.Core.Theme;
 
 namespace SkeuoPlayer.Core.Model;
 
@@ -22,7 +23,7 @@ public sealed class AppSettings
     public AudioEffectMode EffectMode { get; set; } = AudioEffectMode.None;
     public string LastFolder { get; set; } = string.Empty;
     public bool FolderModeOnly { get; set; } = false;
-    public AppLanguage Language { get; set; } = AppLanguage.ZhCn;
+    public string Language { get; set; } = LanguageRegistry.SystemCode;
     public string LastTrackPath { get; set; } = string.Empty;
     public long LastPositionMs { get; set; }
     public bool LastWasPlaying { get; set; }
@@ -37,6 +38,8 @@ public sealed class AppSettings
     public bool HideStatusBar { get; set; } = false;
 
     public bool Incognito { get; set; } = false;
+
+    public bool WidgetAnimationEnabled { get; set; } = true;
 
     public int RecentLimit { get; set; } = 100;
 
@@ -179,7 +182,15 @@ public sealed class AppSettings
                             if (bool.TryParse(val, out bool fmo)) s.FolderModeOnly = fmo;
                             break;
                         case "Language":
-                            if (Enum.TryParse(val, true, out AppLanguage lang)) s.Language = lang;
+                            var savedLang = string.IsNullOrWhiteSpace(val) ? LanguageRegistry.SystemCode : val;
+                            savedLang = savedLang switch
+                            {
+                                "ZhCn" => "zh-CN",
+                                "EnUs" => "en",
+                                "JaJp" => "ja",
+                                _ => savedLang
+                            };
+                            s.Language = savedLang;
                             break;
                         case "LastTrack":
                             s.LastTrackPath = val;
@@ -199,6 +210,9 @@ public sealed class AppSettings
                             break;
                         case "Incognito":
                             if (bool.TryParse(val, out bool incognito)) s.Incognito = incognito;
+                            break;
+                        case "WidgetAnimationEnabled":
+                            if (bool.TryParse(val, out bool widgetAnim)) s.WidgetAnimationEnabled = widgetAnim;
                             break;
                         case "RecentLimit":
                             if (int.TryParse(val, NumberStyles.Integer, CultureInfo.InvariantCulture, out int rl) && rl > 0)
@@ -280,13 +294,14 @@ public sealed class AppSettings
                 sb.Append("EffectMode=").Append(EffectMode.ToString()).Append('\n');
                 sb.Append("LastFolder=").Append(LastFolder ?? string.Empty).Append('\n');
                 sb.Append("FolderModeOnly=").Append(FolderModeOnly ? "true" : "false").Append('\n');
-                sb.Append("Language=").Append(Language.ToString()).Append('\n');
+                sb.Append("Language=").Append(Language).Append('\n');
                 sb.Append("LastTrack=").Append(LastTrackPath ?? string.Empty).Append('\n');
                 sb.Append("LastPositionMs=").Append(LastPositionMs.ToString(CultureInfo.InvariantCulture)).Append('\n');
                 sb.Append("LastPlaying=").Append(LastWasPlaying ? "true" : "false").Append('\n');
                 sb.Append("AboutSeen=").Append(AboutSeen ? "true" : "false").Append('\n');
                 sb.Append("HideStatusBar=").Append(HideStatusBar ? "true" : "false").Append('\n');
                 sb.Append("Incognito=").Append(Incognito ? "true" : "false").Append('\n');
+                sb.Append("WidgetAnimationEnabled=").Append(WidgetAnimationEnabled ? "true" : "false").Append('\n');
                 sb.Append("RecentLimit=").Append(Math.Max(MinListLimit, Math.Min(MaxListLimit, RecentLimit)).ToString(CultureInfo.InvariantCulture)).Append('\n');
                 sb.Append("GuessLimit=").Append(Math.Max(MinListLimit, Math.Min(MaxListLimit, GuessLimit)).ToString(CultureInfo.InvariantCulture)).Append('\n');
                 sb.Append("CustomFontPath=").Append((CustomFontPath ?? string.Empty).Replace('\n', ' ').Replace('\r', ' ')).Append('\n');

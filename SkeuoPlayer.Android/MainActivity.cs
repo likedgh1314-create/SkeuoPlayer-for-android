@@ -42,6 +42,7 @@ public class MainActivity : Activity
     private const int ReqPickFont = 102;
     private const int ReqImportPlaylist = 103;
     private const int ReqExportPlaylist = 104;
+    private const int ReqExportLogs = 105;
     private const string PermPrefsName = "skeuo_permissions";
     private const string PermStorageAskedKey = "storage_asked";
     private bool _permissionGuidePending;
@@ -101,6 +102,7 @@ public class MainActivity : Activity
     private string? _pendingExportPlaylistId;
     private string? _pendingExportHash;
     private byte[]? _pendingExportBytes;
+    private byte[]? _pendingLogBytes;
     private readonly Dictionary<string, string> _trackFileNameCache = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
 
     private int _scanGeneration;
@@ -140,7 +142,7 @@ public class MainActivity : Activity
         _settings = AppSettings.Load();
         _playlists = PlaylistStore.Load(FilesDir!.AbsolutePath);
         ListeningStore.Initialize(FilesDir!.AbsolutePath, _settings.RecentLimit, _settings.GuessLimit, _settings.Incognito);
-        I18n.Current = _settings.Language;
+        I18n.ApplyCode(LanguageRegistry.Detect(SystemLocaleTag()));
         LoadCustomFont();
 
         _theme = new ThemeEngine();
@@ -229,6 +231,7 @@ public class MainActivity : Activity
 
         var page = new AboutPage(this, true);
         page.InfoProvider = BuildAboutDynamicInfo;
+        page.ExportRequested += OpenLogExportPicker;
         page.Relocalize();
         page.ApplyPalette(_theme?.Palette);
         page.ApplyTopInset(_settings?.HideStatusBar == true ? 0 : (_insetTop >= 0 ? _insetTop : StatusBarHeightPx()));
@@ -825,6 +828,21 @@ public class MainActivity : Activity
                 _tracks[0].DurationMs, _tracks[0].CoverBytes);
     }
 
+    private string SystemLocaleTag()
+    {
+        try
+        {
+            var locale = Resources?.Configuration?.Locale ?? Java.Util.Locale.Default;
+            string lang = locale?.Language ?? "en";
+            string country = locale?.Country ?? string.Empty;
+            return string.IsNullOrWhiteSpace(country) ? lang : $"{lang}-{country}";
+        }
+        catch
+        {
+            return "en";
+        }
+    }
+
     private bool ReadSystemDark()
     {
         try
@@ -845,10 +863,10 @@ public class MainActivity : Activity
         if (_theme == null || _settings == null) return;
         bool dark = _settings.FollowSystemTheme ? ReadSystemDark() : _settings.IsDark;
         _theme.SetDark(dark);
-        if (_settings.AutoCoverAccent && Build.VERSION.SdkInt >= BuildVersionCodes.S)
+        if (_settings.AutoCoverAccent)
         {
-            var monet = ReadMonetAccent();
-            if (monet.HasValue) _theme.SetAccent(monet.Value);
+            var accent = ResolveAutoAccent(_stage?.Track?.CoverBytes);
+            if (accent.HasValue) _theme.SetAccent(accent.Value);
         }
         ApplyPaletteToViews();
     }
@@ -907,6 +925,7 @@ public class MainActivity : Activity
 
         _libraryPage?.ApplyPalette(pal);
         _settingsPage?.ApplyPalette(pal);
+        try { Widgets.StageWidgets.RequestUpdate(300); } catch { }
     }
 
     private Color TopTint() => PC(_theme?.Palette.TextPrimary ?? RgbaColor.FromRgb(235, 235, 238));
@@ -1386,12 +1405,12 @@ public class MainActivity : Activity
 
         var theme = _theme;
         bool autoAccent = _settings?.AutoCoverAccent ?? false;
-        if (autoAccent && theme != null && Build.VERSION.SdkInt >= BuildVersionCodes.S)
+        if (autoAccent && theme != null)
         {
-            var monetAccent = ReadMonetAccent();
-            if (monetAccent.HasValue)
+            var coverAccent = ResolveAutoAccent(track.CoverBytes);
+            if (coverAccent.HasValue)
             {
-                theme.SetAccent(monetAccent.Value);
+                theme.SetAccent(coverAccent.Value);
                 ApplyPaletteToViews();
             }
         }
@@ -1417,9 +1436,9 @@ public class MainActivity : Activity
                     if (coverGen != _coverLoadGen) return;
                     Bitmap? bmp = DecodeCover(coverBytes);
                     if (coverGen != _coverLoadGen) return;
-                    RgbaColor? legacyAccent = null;
-                    if (autoAccent && Build.VERSION.SdkInt < BuildVersionCodes.S)
-                        legacyAccent = PickAccent(coverBytes);
+                    RgbaColor? coverAccent = null;
+                    if (autoAccent)
+                        coverAccent = ResolveAutoAccent(coverBytes);
                     RunOnUiThread(() =>
                     {
                         try
@@ -1433,9 +1452,9 @@ public class MainActivity : Activity
                                 _stage.Palette = _theme?.Palette;
                                 _stage.Invalidate();
                             }
-                            if (autoAccent && legacyAccent.HasValue && _theme != null)
+                            if (autoAccent && coverAccent.HasValue && _theme != null)
                             {
-                                _theme.SetAccent(legacyAccent.Value);
+                                _theme.SetAccent(coverAccent.Value);
                                 ApplyPaletteToViews();
                             }
                         }
@@ -1771,6 +1790,7 @@ public class MainActivity : Activity
 
         _aboutPage = new AboutPage(this, false) { Visibility = ViewStates.Gone };
         _aboutPage.InfoProvider = BuildAboutDynamicInfo;
+        _aboutPage.ExportRequested += OpenLogExportPicker;
         _aboutPage.CloseRequested += CloseAbout;
         frame.AddView(_aboutPage, new FrameLayout.LayoutParams(
             LinearLayout.LayoutParams.MatchParent, LinearLayout.LayoutParams.MatchParent));
@@ -2407,6 +2427,56 @@ public class MainActivity : Activity
         }
     }
 
+    private void OpenLogExportPicker()
+    {
+        try
+        {
+            var header = new StringBuilder();
+            header.AppendLine("App: Skeuo Player 1.0");
+            header.AppendLine($"Device: {Build.Model} ({Build.Product})");
+            header.AppendLine($"SDK: {Build.VERSION.SdkInt}");
+            header.AppendLine("---");
+            _pendingLogBytes = Encoding.UTF8.GetBytes(header + AppLog.Export());
+
+            var intent = new Intent(Intent.ActionCreateDocument);
+            intent.AddCategory(Intent.CategoryOpenable);
+            intent.SetType("text/plain");
+            intent.PutExtra(Intent.ExtraTitle, $"skeuo_logs_{DateTime.Now:yyyyMMdd_HHmmss}.txt");
+            StartActivityForResult(intent, ReqExportLogs);
+        }
+        catch
+        {
+            _pendingLogBytes = null;
+            ShowToast(I18n.LogsExportFailed());
+        }
+    }
+
+    private void FinishLogExport(global::Android.Net.Uri uri)
+    {
+        try
+        {
+            byte[]? bytes = _pendingLogBytes;
+            if (bytes == null) throw new Exception();
+
+            System.IO.Stream? output = null;
+            try { output = ContentResolver?.OpenOutputStream(uri, "wt"); } catch { }
+            if (output == null) output = ContentResolver?.OpenOutputStream(uri, "w");
+            if (output == null) throw new Exception();
+            using (output)
+            {
+                output.Write(bytes, 0, bytes.Length);
+                output.Flush();
+            }
+            _pendingLogBytes = null;
+            ShowToast(I18n.LogsExported());
+        }
+        catch
+        {
+            _pendingLogBytes = null;
+            ShowToast(I18n.LogsExportFailed());
+        }
+    }
+
     private void OpenPlaylistImportPicker()
     {
         try
@@ -3015,7 +3085,7 @@ public class MainActivity : Activity
 
         if (!_settings.GestureSwitchEnabled) _trackFlip?.Cancel();
 
-        I18n.Current = _settings.Language;
+        I18n.ApplyCode(LanguageRegistry.Detect(SystemLocaleTag()));
         _settingsPage?.Relocalize();
         _aboutPage?.Relocalize();
         _libraryPage?.Relocalize();
@@ -3301,6 +3371,14 @@ public class MainActivity : Activity
                 ClearPendingPlaylistExport();
             return;
         }
+        if (requestCode == ReqExportLogs)
+        {
+            if (resultCode == Result.Ok && data?.Data != null)
+                FinishLogExport(data.Data);
+            else
+                _pendingLogBytes = null;
+            return;
+        }
         if (resultCode != Result.Ok || data?.Data == null) return;
         var pickedUri = data.Data;
         if (pickedUri == null) return;
@@ -3493,12 +3571,9 @@ public class MainActivity : Activity
 
     private RgbaColor? ResolveAutoAccent(byte[]? coverBytes)
     {
-        if (Build.VERSION.SdkInt >= BuildVersionCodes.S)
-        {
-            var monet = ReadMonetAccent();
-            if (monet.HasValue) return monet.Value;
-        }
-        return PickAccent(coverBytes);
+        var cover = PickAccent(coverBytes);
+        if (cover.HasValue) return cover;
+        return ReadMonetAccent();
     }
 
     private RgbaColor? ReadMonetAccent()
