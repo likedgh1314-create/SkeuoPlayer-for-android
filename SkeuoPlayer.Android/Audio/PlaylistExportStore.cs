@@ -2,23 +2,18 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Text;
-
 namespace SkeuoPlayer.Android.Audio;
-
 internal static class PlaylistExportStore
 {
     private static readonly object SyncRoot = new object();
-
     private static string FilePath(string? dir) =>
         Path.Combine(dir ?? string.Empty, "SkeuoPlayer", "playlist_export_hashes.txt");
-
     public static string? GetHash(string? dir, string id)
     {
         if (string.IsNullOrWhiteSpace(dir) || string.IsNullOrWhiteSpace(id)) return null;
         var map = Load(dir);
         return map.TryGetValue(id.Trim(), out string? hash) ? hash : null;
     }
-
     public static void SetHash(string? dir, string id, string hash)
     {
         if (string.IsNullOrWhiteSpace(dir) || string.IsNullOrWhiteSpace(id) || string.IsNullOrWhiteSpace(hash)) return;
@@ -29,7 +24,6 @@ internal static class PlaylistExportStore
             Save(dir, map);
         }
     }
-
     public static void Remove(string? dir, string id)
     {
         if (string.IsNullOrWhiteSpace(dir) || string.IsNullOrWhiteSpace(id)) return;
@@ -39,7 +33,6 @@ internal static class PlaylistExportStore
             if (map.Remove(id.Trim())) Save(dir, map);
         }
     }
-
     private static Dictionary<string, string> Load(string? dir)
     {
         var map = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
@@ -63,7 +56,6 @@ internal static class PlaylistExportStore
         }
         return map;
     }
-
     private static void Save(string? dir, Dictionary<string, string> map)
     {
         try
@@ -87,7 +79,6 @@ internal static class PlaylistExportStore
         {
         }
     }
-
     private static string Clean(string? value)
     {
         if (string.IsNullOrEmpty(value)) return string.Empty;

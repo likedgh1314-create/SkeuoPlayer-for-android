@@ -1,5 +1,4 @@
 namespace SkeuoPlayer.Core.Model;
-
 public enum PlayerGestureAction
 {
     None,

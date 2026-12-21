@@ -1,11 +1,8 @@
 using System;
 using SkeuoPlayer.Core.AudioEffect;
 using SkeuoPlayer.Core.Logic;
-
 namespace SkeuoPlayer.Core.Abstractions;
-
 public delegate void FormatAppliedCallback(int srcRate, int srcBits, int srcKbps, int outRate, int outCh, float gain);
-
 public interface IAudioPlayer : IDisposable
 {
     bool IsLoaded { get; }
@@ -18,11 +15,9 @@ public interface IAudioPlayer : IDisposable
     int ActiveBitsPerSample { get; }
     int ActiveAudioSessionId { get; }
     float ActiveGain { get; }
-
     event Action PlaybackCompleted;
     event Action<string> PlaybackFailed;
     event Action<string> GaplessAdvanced;
-
     void SetNextTrack(string nextPath);
     void StartStream(string path, AudioNormalizer normalizer, FormatAppliedCallback onFormat, AudioEffectPipeline pipeline, bool autoPlay = true);
     void Pause();

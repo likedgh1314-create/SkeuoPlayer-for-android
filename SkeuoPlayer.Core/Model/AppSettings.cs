@@ -5,13 +5,10 @@ using System.IO;
 using System.Text;
 using SkeuoPlayer.Core.AudioEffect;
 using SkeuoPlayer.Core.Theme;
-
 namespace SkeuoPlayer.Core.Model;
-
 public sealed class AppSettings
 {
     private static readonly object _fileLock = new object();
-
     public bool IsDark { get; set; } = true;
     public bool FollowSystemTheme { get; set; } = true;
     public bool AutoCoverAccent { get; set; } = false;
@@ -28,49 +25,30 @@ public sealed class AppSettings
     public long LastPositionMs { get; set; }
     public bool LastWasPlaying { get; set; }
     public List<string> Favorites { get; } = new List<string>();
-
     public List<string> SearchHistory { get; } = new List<string>();
-
     public List<string> MountedFolders { get; } = new List<string>();
-
     public bool AboutSeen { get; set; }
-
     public bool HideStatusBar { get; set; } = false;
-
     public bool Incognito { get; set; } = false;
-
     public bool WidgetAnimationEnabled { get; set; } = true;
-
     public int RecentLimit { get; set; } = 100;
-
     public int GuessLimit { get; set; } = 10;
-
     public string CustomFontPath { get; set; } = string.Empty;
-
     public string CustomFontName { get; set; } = string.Empty;
-
     public bool GestureSwitchEnabled { get; set; } = true;
-
+    public bool StayInList { get; set; } = false;
     public PlayerGestureAction SwipeUpAction { get; set; } = PlayerGestureAction.None;
-
     public PlayerGestureAction SwipeDownAction { get; set; } = PlayerGestureAction.None;
-
     public PlayerGestureAction SwipeLeftAction { get; set; } = PlayerGestureAction.None;
-
     public PlayerGestureAction SwipeRightAction { get; set; } = PlayerGestureAction.None;
-
     public const int MaxSearchHistory = 12;
-
     public const int MinListLimit = 1;
-
     public const int MaxListLimit = 10000;
-
     public void RememberSearch(string keyword)
     {
         if (string.IsNullOrWhiteSpace(keyword)) return;
         string k = keyword.Trim();
         if (k.Length == 0 || k.Length > 60) return;
-
         for (int i = SearchHistory.Count - 1; i >= 0; i--)
         {
             if (string.Equals(SearchHistory[i], k, StringComparison.OrdinalIgnoreCase))
@@ -80,7 +58,6 @@ public sealed class AppSettings
         while (SearchHistory.Count > MaxSearchHistory)
             SearchHistory.RemoveAt(SearchHistory.Count - 1);
     }
-
     public void AddMountedFolder(string folder)
     {
         if (string.IsNullOrWhiteSpace(folder)) return;
@@ -91,7 +68,6 @@ public sealed class AppSettings
         }
         MountedFolders.Add(f);
     }
-
     public void RemoveMountedFolder(string folder)
     {
         if (string.IsNullOrWhiteSpace(folder)) return;
@@ -101,9 +77,7 @@ public sealed class AppSettings
                 MountedFolders.RemoveAt(i);
         }
     }
-
     public static string SettingsDirectory { get; set; }
-
     private static string GetSettingsFilePath()
     {
         string dir = !string.IsNullOrWhiteSpace(SettingsDirectory)
@@ -111,7 +85,6 @@ public sealed class AppSettings
             : Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData);
         return Path.Combine(dir, "SkeuoPlayer", "settings.txt");
     }
-
     private static PlayerGestureAction ParseGestureAction(string raw)
     {
         if (Enum.TryParse<PlayerGestureAction>(raw, true, out var action)
@@ -119,7 +92,6 @@ public sealed class AppSettings
             return action;
         return PlayerGestureAction.None;
     }
-
     public static AppSettings Load()
     {
         lock (_fileLock)
@@ -127,24 +99,20 @@ public sealed class AppSettings
             var s = new AppSettings();
             string path = GetSettingsFilePath();
             if (!File.Exists(path)) return s;
-
             try
             {
                 string text = File.ReadAllText(path, Encoding.UTF8);
                 string[] lines = text.Split(new[] { "\r\n", "\n", "\r" }, StringSplitOptions.RemoveEmptyEntries);
                 var favSeen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
                 var folderSeen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-
                 foreach (string rawLine in lines)
                 {
                     string line = rawLine.Trim();
                     if (line.Length == 0 || line.StartsWith("#")) continue;
                     int eq = line.IndexOf('=');
                     if (eq <= 0) continue;
-
                     string key = line.Substring(0, eq).Trim();
                     string val = line.Substring(eq + 1);
-
                     switch (key)
                     {
                         case "IsDark":
@@ -231,6 +199,9 @@ public sealed class AppSettings
                         case "GestureSwitchEnabled":
                             if (bool.TryParse(val, out bool gesture)) s.GestureSwitchEnabled = gesture;
                             break;
+                        case "StayInList":
+                            if (bool.TryParse(val, out bool stay)) s.StayInList = stay;
+                            break;
                         case "SwipeUpAction":
                             s.SwipeUpAction = ParseGestureAction(val);
                             break;
@@ -259,18 +230,15 @@ public sealed class AppSettings
                             break;
                     }
                 }
-
                 if (s.MountedFolders.Count == 0 && !string.IsNullOrWhiteSpace(s.LastFolder))
                     s.MountedFolders.Add(s.LastFolder.Trim());
                 s.RecentLimit = Math.Max(MinListLimit, Math.Min(MaxListLimit, s.RecentLimit));
                 s.GuessLimit = Math.Max(MinListLimit, Math.Min(MaxListLimit, s.GuessLimit));
             }
             catch { }
-
             return s;
         }
     }
-
     public void Save()
     {
         lock (_fileLock)
@@ -281,7 +249,6 @@ public sealed class AppSettings
                 string dir = Path.GetDirectoryName(path);
                 if (!string.IsNullOrEmpty(dir) && !Directory.Exists(dir))
                     Directory.CreateDirectory(dir);
-
                 var sb = new StringBuilder();
                 sb.Append("IsDark=").Append(IsDark ? "true" : "false").Append('\n');
                 sb.Append("FollowSystemTheme=").Append(FollowSystemTheme ? "true" : "false").Append('\n');
@@ -307,11 +274,11 @@ public sealed class AppSettings
                 sb.Append("CustomFontPath=").Append((CustomFontPath ?? string.Empty).Replace('\n', ' ').Replace('\r', ' ')).Append('\n');
                 sb.Append("CustomFontName=").Append((CustomFontName ?? string.Empty).Replace('\n', ' ').Replace('\r', ' ')).Append('\n');
                 sb.Append("GestureSwitchEnabled=").Append(GestureSwitchEnabled ? "true" : "false").Append('\n');
+                sb.Append("StayInList=").Append(StayInList ? "true" : "false").Append('\n');
                 sb.Append("SwipeUpAction=").Append(SwipeUpAction.ToString()).Append('\n');
                 sb.Append("SwipeDownAction=").Append(SwipeDownAction.ToString()).Append('\n');
                 sb.Append("SwipeLeftAction=").Append(SwipeLeftAction.ToString()).Append('\n');
                 sb.Append("SwipeRightAction=").Append(SwipeRightAction.ToString()).Append('\n');
-
                 var folderSeen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
                 foreach (string f in MountedFolders)
                 {
@@ -320,7 +287,6 @@ public sealed class AppSettings
                     if (folderSeen.Add(trimmed))
                         sb.Append("MountedFolder=").Append(trimmed.Replace('\n', ' ').Replace('\r', ' ')).Append('\n');
                 }
-
                 var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
                 foreach (string f in Favorites)
                 {
@@ -329,13 +295,11 @@ public sealed class AppSettings
                     if (seen.Add(trimmed))
                         sb.Append("Favorite=").Append(trimmed).Append('\n');
                 }
-
                 foreach (string k in SearchHistory)
                 {
                     if (string.IsNullOrWhiteSpace(k)) continue;
                     sb.Append("Search=").Append(k.Trim().Replace('\n', ' ').Replace('\r', ' ')).Append('\n');
                 }
-
                 var utf8Bom = new UTF8Encoding(encoderShouldEmitUTF8Identifier: true);
                 string tmp = path + ".tmp";
                 File.WriteAllText(tmp, sb.ToString(), utf8Bom);

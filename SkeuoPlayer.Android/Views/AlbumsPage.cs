@@ -9,9 +9,7 @@ using Android.Widget;
 using SkeuoPlayer.Android.Audio;
 using SkeuoPlayer.Core.Model;
 using SkeuoPlayer.Core.Theme;
-
 namespace SkeuoPlayer.Android.Views;
-
 public sealed class AlbumsPage : FrameLayout
 {
     public enum AlbumSort
@@ -20,10 +18,8 @@ public sealed class AlbumsPage : FrameLayout
         Count,
         Year
     }
-
     public event Action<List<TrackInfo>, int>? TrackSelected;
     public event Action? BackRequested;
-
     private readonly LinearLayout _content;
     private readonly IconButton _backButton;
     private readonly TextView _titleView;
@@ -33,22 +29,17 @@ public sealed class AlbumsPage : FrameLayout
     private readonly LinearLayout _sortsBar;
     private readonly ListView _list;
     private readonly TextView _emptyView;
-
     private readonly List<Row> _rows = new List<Row>();
     private AlbumAdapter? _adapter;
-
     private List<TrackInfo> _tracks = new List<TrackInfo>();
     private List<AlbumGroup> _groups = new List<AlbumGroup>();
     private ThemePalette? _palette;
-
     private AlbumGroup? _openGroup;
     private AlbumSort _sort = AlbumSort.Title;
     private bool _glassEnabled;
     private Bitmap? _glassBackdropBitmap;
     private ImageView? _glassBackdropImage;
-
     public string? CurrentPath { get; set; }
-
     private sealed class Row
     {
         public AlbumGroup? Group;
@@ -57,9 +48,7 @@ public sealed class AlbumsPage : FrameLayout
         public bool IsDiscHeader;
         public int Disc;
     }
-
     private int _enrichGeneration;
-
     private sealed class AlbumGroup
     {
         public string Name = string.Empty;
@@ -67,15 +56,12 @@ public sealed class AlbumsPage : FrameLayout
         public int Year;
         public List<TrackInfo> Tracks = new List<TrackInfo>();
     }
-
     public AlbumsPage(Context context) : base(context)
     {
         Clickable = true;
-
         _content = new LinearLayout(context) { Orientation = global::Android.Widget.Orientation.Vertical };
         AddView(_content, new FrameLayout.LayoutParams(
             ViewGroup.LayoutParams.MatchParent, ViewGroup.LayoutParams.MatchParent));
-
         _glassBackdropImage = new ImageView(context)
         {
             Clickable = false
@@ -83,17 +69,14 @@ public sealed class AlbumsPage : FrameLayout
         _glassBackdropImage?.SetScaleType(ImageView.ScaleType.CenterCrop);
         AddView(_glassBackdropImage, 0, new FrameLayout.LayoutParams(
             ViewGroup.LayoutParams.MatchParent, ViewGroup.LayoutParams.MatchParent));
-
         var header = new LinearLayout(context) { Orientation = global::Android.Widget.Orientation.Horizontal };
         header.SetGravity(GravityFlags.CenterVertical);
         header.SetPadding(Dp(12), Dp(10), Dp(16), Dp(6));
-
         _backButton = new IconButton(context);
         _backButton.SetIcon(IconKind.Back);
         _backButton.StrokePx = Dp(1.6f);
         _backButton.Click += (_, _) => HandleBack();
         header.AddView(_backButton, new LinearLayout.LayoutParams(Dp(40), Dp(40)));
-
         _titleView = new TextView(context) { TextSize = 21f };
         _titleView.Typeface = Typeface.DefaultBold;
         var titleParams = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WrapContent, 1f)
@@ -101,47 +84,35 @@ public sealed class AlbumsPage : FrameLayout
             LeftMargin = Dp(10)
         };
         header.AddView(_titleView, titleParams);
-
         _content.AddView(header);
-
         var sorts = new LinearLayout(context) { Orientation = global::Android.Widget.Orientation.Horizontal };
         _sortsBar = sorts;
         sorts.SetGravity(GravityFlags.CenterVertical);
         sorts.SetPadding(Dp(16), Dp(8), Dp(16), Dp(8));
-
         _sortTitle = BuildChip(context, I18n.SortAZ());
         _sortTitle.Click += (_, _) => SetSort(AlbumSort.Title);
         sorts.AddView(_sortTitle, new LinearLayout.LayoutParams(
             ViewGroup.LayoutParams.WrapContent, Dp(30)) { RightMargin = Dp(6) });
-
         _sortCount = BuildChip(context, I18n.SortTrackCount());
         _sortCount.Click += (_, _) => SetSort(AlbumSort.Count);
         sorts.AddView(_sortCount, new LinearLayout.LayoutParams(
             ViewGroup.LayoutParams.WrapContent, Dp(30)) { RightMargin = Dp(6) });
-
         _sortYear = BuildChip(context, I18n.SortYear());
         _sortYear.Click += (_, _) => SetSort(AlbumSort.Year);
         sorts.AddView(_sortYear, new LinearLayout.LayoutParams(
             ViewGroup.LayoutParams.WrapContent, Dp(30)));
-
         _content.AddView(sorts);
-
         var holder = new FrameLayout(context);
         _list = new ListView(context) { Divider = null };
-        _list.ItemClick += (_, e) => OnRowClick(e.Position);
         holder.AddView(_list, new FrameLayout.LayoutParams(
             ViewGroup.LayoutParams.MatchParent, ViewGroup.LayoutParams.MatchParent));
-
         _emptyView = new TextView(context) { TextSize = 13f, Gravity = GravityFlags.Center, Visibility = ViewStates.Gone };
         holder.AddView(_emptyView, new FrameLayout.LayoutParams(
             ViewGroup.LayoutParams.MatchParent, ViewGroup.LayoutParams.MatchParent));
-
         _content.AddView(holder, new LinearLayout.LayoutParams(
             ViewGroup.LayoutParams.MatchParent, 0, 1f));
-
         ApplyPalette(null);
     }
-
     public bool GlassEnabled
     {
         get => _glassEnabled;
@@ -152,7 +123,6 @@ public sealed class AlbumsPage : FrameLayout
             ApplyPalette(_palette);
         }
     }
-
     public Bitmap? GlassBackdropBitmap
     {
         set
@@ -161,12 +131,10 @@ public sealed class AlbumsPage : FrameLayout
             ApplyPalette(_palette);
         }
     }
-
     public void ApplyTopInset(int statusBarHeightPx)
     {
         _content.SetPadding(0, Math.Max(0, statusBarHeightPx), 0, 0);
     }
-
     public void Bind(List<TrackInfo> tracks, ThemePalette? palette)
     {
         _tracks = tracks ?? new List<TrackInfo>();
@@ -174,16 +142,12 @@ public sealed class AlbumsPage : FrameLayout
         _openGroup = null;
         _enrichGeneration++;
         BuildGroups();
-
         _adapter ??= new AlbumAdapter(this, _rows);
         if (!ReferenceEquals(_list.Adapter, _adapter)) _list.Adapter = _adapter;
-
         ApplyPalette(palette);
         Refresh();
     }
-
     public void Relocalize() => Refresh();
-
     public void ApplyPalette(ThemePalette? palette)
     {
         _palette = palette;
@@ -192,7 +156,6 @@ public sealed class AlbumsPage : FrameLayout
         var textPrimary = palette?.TextPrimary ?? RgbaColor.FromRgb(236, 236, 240);
         var textMuted = palette?.TextMuted ?? RgbaColor.FromRgb(140, 140, 148);
         var accent = palette?.Accent ?? RgbaColor.FromRgb(224, 168, 74);
-
         if (_glassEnabled && _glassBackdropBitmap != null)
         {
             if (SkeuoPlayer.Android.Glass.AndroidGlassEngine.UsesSystemBlur)
@@ -217,29 +180,23 @@ public sealed class AlbumsPage : FrameLayout
             Background = null;
             SetBackgroundColor(Color.Argb(_glassEnabled ? (dark ? 168 : 204) : 250, bg.R, bg.G, bg.B));
         }
-
         _titleView.SetTextColor(Color.Argb(textPrimary.A, textPrimary.R, textPrimary.G, textPrimary.B));
         _backButton.SetTint(Color.Argb(textPrimary.A, textPrimary.R, textPrimary.G, textPrimary.B));
         _emptyView.SetTextColor(Color.Argb(textMuted.A, textMuted.R, textMuted.G, textMuted.B));
-
         Color accentCol = Color.Argb(accent.A, accent.R, accent.G, accent.B);
         Color textPri = Color.Argb(textPrimary.A, textPrimary.R, textPrimary.G, textPrimary.B);
         Color textMut = Color.Argb(textMuted.A, textMuted.R, textMuted.G, textMuted.B);
         Color panel = Color.Argb(255, Math.Min(255, bg.R + 14), Math.Min(255, bg.G + 14), Math.Min(255, bg.B + 14));
-
         StyleChip(_sortTitle, _sort == AlbumSort.Title, accentCol, panel, textPri, textMut);
         StyleChip(_sortCount, _sort == AlbumSort.Count, accentCol, panel, textPri, textMut);
         StyleChip(_sortYear, _sort == AlbumSort.Year, accentCol, panel, textPri, textMut);
-
         _list.SetBackgroundColor(Color.Transparent);
         _adapter?.NotifyDataSetChanged();
     }
-
     public void NavigateToRoot()
     {
         _openGroup = null;
     }
-
     public bool NavigateBack()
     {
         if (_openGroup == null) return false;
@@ -248,14 +205,12 @@ public sealed class AlbumsPage : FrameLayout
         Refresh();
         return true;
     }
-
     public void Refresh()
     {
         _rows.Clear();
         _sortTitle.Text = I18n.SortAZ();
         _sortCount.Text = I18n.SortTrackCount();
         _sortYear.Text = I18n.SortYear();
-
         if (_openGroup == null)
         {
             _sortsBar.Visibility = ViewStates.Visible;
@@ -280,10 +235,8 @@ public sealed class AlbumsPage : FrameLayout
                     ordered.Sort((a, b) => string.Compare(a.Name, b.Name, StringComparison.OrdinalIgnoreCase));
                     break;
             }
-
             foreach (var group in ordered)
                 _rows.Add(new Row { Group = group });
-
             _titleView.Text = I18n.AlbumsTitleWithCount(ordered.Count);
             _emptyView.Text = I18n.EmptyAlbums();
         }
@@ -296,7 +249,14 @@ public sealed class AlbumsPage : FrameLayout
             {
                 if (t != null && t.DiscNumber > 1) { multiDisc = true; break; }
             }
-
+            var seenNumbers = new HashSet<int>();
+            int positiveNumberCount = 0;
+            foreach (var t in _openGroup.Tracks)
+            {
+                if (t == null) continue;
+                if (t.TrackNumber > 0) { seenNumbers.Add(t.TrackNumber); positiveNumberCount++; }
+            }
+            bool numbersDegenerate = positiveNumberCount > 0 && seenNumbers.Count <= 1 && _openGroup.Tracks.Count > 1;
             int lastDisc = -1;
             int discSeq = 0;
             foreach (var track in _openGroup.Tracks)
@@ -310,32 +270,26 @@ public sealed class AlbumsPage : FrameLayout
                     _rows.Add(new Row { Group = _openGroup, IsDiscHeader = true, Disc = disc });
                 }
                 discSeq++;
-                int number = track.TrackNumber > 0 ? track.TrackNumber : discSeq;
+                int number = (!numbersDegenerate && track.TrackNumber > 0) ? track.TrackNumber : discSeq;
                 _rows.Add(new Row { Group = _openGroup, Track = track, DisplayNumber = number });
             }
-
             _titleView.Text = _openGroup.Name;
             _emptyView.Text = I18n.EmptyAlbums();
         }
-
         bool empty = _rows.Count == 0;
         _emptyView.Visibility = empty ? ViewStates.Visible : ViewStates.Gone;
         _list.Visibility = empty ? ViewStates.Gone : ViewStates.Visible;
-
         ApplyPalette(_palette);
         _adapter?.NotifyDataSetChanged();
     }
-
     private void BuildGroups()
     {
         _groups.Clear();
         var byName = new Dictionary<string, AlbumGroup>(StringComparer.OrdinalIgnoreCase);
-
         foreach (var track in _tracks)
         {
             if (track == null || string.IsNullOrEmpty(track.FilePath)) continue;
             if (track.DurationMs > 0 && track.DurationMs < MediaLibrary.MinTrackDurationMs) continue;
-
             string rawName = string.IsNullOrWhiteSpace(track.Album) ? I18n.UnknownAlbum() : track.Album.Trim();
             if (!byName.TryGetValue(rawName, out var group))
             {
@@ -343,59 +297,46 @@ public sealed class AlbumsPage : FrameLayout
                 byName[rawName] = group;
                 _groups.Add(group);
             }
-
             group.Tracks.Add(track);
-
             if (string.IsNullOrWhiteSpace(group.Artist) && !string.IsNullOrWhiteSpace(track.DisplayArtist))
                 group.Artist = track.DisplayArtist;
             if (track.Year > group.Year) group.Year = track.Year;
         }
-
         foreach (var group in _groups)
             group.Tracks.Sort(CompareTracksByDiscAndTrack);
     }
-
     private static int CompareTracksByDiscAndTrack(TrackInfo? a, TrackInfo? b)
     {
         if (ReferenceEquals(a, b)) return 0;
         if (a == null) return -1;
         if (b == null) return 1;
-
         int da = a.DiscNumber <= 0 ? 1 : a.DiscNumber;
         int db = b.DiscNumber <= 0 ? 1 : b.DiscNumber;
         int r = da.CompareTo(db);
         if (r != 0) return r;
-
         int ta = a.TrackNumber <= 0 ? int.MaxValue : a.TrackNumber;
         int tb = b.TrackNumber <= 0 ? int.MaxValue : b.TrackNumber;
         r = ta.CompareTo(tb);
         if (r != 0) return r;
-
         return string.Compare(a.DisplayTitle, b.DisplayTitle, StringComparison.OrdinalIgnoreCase);
     }
-
     private void HandleBack()
     {
         if (NavigateBack()) return;
         BackRequested?.Invoke();
     }
-
     private void SetSort(AlbumSort sort)
     {
         if (_sort == sort) return;
         _sort = sort;
         Refresh();
     }
-
     private void OnRowClick(int position)
     {
         if (position < 0 || position >= _rows.Count) return;
         var row = _rows[position];
-
         if (row.Group == null) return;
-
         if (row.IsDiscHeader && row.Track == null) return;
-
         if (row.Track != null)
         {
             var queue = row.Group.Tracks;
@@ -412,12 +353,10 @@ public sealed class AlbumsPage : FrameLayout
             TrackSelected?.Invoke(queue, idx);
             return;
         }
-
         _openGroup = row.Group;
         Refresh();
         RequestEnrichNumbers(_openGroup);
     }
-
     private void RequestEnrichNumbers(AlbumGroup? group)
     {
         if (group == null) return;
@@ -427,7 +366,6 @@ public sealed class AlbumsPage : FrameLayout
             if (t != null && t.TrackNumber <= 0) { missing = true; break; }
         }
         if (!missing) return;
-
         int gen = ++_enrichGeneration;
         var ctx = Context;
         var tracks = new List<TrackInfo>(group.Tracks);
@@ -449,7 +387,6 @@ public sealed class AlbumsPage : FrameLayout
             });
         });
     }
-
     private TextView BuildChip(Context context, string text)
     {
         var tv = new TextView(context)
@@ -460,9 +397,9 @@ public sealed class AlbumsPage : FrameLayout
             Clickable = true
         };
         tv.SetMaxLines(1);
+        PressTricks.Attach(tv);
         return tv;
     }
-
     private void StyleChip(TextView chip, bool selected, Color accent, Color panel,
                            Color textPrimary, Color textMuted)
     {
@@ -482,40 +419,32 @@ public sealed class AlbumsPage : FrameLayout
         chip.Background = gd;
         chip.SetPadding(Dp(14), 0, Dp(14), 0);
     }
-
     private int Dp(float dp) =>
         (int)TypedValue.ApplyDimension(ComplexUnitType.Dip, dp, Resources!.DisplayMetrics);
-
     private sealed class RowHolder : Java.Lang.Object
     {
         public TextView Title = null!;
         public TextView Sub = null!;
         public TextView AccentBar = null!;
+        public int Position;
     }
-
     private sealed class AlbumAdapter : BaseAdapter
     {
         private readonly AlbumsPage _owner;
         private readonly List<Row> _rows;
-
         public AlbumAdapter(AlbumsPage owner, List<Row> rows)
         {
             _owner = owner;
             _rows = rows;
         }
-
         public override int Count => _rows.Count;
-
         public override Java.Lang.Object? GetItem(int position) => Java.Lang.Integer.ValueOf(position);
-
         public override long GetItemId(int position) => position;
-
         public override View GetView(int position, View? convertView, ViewGroup? parent)
         {
             var ctx = _owner.Context!;
             View view;
             RowHolder holder;
-
             if (convertView is LinearLayout existing && existing.Tag is RowHolder h)
             {
                 view = existing;
@@ -526,24 +455,20 @@ public sealed class AlbumsPage : FrameLayout
                 var row = new LinearLayout(ctx) { Orientation = global::Android.Widget.Orientation.Horizontal };
                 row.SetGravity(GravityFlags.CenterVertical);
                 row.SetPadding(_owner.Dp(10), _owner.Dp(11), _owner.Dp(14), _owner.Dp(11));
-
+                AttachPressFeedback(row, ctx);
                 holder = new RowHolder();
-
                 holder.AccentBar = new TextView(ctx);
                 row.AddView(holder.AccentBar, new LinearLayout.LayoutParams(_owner.Dp(3), _owner.Dp(38)));
-
                 var textCol = new LinearLayout(ctx) { Orientation = global::Android.Widget.Orientation.Vertical };
                 var textParams = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WrapContent, 1f)
                 {
                     LeftMargin = _owner.Dp(10)
                 };
                 row.AddView(textCol, textParams);
-
                 holder.Title = new TextView(ctx) { TextSize = 15f };
                 holder.Title.SetMaxLines(1);
                 holder.Title.Ellipsize = global::Android.Text.TextUtils.TruncateAt.End;
                 textCol.AddView(holder.Title);
-
                 holder.Sub = new TextView(ctx) { TextSize = 11f };
                 holder.Sub.SetMaxLines(1);
                 holder.Sub.Ellipsize = global::Android.Text.TextUtils.TruncateAt.End;
@@ -553,16 +478,31 @@ public sealed class AlbumsPage : FrameLayout
                     TopMargin = _owner.Dp(2)
                 };
                 textCol.AddView(holder.Sub, subParams);
-
                 row.Tag = holder;
                 view = row;
             }
-
             BindRow(holder, position);
+            holder.Position = position;
+            view.Click -= RowClick;
+            view.Click += RowClick;
             SkeuoPlayer.Android.AppFont.ApplyTree(view);
             return view;
         }
-
+        private void RowClick(object? sender, EventArgs e)
+        {
+            if (sender is LinearLayout row && row.Tag is RowHolder holder)
+                _owner.OnRowClick(holder.Position);
+        }
+        private static void AttachPressFeedback(View row, Context ctx)
+        {
+            try
+            {
+                var tv = new TypedValue();
+                if (ctx.Theme.ResolveAttribute(global::Android.Resource.Attribute.SelectableItemBackground, tv, true) && tv.ResourceId != 0)
+                    row.SetBackgroundResource(tv.ResourceId);
+            }
+            catch { }
+        }
         private void BindRow(RowHolder holder, int position)
         {
             if (position < 0 || position >= _rows.Count) return;
@@ -571,10 +511,8 @@ public sealed class AlbumsPage : FrameLayout
             var textPrimary = pal?.TextPrimary ?? RgbaColor.FromRgb(236, 236, 240);
             var textSecondary = pal?.TextSecondary ?? RgbaColor.FromRgb(186, 186, 194);
             var accent = pal?.Accent ?? RgbaColor.FromRgb(224, 168, 74);
-
             bool isCurrent = false;
             if (entry.Group == null) return;
-
             if (entry.Track != null)
             {
                 holder.Sub.Visibility = ViewStates.Visible;
@@ -597,7 +535,6 @@ public sealed class AlbumsPage : FrameLayout
                 string artist = string.IsNullOrWhiteSpace(entry.Group.Artist) ? string.Empty : entry.Group.Artist + " · ";
                 holder.Sub.Text = artist + I18n.AlbumInfo(entry.Group.Tracks.Count, entry.Group.Year);
             }
-
             if (entry.IsDiscHeader)
             {
                 holder.Title.SetTextColor(Color.Argb(255, accent.R, accent.G, accent.B));
@@ -605,7 +542,6 @@ public sealed class AlbumsPage : FrameLayout
                 holder.AccentBar.SetBackgroundColor(Color.Transparent);
                 return;
             }
-
             holder.Title.SetTextColor(isCurrent
                 ? Color.Argb(255, accent.R, accent.G, accent.B)
                 : Color.Argb(textPrimary.A, textPrimary.R, textPrimary.G, textPrimary.B));

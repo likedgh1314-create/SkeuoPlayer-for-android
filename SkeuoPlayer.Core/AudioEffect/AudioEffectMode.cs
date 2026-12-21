@@ -1,6 +1,5 @@
 using System;
 using System.IO;
-
 namespace SkeuoPlayer.Core.AudioEffect
 {
     public enum AudioEffectMode
@@ -9,5 +8,4 @@ namespace SkeuoPlayer.Core.AudioEffect
         Vinyl = 1,
         LosslessRestore = 2
     }
-
 }

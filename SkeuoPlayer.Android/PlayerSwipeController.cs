@@ -1,9 +1,7 @@
 using System;
 using Android.Content;
 using Android.Views;
-
 namespace SkeuoPlayer.Android;
-
 internal enum PlayerSwipeDirection
 {
     Up,
@@ -11,7 +9,6 @@ internal enum PlayerSwipeDirection
     Left,
     Right
 }
-
 internal sealed class PlayerSwipeController : Java.Lang.Object, View.IOnTouchListener
 {
     private const float MinHorizontalThresholdDp = 72f;
@@ -26,21 +23,18 @@ internal sealed class PlayerSwipeController : Java.Lang.Object, View.IOnTouchLis
     private const float EdgeWidthRatio = 0.04f;
     private const float EdgeHeightRatio = 0.035f;
     private const long MaxSwipeDurationMs = 1100L;
-
     private readonly Func<bool> _canInteract;
     private readonly Action<PlayerSwipeDirection> _onSwipe;
     private readonly float _density;
     private readonly float _touchSlop;
     private readonly float _edgeInsetPx;
     private readonly float _verticalInsetPx;
-
     private bool _tracking;
     private bool _rejected;
     private int _activePointerId;
     private float _downX;
     private float _downY;
     private long _downTime;
-
     public PlayerSwipeController(Context context, Func<bool> canInteract, Action<PlayerSwipeDirection> onSwipe)
     {
         _canInteract = canInteract;
@@ -51,11 +45,9 @@ internal sealed class PlayerSwipeController : Java.Lang.Object, View.IOnTouchLis
         _edgeInsetPx = EdgeInsetDp * _density;
         _verticalInsetPx = VerticalInsetDp * _density;
     }
-
     public bool OnTouch(View? v, MotionEvent? e)
     {
         if (v == null || e == null) return false;
-
         switch (e.ActionMasked)
         {
             case MotionEventActions.Down:
@@ -67,7 +59,6 @@ internal sealed class PlayerSwipeController : Java.Lang.Object, View.IOnTouchLis
                 _downTime = e.EventTime;
                 _tracking = true;
                 return true;
-
             case MotionEventActions.PointerDown:
                 if (_tracking)
                 {
@@ -75,7 +66,6 @@ internal sealed class PlayerSwipeController : Java.Lang.Object, View.IOnTouchLis
                     _rejected = true;
                 }
                 return true;
-
             case MotionEventActions.Move:
                 if (!_tracking) return false;
                 if (e.PointerCount > 1)
@@ -97,7 +87,6 @@ internal sealed class PlayerSwipeController : Java.Lang.Object, View.IOnTouchLis
                     _rejected = true;
                 }
                 return true;
-
             case MotionEventActions.Up:
                 if (!_tracking) return false;
                 bool fire = false;
@@ -122,16 +111,13 @@ internal sealed class PlayerSwipeController : Java.Lang.Object, View.IOnTouchLis
                     try { _onSwipe?.Invoke(direction); } catch { }
                 }
                 return true;
-
             case MotionEventActions.Cancel:
                 ResetState();
                 return true;
-
             default:
                 return _tracking;
         }
     }
-
     private bool CanStart(View view, MotionEvent e)
     {
         try
@@ -142,42 +128,34 @@ internal sealed class PlayerSwipeController : Java.Lang.Object, View.IOnTouchLis
         {
             return false;
         }
-
         int width = view.Width;
         int height = view.Height;
         if (width <= 0 || height <= 0) return false;
         if (e.PointerCount != 1) return false;
-
         float x = e.GetX();
         float y = e.GetY();
         float insetX = Math.Max(_edgeInsetPx, width * EdgeWidthRatio);
         float insetY = Math.Max(_verticalInsetPx, height * EdgeHeightRatio);
         return x >= insetX && x <= width - insetX && y >= insetY && y <= height - insetY;
     }
-
     private bool TryResolveSwipe(View view, float dx, float dy, out PlayerSwipeDirection direction)
     {
         direction = PlayerSwipeDirection.Left;
-
         float absX = Math.Abs(dx);
         float absY = Math.Abs(dy);
-
         bool horizontalDominant = absX >= absY * AxisDominanceRatio;
         bool verticalDominant = absY >= absX * AxisDominanceRatio;
         if (!horizontalDominant && !verticalDominant) return false;
-
         if (horizontalDominant)
         {
             if (absX < ComputeThreshold(true, view)) return false;
             direction = dx < 0f ? PlayerSwipeDirection.Left : PlayerSwipeDirection.Right;
             return true;
         }
-
         if (absY < ComputeThreshold(false, view)) return false;
         direction = dy > 0f ? PlayerSwipeDirection.Down : PlayerSwipeDirection.Up;
         return true;
     }
-
     private float ComputeThreshold(bool horizontal, View view)
     {
         float dimension = horizontal ? view.Width : view.Height;
@@ -187,7 +165,6 @@ internal sealed class PlayerSwipeController : Java.Lang.Object, View.IOnTouchLis
         ratioPx = Math.Min(ratioPx, maxPx);
         return Math.Max(_touchSlop * 2f, Math.Max(minPx, ratioPx));
     }
-
     private void ResetState()
     {
         _tracking = false;

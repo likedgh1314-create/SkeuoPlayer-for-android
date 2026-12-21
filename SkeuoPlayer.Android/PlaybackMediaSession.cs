@@ -7,12 +7,9 @@ using Android.Media;
 using Android.Media.Session;
 using Android.OS;
 using SkeuoPlayer.Core.Model;
-
 namespace SkeuoPlayer.Android;
-
 internal static class PlaybackMediaSession
 {
-
     private const long ActStop = 1L;
     private const long ActPause = 2L;
     private const long ActPlay = 4L;
@@ -22,36 +19,27 @@ internal static class PlaybackMediaSession
     private const long ActSeekTo = 256L;
     private const long ActPlayPause = 512L;
     private const long ActSetShuffleMode = 16384L;
-
     private const long AllActions = ActStop | ActPause | ActPlay | ActSkipForward
                                      | ActSkipBackward | ActSeekTo | ActPlayPause
                                      | ActSetRepeatMode | ActSetShuffleMode;
-
     private const string CommandSetRepeatMode = "android.media.session.action.SET_REPEAT_MODE";
     private const string CommandSetShuffleMode = "android.media.session.action.SET_SHUFFLE_MODE";
     private const string ExtraRepeatMode = "android.media.session.extra.REPEAT_MODE";
     private const string ExtraShuffleMode = "android.media.session.extra.SHUFFLE_MODE";
-
     private static MediaSession? _session;
     private static SessionCallback? _callback;
     private static Bitmap? _art;
     private static global::Android.OS.Handler? _mainHandler;
-
     private static global::Android.OS.Handler MainHandler =>
         _mainHandler ??= new global::Android.OS.Handler(Looper.MainLooper!);
-
     private static void DisposeArt(Bitmap? art)
     {
         if (art == null) return;
         try { if (!art.IsRecycled) art.Recycle(); } catch { }
     }
-
     public static PlayMode Mode { get; set; } = PlayMode.RepeatAll;
-
     public static MediaSession.Token? Token => _session?.SessionToken;
-
     internal static Bitmap? CurrentArt => _art;
-
     public static void Ensure(Context? ctx)
     {
         if (_session != null || ctx == null) return;
@@ -59,9 +47,7 @@ internal static class PlaybackMediaSession
         {
             _callback = new SessionCallback();
             _session = new MediaSession(ctx, "SkeuoPlayer");
-
             _session.SetFlags(MediaSessionFlags.HandlesMediaButtons | MediaSessionFlags.HandlesTransportControls);
-
             try
             {
                 var attrs = new AudioAttributes.Builder()
@@ -71,19 +57,15 @@ internal static class PlaybackMediaSession
                 _session.SetPlaybackToLocal(attrs);
             }
             catch { }
-
             _session.SetCallback(_callback);
             _session.Active = true;
         }
         catch
         {
-
             _session = null;
         }
     }
-
     private static int _metadataGeneration;
-
     public static void UpdateMetadata(string? title, string? artist, string? album,
                                       long durationMs, byte[]? coverBytes)
     {
@@ -93,7 +75,6 @@ internal static class PlaybackMediaSession
         _art = null;
         ApplyMetadata(title, artist, album, durationMs, null);
         DisposeArt(oldArt);
-
         if (coverBytes == null || coverBytes.Length == 0) return;
         var coverRef = coverBytes;
         var t = title;
@@ -132,7 +113,6 @@ internal static class PlaybackMediaSession
             }
         });
     }
-
     private static void ApplyMetadata(string? title, string? artist, string? album,
                                       long durationMs, Bitmap? art)
     {
@@ -152,7 +132,6 @@ internal static class PlaybackMediaSession
         {
         }
     }
-
     public static void UpdateState(bool playing, long positionMs)
     {
         if (_session == null) return;
@@ -164,19 +143,15 @@ internal static class PlaybackMediaSession
                 playing ? PlaybackStateCode.Playing : PlaybackStateCode.Paused,
                 Math.Max(0, positionMs),
                 playing ? 1f : 0f);
-
             InvokeIfPresent(builder, "SetRepeatMode", (int)ToPlatformRepeatMode(Mode));
             InvokeIfPresent(builder, "SetShuffleMode",
                 Mode == PlayMode.Shuffle ? 2  : 0 );
-
             _session.SetPlaybackState(builder.Build());
         }
         catch
         {
-
         }
     }
-
     private static int ToPlatformRepeatMode(PlayMode mode)
     {
         switch (mode)
@@ -186,7 +161,6 @@ internal static class PlaybackMediaSession
             default: return 2;
         }
     }
-
     private static void InvokeIfPresent(object target, string methodName, int value)
     {
         try
@@ -196,23 +170,19 @@ internal static class PlaybackMediaSession
                 if (!string.Equals(mi.Name, methodName, StringComparison.Ordinal)) continue;
                 var ps = mi.GetParameters();
                 if (ps.Length != 1) continue;
-
                 var pt = ps[0].ParameterType;
                 object arg;
                 if (pt == typeof(int)) arg = value;
                 else if (pt.IsEnum) arg = Enum.ToObject(pt, value);
                 else continue;
-
                 mi.Invoke(target, new[] { arg });
                 return;
             }
         }
         catch
         {
-
         }
     }
-
     public static void Release()
     {
         try
@@ -233,24 +203,17 @@ internal static class PlaybackMediaSession
             _art = null;
         }
     }
-
     internal static Bitmap? DecodeCoverBitmap(byte[]? bytes)
     {
         return CoverArtCache.Decode(bytes, 512);
     }
-
     private sealed class SessionCallback : MediaSession.Callback
     {
         public override void OnPlay() => Send(PlaybackKeepAliveService.ActionPlay);
-
         public override void OnPause() => Send(PlaybackKeepAliveService.ActionPause);
-
         public override void OnSkipToNext() => Send(PlaybackKeepAliveService.ActionNext);
-
         public override void OnSkipToPrevious() => Send(PlaybackKeepAliveService.ActionPrev);
-
         public override void OnStop() => Send(PlaybackKeepAliveService.ActionStop);
-
         public override void OnSeekTo(long pos)
         {
             try
@@ -261,7 +224,6 @@ internal static class PlaybackMediaSession
             }
             catch { }
         }
-
         public override void OnCommand(string? command, Bundle? args, ResultReceiver? cb)
         {
             try
@@ -282,10 +244,8 @@ internal static class PlaybackMediaSession
                 }
             }
             catch { }
-
             base.OnCommand(command, args, cb);
         }
-
         private static void SendSetMode(int repeat, int shuffle)
         {
             try
@@ -296,14 +256,12 @@ internal static class PlaybackMediaSession
             }
             catch { }
         }
-
         private static int ResolveMode(int repeat, int shuffle)
         {
             if (shuffle == 2) return (int)PlayMode.Shuffle;
             if (repeat == 1) return (int)PlayMode.RepeatOne;
             return (int)PlayMode.RepeatAll;
         }
-
         private static void Send(string action)
         {
             try

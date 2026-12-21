@@ -14,34 +14,28 @@ using SkeuoPlayer.Core.Logic;
 using SkeuoPlayer.Core.Model;
 using SkeuoPlayer.Core.Theme;
 using Path = System.IO.Path;
-
 namespace SkeuoPlayer.Android.Widgets;
-
 public class StageWidgetBase : AppWidgetProvider
 {
     internal virtual PlayerThemeMode WidgetMode => PlayerThemeMode.Default;
-
     public override void OnUpdate(Context? context, AppWidgetManager? appWidgetManager, int[]? appWidgetIds)
     {
         base.OnUpdate(context, appWidgetManager, appWidgetIds);
         if (context == null) return;
         StageWidgets.OnWidgetUpdate();
     }
-
     public override void OnEnabled(Context? context)
     {
         base.OnEnabled(context);
         if (context == null) return;
         StageWidgets.OnWidgetEnabled(context);
     }
-
     public override void OnDisabled(Context? context)
     {
         base.OnDisabled(context);
         if (context == null) return;
         StageWidgets.OnWidgetDisabled(context);
     }
-
     public override void OnAppWidgetOptionsChanged(Context? context, AppWidgetManager? appWidgetManager,
         int appWidgetId, Bundle? newOptions)
     {
@@ -49,7 +43,6 @@ public class StageWidgetBase : AppWidgetProvider
         if (context == null) return;
         StageWidgets.OnWidgetResized();
     }
-
     public override void OnReceive(Context? context, Intent? intent)
     {
         if (context != null && intent != null && StageWidgets.IsWidgetAction(intent.Action))
@@ -60,7 +53,6 @@ public class StageWidgetBase : AppWidgetProvider
         base.OnReceive(context, intent);
     }
 }
-
 [BroadcastReceiver(Enabled = true, Exported = true, Label = "@string/widget_name_normal")]
 [IntentFilter(new[] { AppWidgetManager.ActionAppwidgetUpdate })]
 [MetaData("android.appwidget.provider", Resource = "@xml/widget_stage_info")]
@@ -68,7 +60,6 @@ public sealed class StageWidgetNormal : StageWidgetBase
 {
     internal override PlayerThemeMode WidgetMode => PlayerThemeMode.Default;
 }
-
 [BroadcastReceiver(Enabled = true, Exported = true, Label = "@string/widget_name_cassette")]
 [IntentFilter(new[] { AppWidgetManager.ActionAppwidgetUpdate })]
 [MetaData("android.appwidget.provider", Resource = "@xml/widget_stage_info")]
@@ -76,7 +67,6 @@ public sealed class StageWidgetCassette : StageWidgetBase
 {
     internal override PlayerThemeMode WidgetMode => PlayerThemeMode.Cassette;
 }
-
 [BroadcastReceiver(Enabled = true, Exported = true, Label = "@string/widget_name_cd")]
 [IntentFilter(new[] { AppWidgetManager.ActionAppwidgetUpdate })]
 [MetaData("android.appwidget.provider", Resource = "@xml/widget_stage_info")]
@@ -84,7 +74,6 @@ public sealed class StageWidgetCd : StageWidgetBase
 {
     internal override PlayerThemeMode WidgetMode => PlayerThemeMode.Cd;
 }
-
 [BroadcastReceiver(Enabled = true, Exported = true, Label = "@string/widget_name_vinyl")]
 [IntentFilter(new[] { AppWidgetManager.ActionAppwidgetUpdate })]
 [MetaData("android.appwidget.provider", Resource = "@xml/widget_stage_info")]
@@ -92,13 +81,11 @@ public sealed class StageWidgetVinyl : StageWidgetBase
 {
     internal override PlayerThemeMode WidgetMode => PlayerThemeMode.Vinyl;
 }
-
 internal static class StageWidgets
 {
     private const string ActionPrev = "com.skeuo.player.widget.PREV";
     private const string ActionNext = "com.skeuo.player.widget.NEXT";
     private const string ActionToggle = "com.skeuo.player.widget.TOGGLE";
-
     private static readonly Type[] ProviderTypes =
     {
         typeof(StageWidgetNormal),
@@ -106,7 +93,6 @@ internal static class StageWidgets
         typeof(StageWidgetCd),
         typeof(StageWidgetVinyl)
     };
-
     private static readonly Action TickAction = OnTick;
     private static Handler? _handler;
     private static bool _scheduled;
@@ -120,11 +106,9 @@ internal static class StageWidgets
     private static float _widgetDiscAngle;
     private static float _widgetReelAngle;
     private static long _lastAnimateMs;
-
     private const float WidgetDiscSpeed = 26f;
     private const float WidgetReelSpeed = 38f;
     private const int WidgetAnimIntervalMs = 120;
-
     private sealed class WidgetState
     {
         public TrackInfo? Track;
@@ -137,7 +121,6 @@ internal static class StageWidgets
         public long PositionMs;
         public long TotalMs;
     }
-
     private static PlayerThemeMode ModeFor(Type providerType)
     {
         if (providerType == typeof(StageWidgetCassette)) return PlayerThemeMode.Cassette;
@@ -145,10 +128,8 @@ internal static class StageWidgets
         if (providerType == typeof(StageWidgetVinyl)) return PlayerThemeMode.Vinyl;
         return PlayerThemeMode.Default;
     }
-
     internal static bool IsWidgetAction(string? action) =>
         action == ActionPrev || action == ActionNext || action == ActionToggle;
-
     internal static void HandleAction(Context context, string? action)
     {
         var controller = PlaybackHost.Controller;
@@ -162,28 +143,24 @@ internal static class StageWidgets
         catch { }
         RequestUpdate(150);
     }
-
     internal static void OnWidgetEnabled(Context context)
     {
         _hasWidgets = true;
         _lastProbeMs = SystemClock.ElapsedRealtime();
         RequestUpdate(0);
     }
-
     internal static void OnWidgetUpdate()
     {
         _hasWidgets = true;
         _lastProbeMs = SystemClock.ElapsedRealtime();
         RequestUpdate(0);
     }
-
     internal static void OnWidgetResized()
     {
         _hasWidgets = true;
         _lastProbeMs = SystemClock.ElapsedRealtime();
         RequestUpdate(150);
     }
-
     internal static void OnWidgetDisabled(Context context)
     {
         var appCtx = context.ApplicationContext ?? context;
@@ -198,7 +175,6 @@ internal static class StageWidgets
             _cachedCoverBitmap = null;
         }
     }
-
     internal static void RequestUpdate(int delayMs = 150)
     {
         try
@@ -210,7 +186,6 @@ internal static class StageWidgets
         }
         catch { }
     }
-
     internal static void RequestProgress()
     {
         long now = SystemClock.ElapsedRealtime();
@@ -218,7 +193,6 @@ internal static class StageWidgets
         _lastProgressMs = now;
         RequestUpdate(150);
     }
-
     private static bool ProbeThrottled(Context ctx)
     {
         long now = SystemClock.ElapsedRealtime();
@@ -227,7 +201,6 @@ internal static class StageWidgets
         _hasWidgets = ProbeNow(ctx);
         return _hasWidgets;
     }
-
     private static bool ProbeNow(Context ctx)
     {
         try
@@ -243,19 +216,16 @@ internal static class StageWidgets
         catch { }
         return false;
     }
-
     private static ComponentName ComponentFor(Context ctx, Type providerType)
     {
         var javaClass = Java.Lang.Class.FromType(providerType);
         return new ComponentName(ctx, javaClass);
     }
-
     private static float NormalizeWidgetAngle(float angle)
     {
         angle %= 360f;
         return angle < 0f ? angle + 360f : angle;
     }
-
     private static void Schedule(int delayMs)
     {
         var handler = _handler;
@@ -276,7 +246,6 @@ internal static class StageWidgets
             _scheduled = false;
         }
     }
-
     private static void OnTick()
     {
         _scheduled = false;
@@ -285,7 +254,6 @@ internal static class StageWidgets
             var ctx = global::Android.App.Application.Context;
             if (ctx == null) return;
             UpdateAll(ctx, out WidgetState state);
-
             if (state.Animate && state.Playing && _hasWidgets)
             {
                 long now = SystemClock.ElapsedRealtime();
@@ -303,7 +271,6 @@ internal static class StageWidgets
         }
         catch { }
     }
-
     private static WidgetState BuildState(Context ctx)
     {
         var appCtx = ctx.ApplicationContext ?? ctx;
@@ -319,14 +286,12 @@ internal static class StageWidgets
         {
             settings = new AppSettings();
         }
-
         var controller = PlaybackHost.Controller;
         TrackInfo? track = controller?.CurrentTrack;
         bool playing = false;
         long pos = 0;
         long total = 0;
         bool canControl = false;
-
         if (controller != null)
         {
             try { playing = controller.IsPlaying; } catch { }
@@ -336,7 +301,6 @@ internal static class StageWidgets
             try { count = controller.Playlist.Count; } catch { }
             canControl = count > 0;
         }
-
         if (track == null)
         {
             track = ResolveFallbackTrack(appCtx, settings);
@@ -348,7 +312,6 @@ internal static class StageWidgets
         {
             total = track.DurationMs;
         }
-
         state.Track = track;
         state.Playing = playing;
         state.Fraction = total > 0 ? Math.Max(0f, Math.Min(1f, (float)pos / total)) : 0f;
@@ -371,7 +334,6 @@ internal static class StageWidgets
             _cachedCoverKey = null;
             _cachedCoverBitmap = null;
         }
-
         bool dark = settings.IsDark;
         if (settings.FollowSystemTheme)
         {
@@ -390,30 +352,15 @@ internal static class StageWidgets
         state.Animate = settings.WidgetAnimationEnabled;
         return state;
     }
-
     private static TrackInfo? ResolveFallbackTrack(Context ctx, AppSettings settings)
     {
         string? path = settings.LastTrackPath;
         if (string.IsNullOrWhiteSpace(path)) return null;
         if (_fallbackTrack != null && string.Equals(_fallbackPath, path, StringComparison.OrdinalIgnoreCase))
             return _fallbackTrack;
-
         TrackInfo? found = null;
-        try
-        {
-            var cached = LibraryCache.Load(ctx.FilesDir?.AbsolutePath);
-            for (int i = 0; i < cached.Count; i++)
-            {
-                var t = cached[i];
-                if (t != null && string.Equals(t.FilePath, path, StringComparison.OrdinalIgnoreCase))
-                {
-                    found = t;
-                    break;
-                }
-            }
-        }
+        try { found = MusicInfoProvider.QueryByPath(ctx, path); }
         catch { }
-
         if (found == null)
         {
             string name = string.Empty;
@@ -429,7 +376,6 @@ internal static class StageWidgets
         _fallbackPath = path;
         return found;
     }
-
     private static void UpdateAll(Context ctx, out WidgetState state)
     {
         var appCtx = ctx.ApplicationContext ?? ctx;
@@ -439,10 +385,8 @@ internal static class StageWidgets
             state = BuildState(appCtx);
             return;
         }
-
         state = BuildState(appCtx);
         bool any = false;
-
         foreach (var type in ProviderTypes)
         {
             int[]? ids = null;
@@ -455,7 +399,6 @@ internal static class StageWidgets
                 try { UpdateOne(appCtx, mgr, ids[i], type, mode, state); } catch { }
             }
         }
-
         _hasWidgets = any;
         if (!any)
         {
@@ -465,7 +408,6 @@ internal static class StageWidgets
             _cachedCoverBitmap = null;
         }
     }
-
     private static void UpdateOne(Context ctx, AppWidgetManager mgr, int widgetId, Type providerType,
         PlayerThemeMode mode, WidgetState state)
     {
@@ -483,7 +425,6 @@ internal static class StageWidgets
             }
         }
         catch { }
-
         var views = new RemoteViews(ctx.PackageName, Resource.Layout.widget_stage);
         var bmp = RenderStage(ctx, mode, state, widthDp, heightDp);
         if (bmp != null)
@@ -492,7 +433,6 @@ internal static class StageWidgets
         }
         views.SetImageViewResource(Resource.Id.widget_btn_play,
             state.Playing ? Resource.Drawable.ic_widget_pause : Resource.Drawable.ic_widget_play);
-
         PendingIntent? launchPi = null;
         try
         {
@@ -505,19 +445,15 @@ internal static class StageWidgets
             }
         }
         catch { }
-
         if (launchPi != null)
         {
             try { views.SetOnClickPendingIntent(Resource.Id.widget_stage_image, launchPi); } catch { }
         }
-
         SetControl(ctx, views, providerType, state, Resource.Id.widget_btn_prev, ActionPrev, 9101, launchPi);
         SetControl(ctx, views, providerType, state, Resource.Id.widget_btn_play, ActionToggle, 9102, launchPi);
         SetControl(ctx, views, providerType, state, Resource.Id.widget_btn_next, ActionNext, 9103, launchPi);
-
         mgr.UpdateAppWidget(widgetId, views);
     }
-
     private static void SetControl(Context ctx, RemoteViews views, Type providerType, WidgetState state,
         int viewId, string action, int requestCode, PendingIntent? fallback)
     {
@@ -539,7 +475,6 @@ internal static class StageWidgets
             try { views.SetOnClickPendingIntent(viewId, pi); } catch { }
         }
     }
-
     private static Bitmap? RenderStage(Context ctx, PlayerThemeMode mode, WidgetState state, int widthDp, int heightDp)
     {
         float density = 1f;
@@ -551,7 +486,6 @@ internal static class StageWidgets
         float stageW = Math.Min(boxW, boxH * stageAspect);
         int width = (int)Math.Round(stageW * scale);
         int height = (int)Math.Round(width / stageAspect);
-
         const int maxPixels = 150000;
         long pixels = (long)width * height;
         if (pixels > maxPixels)
@@ -562,7 +496,6 @@ internal static class StageWidgets
         }
         width = Math.Max(120, Math.Min(width, 360));
         height = Math.Max(160, Math.Min(height, 480));
-
         StageView? view = null;
         try
         {
@@ -584,7 +517,6 @@ internal static class StageWidgets
             int hSpec = View.MeasureSpec.MakeMeasureSpec(height, MeasureSpecMode.Exactly);
             view.Measure(wSpec, hSpec);
             view.Layout(0, 0, width, height);
-
             var bmp = Bitmap.CreateBitmap(width, height, Bitmap.Config.Argb8888!);
             if (bmp == null) return null;
             using (var canvas = new Canvas(bmp))

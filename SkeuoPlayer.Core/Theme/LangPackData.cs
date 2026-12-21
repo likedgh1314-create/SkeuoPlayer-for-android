@@ -1,7 +1,5 @@
 using System.Collections.Generic;
-
 namespace SkeuoPlayer.Core.Theme;
-
 public static partial class LangPack
 {
     private static void FillData(Dictionary<string, string[]> packs)
@@ -185,7 +183,33 @@ public static partial class LangPack
 開啟播放清單
 開啟專輯
 開啟設定
-");
+播放佇列
+下一首播放
+加入佇列
+從佇列移除
+上移
+下移
+藝術家
+暫無藝術家
+佇列為空
+曲目詳情
+藝術家
+專輯
+專輯藝術家
+作曲
+流派
+年份
+碟 · 曲目
+格式
+規格
+時長
+檔案大小
+檔案路徑
+藝術家
+專輯
+播完停止
+駐留模式
+點擊歌曲後留在目前清單，連續選歌不跳回播放頁；關閉則選歌後返回播放頁");
         Add(packs, "de", @"Skeuo Player — Walkman
 Unbekannter Interpret
 Sprache: Deutsch (wechseln)
@@ -365,7 +389,33 @@ Alle Titel öffnen
 Playlists öffnen
 Alben öffnen
 Einstellungen öffnen
-");
+Playing queue
+Play next
+Add to queue
+Remove from queue
+Move up
+Move down
+Artists
+No artists found
+Queue is empty
+Track details
+Artist
+Album
+Album artist
+Composer
+Genre
+Year
+Disc · Track
+Format
+Specs
+Duration
+File size
+File path
+Artist
+Album
+Stop after
+In der Liste bleiben
+Nach der Auswahl eines Titels bleibt die aktuelle Liste geöffnet; deaktiviert kehrt man zum Player zurück");
         Add(packs, "fr", @"Skeuo Player — Walkman
 Artiste inconnu
 Langue : français (changer)
@@ -545,7 +595,33 @@ Ouvrir tous les titres
 Ouvrir les playlists
 Ouvrir les albums
 Ouvrir les réglages
-");
+Playing queue
+Play next
+Add to queue
+Remove from queue
+Move up
+Move down
+Artists
+No artists found
+Queue is empty
+Track details
+Artist
+Album
+Album artist
+Composer
+Genre
+Year
+Disc · Track
+Format
+Specs
+Duration
+File size
+File path
+Artist
+Album
+Stop after
+Rester dans la liste
+Garde la liste actuelle ouverte après avoir choisi un morceau ; désactivé, revient au lecteur");
         Add(packs, "es", @"Skeuo Player — Walkman
 Artista desconocido
 Idioma: español (cambiar)
@@ -725,7 +801,33 @@ Abrir toda la música
 Abrir listas
 Abrir álbumes
 Abrir ajustes
-");
+Playing queue
+Play next
+Add to queue
+Remove from queue
+Move up
+Move down
+Artists
+No artists found
+Queue is empty
+Track details
+Artist
+Album
+Album artist
+Composer
+Genre
+Year
+Disc · Track
+Format
+Specs
+Duration
+File size
+File path
+Artist
+Album
+Stop after
+Permanecer en la lista
+Mantiene la lista actual abierta al elegir una canción; desactivado vuelve al reproductor");
         Add(packs, "it", @"Skeuo Player — Walkman
 Artista sconosciuto
 Lingua: italiano (cambia)
@@ -905,7 +1007,33 @@ Apri tutta la musica
 Apri le playlist
 Apri gli album
 Apri le impostazioni
-");
+Playing queue
+Play next
+Add to queue
+Remove from queue
+Move up
+Move down
+Artists
+No artists found
+Queue is empty
+Track details
+Artist
+Album
+Album artist
+Composer
+Genre
+Year
+Disc · Track
+Format
+Specs
+Duration
+File size
+File path
+Artist
+Album
+Stop after
+Resta nella lista
+Mantiene aperta la lista attuale dopo aver scelto un brano; se disattivato torna al lettore");
         Add(packs, "pt", @"Skeuo Player — Walkman
 Artista desconhecido
 Idioma: português (alterar)
@@ -1085,7 +1213,33 @@ Abrir toda a música
 Abrir listas
 Abrir álbuns
 Abrir definições
-");
+Playing queue
+Play next
+Add to queue
+Remove from queue
+Move up
+Move down
+Artists
+No artists found
+Queue is empty
+Track details
+Artist
+Album
+Album artist
+Composer
+Genre
+Year
+Disc · Track
+Format
+Specs
+Duration
+File size
+File path
+Artist
+Album
+Stop after
+Ficar na lista
+Mantém a lista atual aberta ao escolher uma música; desativado volta ao player");
         Add(packs, "ru", @"Skeuo Player — Walkman
 Неизвестный исполнитель
 Язык: русский (изменить)
@@ -1265,7 +1419,33 @@ Hi-Res
 Открыть плейлисты
 Открыть альбомы
 Открыть настройки
-");
+Playing queue
+Play next
+Add to queue
+Remove from queue
+Move up
+Move down
+Artists
+No artists found
+Queue is empty
+Track details
+Artist
+Album
+Album artist
+Composer
+Genre
+Year
+Disc · Track
+Format
+Specs
+Duration
+File size
+File path
+Artist
+Album
+Stop after
+Оставаться в списке
+После выбора песни текущий список остаётся открытым; при выключении возвращается к плееру");
         Add(packs, "ko", @"Skeuo Player — Walkman
 알 수 없는 아티스트
 언어: 한국어 (변경)
@@ -1445,7 +1625,33 @@ Hi-Res
 재생목록 열기
 앨범 열기
 설정 열기
-");
+Playing queue
+Play next
+Add to queue
+Remove from queue
+Move up
+Move down
+Artists
+No artists found
+Queue is empty
+Track details
+Artist
+Album
+Album artist
+Composer
+Genre
+Year
+Disc · Track
+Format
+Specs
+Duration
+File size
+File path
+Artist
+Album
+Stop after
+목록에 머무르기
+곡을 선택해도 현재 목록을 그대로 유지합니다. 끄면 플레이어로 돌아갑니다");
         Add(packs, "nl", @"Skeuo Player — Walkman
 Onbekende artiest
 Taal: Nederlands (wisselen)
@@ -1625,7 +1831,33 @@ Alle muziek openen
 Afspeellijsten openen
 Albums openen
 Instellingen openen
-");
+Playing queue
+Play next
+Add to queue
+Remove from queue
+Move up
+Move down
+Artists
+No artists found
+Queue is empty
+Track details
+Artist
+Album
+Album artist
+Composer
+Genre
+Year
+Disc · Track
+Format
+Specs
+Duration
+File size
+File path
+Artist
+Album
+Stop after
+In lijst blijven
+Houdt de huidige lijst open na het kiezen van een nummer; uitgeschakeld keert terug naar de speler");
         Add(packs, "pl", @"Skeuo Player — Walkman
 Nieznany wykonawca
 Język: polski (zmień)
@@ -1805,7 +2037,33 @@ Otwórz całą muzykę
 Otwórz playlisty
 Otwórz albumy
 Otwórz ustawienia
-");
+Playing queue
+Play next
+Add to queue
+Remove from queue
+Move up
+Move down
+Artists
+No artists found
+Queue is empty
+Track details
+Artist
+Album
+Album artist
+Composer
+Genre
+Year
+Disc · Track
+Format
+Specs
+Duration
+File size
+File path
+Artist
+Album
+Stop after
+Pozostań na liście
+Po wybraniu utworu bieżąca lista pozostaje otwarta; wyłączone wraca do odtwarzacza");
         Add(packs, "tr", @"Skeuo Player — Walkman
 Bilinmeyen sanatçı
 Dil: Türkçe (değiştir)
@@ -1985,7 +2243,33 @@ Tüm müziği aç
 Listeleri aç
 Albümleri aç
 Ayarları aç
-");
+Playing queue
+Play next
+Add to queue
+Remove from queue
+Move up
+Move down
+Artists
+No artists found
+Queue is empty
+Track details
+Artist
+Album
+Album artist
+Composer
+Genre
+Year
+Disc · Track
+Format
+Specs
+Duration
+File size
+File path
+Artist
+Album
+Stop after
+Listede kal
+Parça seçtikten sonra geçerli liste açık kalır; kapalıyken oynatıcıya döner");
         Add(packs, "vi", @"Skeuo Player — Walkman
 Nghệ sĩ không rõ
 Ngôn ngữ: Tiếng Việt (đổi)
@@ -2165,7 +2449,33 @@ Mở toàn bộ nhạc
 Mở danh sách phát
 Mở album
 Mở cài đặt
-");
+Playing queue
+Play next
+Add to queue
+Remove from queue
+Move up
+Move down
+Artists
+No artists found
+Queue is empty
+Track details
+Artist
+Album
+Album artist
+Composer
+Genre
+Year
+Disc · Track
+Format
+Specs
+Duration
+File size
+File path
+Artist
+Album
+Stop after
+Ở lại danh sách
+Giữ danh sách hiện tại mở sau khi chọn bài hát; tắt sẽ quay lại trình phát");
         Add(packs, "cs", @"Skeuo Player — Walkman
 Neznámý interpret
 Jazyk: čeština (změnit)
@@ -2345,7 +2655,33 @@ Otevřít všechnu hudbu
 Otevřít playlisty
 Otevřít alba
 Otevřít nastavení
-");
+Playing queue
+Play next
+Add to queue
+Remove from queue
+Move up
+Move down
+Artists
+No artists found
+Queue is empty
+Track details
+Artist
+Album
+Album artist
+Composer
+Genre
+Year
+Disc · Track
+Format
+Specs
+Duration
+File size
+File path
+Artist
+Album
+Stop after
+Zůstat v seznamu
+Po výběru skladby zůstane aktuální seznam otevřený; vypnuto se vrátí do přehrávače");
         Add(packs, "sk", @"Skeuo Player — Walkman
 Neznámy interpret
 Jazyk: slovenčina (zmeniť)
@@ -2525,7 +2861,33 @@ Otvoriť všetku hudbu
 Otvoriť playlisty
 Otvoriť albumy
 Otvoriť nastavenia
-");
+Playing queue
+Play next
+Add to queue
+Remove from queue
+Move up
+Move down
+Artists
+No artists found
+Queue is empty
+Track details
+Artist
+Album
+Album artist
+Composer
+Genre
+Year
+Disc · Track
+Format
+Specs
+Duration
+File size
+File path
+Artist
+Album
+Stop after
+Zostať v zozname
+Po výbere skladby zostane aktuálny zoznam otvorený; vypnuté sa vráti do prehrávača");
         Add(packs, "sl", @"Skeuo Player — Walkman
 Neznan izvajalec
 Jezik: slovenščina (spremeni)
@@ -2705,7 +3067,33 @@ Odpri vso glasbo
 Odpri sezname
 Odpri albume
 Odpri nastavitve
-");
+Playing queue
+Play next
+Add to queue
+Remove from queue
+Move up
+Move down
+Artists
+No artists found
+Queue is empty
+Track details
+Artist
+Album
+Album artist
+Composer
+Genre
+Year
+Disc · Track
+Format
+Specs
+Duration
+File size
+File path
+Artist
+Album
+Stop after
+Ostani na seznamu
+Po izbiri skladbe trenutni seznam ostane odprt; izklopljeno se vrne v predvajalnik");
         Add(packs, "hr", @"Skeuo Player — Walkman
 Nepoznati izvođač
 Jezik: hrvatski (promijeni)
@@ -2885,7 +3273,33 @@ Otvori svu glazbu
 Otvori popise
 Otvori albume
 Otvori postavke
-");
+Playing queue
+Play next
+Add to queue
+Remove from queue
+Move up
+Move down
+Artists
+No artists found
+Queue is empty
+Track details
+Artist
+Album
+Album artist
+Composer
+Genre
+Year
+Disc · Track
+Format
+Specs
+Duration
+File size
+File path
+Artist
+Album
+Stop after
+Ostani na popisu
+Nakon odabira skladbe trenutni popis ostaje otvoren; isključeno vraća se u reproduktor");
         Add(packs, "bg", @"Skeuo Player — Walkman
 Неизвестен изпълнител
 Език: български (промяна)
@@ -3065,7 +3479,33 @@ Hi-Res
 Отвори плейлистите
 Отвори албумите
 Отвори настройките
-");
+Playing queue
+Play next
+Add to queue
+Remove from queue
+Move up
+Move down
+Artists
+No artists found
+Queue is empty
+Track details
+Artist
+Album
+Album artist
+Composer
+Genre
+Year
+Disc · Track
+Format
+Specs
+Duration
+File size
+File path
+Artist
+Album
+Stop after
+Оставане в списъка
+След избор на песен текущият списък остава отворен; изключено се връща към плейъра");
         Add(packs, "el", @"Skeuo Player — Walkman
 Άγνωστος καλλιτέχνης
 Γλώσσα: ελληνικά (αλλαγή)
@@ -3245,7 +3685,33 @@ Hi-Res
 Άνοιγμα λιστών
 Άνοιγμα άλμπουμ
 Άνοιγμα ρυθμίσεων
-");
+Playing queue
+Play next
+Add to queue
+Remove from queue
+Move up
+Move down
+Artists
+No artists found
+Queue is empty
+Track details
+Artist
+Album
+Album artist
+Composer
+Genre
+Year
+Disc · Track
+Format
+Specs
+Duration
+File size
+File path
+Artist
+Album
+Stop after
+Παραμονή στη λίστα
+Διατηρεί ανοιχτή την τρέχουσα λίστα μετά την επιλογή τραγουδιού· όταν είναι ανενεργό επιστρέφει στο πρόγραμμα αναπαραγωγής");
         Add(packs, "ro", @"Skeuo Player — Walkman
 Artist necunoscut
 Limbă: română (schimbă)
@@ -3425,7 +3891,33 @@ Deschide toată muzica
 Deschide listele
 Deschide albumele
 Deschide setările
-");
+Playing queue
+Play next
+Add to queue
+Remove from queue
+Move up
+Move down
+Artists
+No artists found
+Queue is empty
+Track details
+Artist
+Album
+Album artist
+Composer
+Genre
+Year
+Disc · Track
+Format
+Specs
+Duration
+File size
+File path
+Artist
+Album
+Stop after
+Rămâi în listă
+Menține lista curentă deschisă după selectarea unei piese; dezactivat revine la player");
         Add(packs, "hu", @"Skeuo Player — Walkman
 Ismeretlen előadó
 Nyelv: magyar (módosítás)
@@ -3605,7 +4097,33 @@ Szünet / Folytatás
 Listák megnyitása
 Albumok megnyitása
 Beállítások megnyitása
-");
+Playing queue
+Play next
+Add to queue
+Remove from queue
+Move up
+Move down
+Artists
+No artists found
+Queue is empty
+Track details
+Artist
+Album
+Album artist
+Composer
+Genre
+Year
+Disc · Track
+Format
+Specs
+Duration
+File size
+File path
+Artist
+Album
+Stop after
+Maradás a listában
+A dal kiválasztása után a lista nyitva marad; kikapcsolva visszatér a lejátszóhoz");
         Add(packs, "fi", @"Skeuo Player — Walkman
 Tuntematon esittäjä
 Kieli: suomi (vaihda)
@@ -3785,7 +4303,33 @@ Avaa kaikki musiikki
 Avaa soittolistat
 Avaa albumit
 Avaa asetukset
-");
+Playing queue
+Play next
+Add to queue
+Remove from queue
+Move up
+Move down
+Artists
+No artists found
+Queue is empty
+Track details
+Artist
+Album
+Album artist
+Composer
+Genre
+Year
+Disc · Track
+Format
+Specs
+Duration
+File size
+File path
+Artist
+Album
+Stop after
+Pysy listassa
+Pitää nykyisen listan auki kappaleen valinnan jälkeen; pois päältä palaa soittimeen");
         Add(packs, "sv", @"Skeuo Player — Walkman
 Okänd artist
 Språk: svenska (ändra)
@@ -3965,7 +4509,33 @@ Pausa / Fortsätt
 Öppna spellistor
 Öppna album
 Öppna inställningar
-");
+Playing queue
+Play next
+Add to queue
+Remove from queue
+Move up
+Move down
+Artists
+No artists found
+Queue is empty
+Track details
+Artist
+Album
+Album artist
+Composer
+Genre
+Year
+Disc · Track
+Format
+Specs
+Duration
+File size
+File path
+Artist
+Album
+Stop after
+Stanna i listan
+Håller aktuell lista öppen efter att en låt valts; avstängt återgår till spelaren");
         Add(packs, "da", @"Skeuo Player — Walkman
 Ukendt kunstner
 Sprog: dansk (skift)
@@ -4145,7 +4715,33 @@ Pause / Fortsæt
 Åbn spillelister
 Åbn album
 Åbn indstillinger
-");
+Playing queue
+Play next
+Add to queue
+Remove from queue
+Move up
+Move down
+Artists
+No artists found
+Queue is empty
+Track details
+Artist
+Album
+Album artist
+Composer
+Genre
+Year
+Disc · Track
+Format
+Specs
+Duration
+File size
+File path
+Artist
+Album
+Stop after
+Bliv i listen
+Holder den aktuelle liste åben efter valg af et nummer; slået fra vender tilbage til afspilleren");
         Add(packs, "no", @"Skeuo Player — Walkman
 Ukjent artist
 Språk: norsk (endres)
@@ -4325,7 +4921,33 @@ Pause / Fortsett
 Åpne spillelister
 Åpne album
 Åpne innstillinger
-");
+Playing queue
+Play next
+Add to queue
+Remove from queue
+Move up
+Move down
+Artists
+No artists found
+Queue is empty
+Track details
+Artist
+Album
+Album artist
+Composer
+Genre
+Year
+Disc · Track
+Format
+Specs
+Duration
+File size
+File path
+Artist
+Album
+Stop after
+Bli i listen
+Holder den gjeldende listen åpen etter at en sang er valgt; avslått går tilbake til spilleren");
         Add(packs, "et", @"Skeuo Player — Walkman
 Tundmatu esitaja
 Keel: eesti (muuda)
@@ -4505,7 +5127,33 @@ Ava kogu muusika
 Ava esitusloendid
 Ava albumid
 Ava seaded
-");
+Playing queue
+Play next
+Add to queue
+Remove from queue
+Move up
+Move down
+Artists
+No artists found
+Queue is empty
+Track details
+Artist
+Album
+Album artist
+Composer
+Genre
+Year
+Disc · Track
+Format
+Specs
+Duration
+File size
+File path
+Artist
+Album
+Stop after
+Jää nimekirja
+Pärast loo valimist jääb praegune nimekiri avatuks; väljalülitamisel naaseb mängijasse");
         Add(packs, "lv", @"Skeuo Player — Walkman
 Nezināms izpildītājs
 Valoda: latviešu (mainīt)
@@ -4685,7 +5333,33 @@ Atvērt visu mūziku
 Atvērt sarakstus
 Atvērt albumus
 Atvērt iestatījumus
-");
+Playing queue
+Play next
+Add to queue
+Remove from queue
+Move up
+Move down
+Artists
+No artists found
+Queue is empty
+Track details
+Artist
+Album
+Album artist
+Composer
+Genre
+Year
+Disc · Track
+Format
+Specs
+Duration
+File size
+File path
+Artist
+Album
+Stop after
+Palikt sarakstā
+Pēc dziesmas izvēles pašreizējais saraksts paliek atvērts; izslēdzot atgriežas atskaņotājā");
         Add(packs, "lt", @"Skeuo Player — Walkman
 Nežinomas atlikėjas
 Kalba: lietuvių (keisti)
@@ -4865,7 +5539,33 @@ Atidaryti visą muziką
 Atidaryti grojaraščius
 Atidaryti albumus
 Atidaryti nustatymus
-");
+Playing queue
+Play next
+Add to queue
+Remove from queue
+Move up
+Move down
+Artists
+No artists found
+Queue is empty
+Track details
+Artist
+Album
+Album artist
+Composer
+Genre
+Year
+Disc · Track
+Format
+Specs
+Duration
+File size
+File path
+Artist
+Album
+Stop after
+Likti sąraše
+Pasirinkus dainą, dabartinis sąrašas lieka atidarytas; išjungus grįžta į grotuvą");
         Add(packs, "ms", @"Skeuo Player — Walkman
 Artis tidak diketahui
 Bahasa: Melayu (tukar)
@@ -5045,7 +5745,33 @@ Buka semua muzik
 Buka senarai main
 Buka album
 Buka tetapan
-");
+Playing queue
+Play next
+Add to queue
+Remove from queue
+Move up
+Move down
+Artists
+No artists found
+Queue is empty
+Track details
+Artist
+Album
+Album artist
+Composer
+Genre
+Year
+Disc · Track
+Format
+Specs
+Duration
+File size
+File path
+Artist
+Album
+Stop after
+Kekal dalam senarai
+Mengekalkan senarai semasa terbuka selepas memilih lagu; dimatikan kembali kepada pemain");
         Add(packs, "kk", @"Skeuo Player — Walkman
 Белгісіз орындаушы
 Тіл: қазақша (өзгерту)
@@ -5225,7 +5951,32 @@ Hi-Res әндер табылмады\n(88,2 kHz немесе 24 биттен б�
 Тізімдерді ашу
 Альбомдарды ашу
 Параметрлерді ашу
-");
-
+Playing queue
+Play next
+Add to queue
+Remove from queue
+Move up
+Move down
+Artists
+No artists found
+Queue is empty
+Track details
+Artist
+Album
+Album artist
+Composer
+Genre
+Year
+Disc · Track
+Format
+Specs
+Duration
+File size
+File path
+Artist
+Album
+Stop after
+Тізімде қалу
+Ән таңдалғаннан кейін ағымдағы тізім ашық қалады; өшірілсе ойнатқышқа оралады");
     }
 }

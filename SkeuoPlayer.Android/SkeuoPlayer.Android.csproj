@@ -8,7 +8,7 @@
     <LangVersion>latest</LangVersion>
     <OutputType>Exe</OutputType>
     <ApplicationId>com.skeuo.player</ApplicationId>
-    <ApplicationVersion>1</ApplicationVersion>
+    <ApplicationVersion>4</ApplicationVersion>
     <ApplicationDisplayVersion>1.0</ApplicationDisplayVersion>
     <SupportedOSPlatformVersion>24.0</SupportedOSPlatformVersion>
     

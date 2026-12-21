@@ -6,9 +6,7 @@ using Android.OS;
 using SkeuoPlayer.Core.Logic;
 using SkeuoPlayer.Core.Model;
 using SkeuoPlayer.Core.Theme;
-
 namespace SkeuoPlayer.Android;
-
 [Service(Exported = false, ForegroundServiceType = ForegroundService.TypeMediaPlayback)]
 public sealed class PlaybackKeepAliveService : Service
 {
@@ -19,29 +17,16 @@ public sealed class PlaybackKeepAliveService : Service
         public PlaybackKeepAliveService Service => _service;
         public PlaybackController? Controller => _service.Controller;
     }
-
     private readonly LocalBinder _binder;
     private bool _foreground;
     private PowerManager.WakeLock? _wakeLock;
-    private PowerManager.WakeLock? _timedWakeLock;
-    private global::Android.OS.Handler? _handler;
-    private Action? _backgroundAction;
-    private Action? _shutdownAction;
-    private Action? _dismissAction;
-    private const int BackgroundDelayMs = 2000;
-    private const int ShutdownDelayMs = 10000;
-    private const long ExtendWakeLockMs = 5000;
-    private const int NotificationDismissMs = 1800000;
-
     public PlaybackController? Controller => PlaybackHost.Controller;
-
     public PlaybackKeepAliveService()
     {
         _binder = new LocalBinder(this);
     }
     private const string ChannelId = "skeuo_playback";
     private const int NotificationId = 0x5CE0;
-
     public const string ActionPrev = "skeuo.player.PREV";
     public const string ActionNext = "skeuo.player.NEXT";
     public const string ActionToggle = "skeuo.player.TOGGLE";
@@ -54,14 +39,12 @@ public sealed class PlaybackKeepAliveService : Service
     public const string ActionSetMode = "skeuo.player.SET_MODE";
     public const string ExtraModeValue = "skeuo.player.MODE_VALUE";
     public const string ExtraSeekMs = "skeuo.player.SEEK_MS";
-
     private static PlaybackKeepAliveService? _instance;
     private static bool _playing;
     private static string _title = string.Empty;
     private static string _artist = string.Empty;
     private static string _album = string.Empty;
     private static long _durationMs;
-
     public static void StartKeepAlive(Context? ctx)
     {
         if (_instance?._foreground == true) return;
@@ -74,10 +57,8 @@ public sealed class PlaybackKeepAliveService : Service
         }
         catch
         {
-
         }
     }
-
     public static void StopKeepAlive(Context? ctx)
     {
         _playing = false;
@@ -86,7 +67,6 @@ public sealed class PlaybackKeepAliveService : Service
         try { ctx.StopService(new Intent(ctx, typeof(PlaybackKeepAliveService))); }
         catch { }
     }
-
     public static void StopPlaybackService(Context? ctx)
     {
         _playing = false;
@@ -96,9 +76,6 @@ public sealed class PlaybackKeepAliveService : Service
             inst._foreground = false;
             try
             {
-                inst._handler?.RemoveCallbacks(inst._backgroundAction);
-                inst._handler?.RemoveCallbacks(inst._shutdownAction);
-                inst._handler?.RemoveCallbacks(inst._dismissAction);
                 inst.ReleaseWakeLocks();
                 inst.StopForeground(true);
                 var manager = inst.GetSystemService(NotificationService) as NotificationManager;
@@ -115,7 +92,6 @@ public sealed class PlaybackKeepAliveService : Service
         try { ctx.StopService(new Intent(ctx, typeof(PlaybackKeepAliveService))); }
         catch { }
     }
-
     public static void UpdateNowPlaying(string? title, string? artist, string? album,
                                         long durationMs, byte[]? cover)
     {
@@ -123,12 +99,10 @@ public sealed class PlaybackKeepAliveService : Service
         _artist = artist ?? string.Empty;
         _album = album ?? string.Empty;
         _durationMs = durationMs;
-
         PlaybackMediaSession.Ensure(global::Android.App.Application.Context);
         PlaybackMediaSession.UpdateMetadata(_title, _artist, _album, _durationMs, cover);
         if (_instance?._foreground == true) _instance.RefreshNotification();
     }
-
     internal static void RefreshNotificationIfActive()
     {
         if (_instance?._foreground == true)
@@ -136,26 +110,18 @@ public sealed class PlaybackKeepAliveService : Service
             try { _instance.RefreshNotification(); } catch { }
         }
     }
-
     public static void SetPlaying(Context? ctx, bool playing, long positionMs)
     {
         _playing = playing;
         PlaybackMediaSession.UpdateState(playing, positionMs);
-
         if (playing) StartKeepAlive(ctx);
         if (_instance == null) return;
         if (_instance._foreground) _instance.RefreshNotification();
-        if (!playing) _instance.ScheduleBackgroundTransition();
     }
-
     public override void OnCreate()
     {
         base.OnCreate();
         _instance = this;
-        _handler = new global::Android.OS.Handler(global::Android.OS.Looper.MainLooper!);
-        _backgroundAction = OnBackgroundTransition;
-        _shutdownAction = OnShutdownCheck;
-        _dismissAction = OnNotificationDismiss;
         try
         {
             var pm = GetSystemService(PowerService) as PowerManager;
@@ -163,8 +129,6 @@ public sealed class PlaybackKeepAliveService : Service
             {
                 _wakeLock = pm.NewWakeLock(WakeLockFlags.Partial, "SkeuoPlayer:playback");
                 _wakeLock?.SetReferenceCounted(false);
-                _timedWakeLock = pm.NewWakeLock(WakeLockFlags.Partial, "SkeuoPlayer:timed");
-                _timedWakeLock?.SetReferenceCounted(false);
             }
         }
         catch { }
@@ -178,9 +142,7 @@ public sealed class PlaybackKeepAliveService : Service
         }
         catch { }
     }
-
     public override IBinder? OnBind(Intent? intent) => _binder;
-
     public override StartCommandResult OnStartCommand(Intent? intent, StartCommandFlags flags, int startId)
     {
         if (intent == null)
@@ -193,28 +155,20 @@ public sealed class PlaybackKeepAliveService : Service
             StopSelf();
             return StartCommandResult.NotSticky;
         }
-
         string? action = intent.Action;
         bool control = !string.IsNullOrEmpty(action) && IsControlAction(action);
-
         _instance = this;
         EnsureForeground();
-
         if (control)
         {
             PlaybackControlDispatcher.Post(intent, this);
         }
-
         return StartCommandResult.Sticky;
     }
-
     private void EnsureForeground()
     {
         try
         {
-            _handler?.RemoveCallbacks(_backgroundAction);
-            _handler?.RemoveCallbacks(_shutdownAction);
-            _handler?.RemoveCallbacks(_dismissAction);
             CreateChannel();
             var notification = BuildNotification();
             if (Build.VERSION.SdkInt >= BuildVersionCodes.Q)
@@ -230,79 +184,8 @@ public sealed class PlaybackKeepAliveService : Service
         }
         catch
         {
-
         }
     }
-
-    private void ScheduleBackgroundTransition()
-    {
-        try
-        {
-            _handler?.RemoveCallbacks(_backgroundAction);
-            _handler?.PostDelayed(_backgroundAction!, BackgroundDelayMs);
-        }
-        catch { }
-    }
-
-    private void OnBackgroundTransition()
-    {
-        if (_playing || !_foreground) return;
-        bool wasHeld = false;
-        try
-        {
-            StopForeground(false);
-            _foreground = false;
-        }
-        catch { }
-        try
-        {
-            if (_wakeLock != null && _wakeLock.IsHeld)
-            {
-                wasHeld = true;
-                _wakeLock.Release();
-            }
-        }
-        catch { }
-        if (wasHeld)
-        {
-            try
-            {
-                if (_timedWakeLock != null && !_timedWakeLock.IsHeld)
-                    _timedWakeLock.Acquire(ExtendWakeLockMs);
-            }
-            catch { }
-        }
-        try
-        {
-            _handler?.RemoveCallbacks(_dismissAction);
-            _handler?.PostDelayed(_dismissAction!, NotificationDismissMs);
-        }
-        catch { }
-        try
-        {
-            _handler?.RemoveCallbacks(_shutdownAction);
-            _handler?.PostDelayed(_shutdownAction!, ShutdownDelayMs);
-        }
-        catch { }
-    }
-
-    private void OnShutdownCheck()
-    {
-        if (_playing || _foreground) return;
-        try { StopSelf(); } catch { }
-    }
-
-    private void OnNotificationDismiss()
-    {
-        if (_playing || _foreground) return;
-        try
-        {
-            var manager = GetSystemService(NotificationService) as NotificationManager;
-            manager?.Cancel(NotificationId);
-        }
-        catch { }
-    }
-
     private void ReleaseWakeLocks()
     {
         try
@@ -310,13 +193,7 @@ public sealed class PlaybackKeepAliveService : Service
             if (_wakeLock != null && _wakeLock.IsHeld) _wakeLock.Release();
         }
         catch { }
-        try
-        {
-            if (_timedWakeLock != null && _timedWakeLock.IsHeld) _timedWakeLock.Release();
-        }
-        catch { }
     }
-
     private static bool IsControlAction(string action)
     {
         switch (action)
@@ -336,24 +213,15 @@ public sealed class PlaybackKeepAliveService : Service
                 return false;
         }
     }
-
     public override void OnTaskRemoved(Intent? rootIntent)
     {
-        try { PlaybackHost.Shutdown(this); } catch { }
+        try { if (_playing) EnsureForeground(); } catch { }
         base.OnTaskRemoved(rootIntent);
     }
-
     public override void OnDestroy()
     {
         if (_instance == this) _instance = null;
         _foreground = false;
-        try
-        {
-            _handler?.RemoveCallbacks(_backgroundAction);
-            _handler?.RemoveCallbacks(_shutdownAction);
-            _handler?.RemoveCallbacks(_dismissAction);
-        }
-        catch { }
         ReleaseWakeLocks();
         try { StopForeground(true); } catch { }
         try { PlaybackHost.ShutdownPlaybackOnly(); } catch { }
@@ -363,7 +231,6 @@ public sealed class PlaybackKeepAliveService : Service
         _durationMs = 0;
         base.OnDestroy();
     }
-
     private void RefreshNotification()
     {
         try
@@ -373,40 +240,33 @@ public sealed class PlaybackKeepAliveService : Service
         }
         catch { }
     }
-
     private void CreateChannel()
     {
         if (Build.VERSION.SdkInt < BuildVersionCodes.O) return;
         var manager = GetSystemService(NotificationService) as NotificationManager;
         if (manager == null) return;
-
         var channel = new NotificationChannel(ChannelId, I18n.NotificationChannelName(), NotificationImportance.Low)
         {
             Description = I18n.NotificationChannelDesc()
         };
         manager.CreateNotificationChannel(channel);
     }
-
     private Notification BuildNotification()
     {
         var builder = Build.VERSION.SdkInt >= BuildVersionCodes.O
             ? new Notification.Builder(this, ChannelId)
             : new Notification.Builder(this);
-
         string title = string.IsNullOrWhiteSpace(_title) ? "Skeuo Player" : _title;
         string text = string.IsNullOrWhiteSpace(_artist)
             ? (_playing ? I18n.NotificationPlaying() : I18n.NotPlaying())
             : _artist;
-
         builder.SetContentTitle(title)
                .SetContentText(text)
                .SetSmallIcon(Resource.Drawable.ic_stat_player)
                .SetOngoing(_playing)
                .SetOnlyAlertOnce(true);
-
         var large = PlaybackMediaSession.CurrentArt;
         if (large != null && !large.IsRecycled) builder.SetLargeIcon(large);
-
         builder.AddAction(global::Android.Resource.Drawable.IcMediaPrevious,
             I18n.ActionPrev(), BuildActionPendingIntent(ActionPrev, 1));
         builder.AddAction(_playing
@@ -416,13 +276,10 @@ public sealed class PlaybackKeepAliveService : Service
             BuildActionPendingIntent(ActionToggle, 2));
         builder.AddAction(global::Android.Resource.Drawable.IcMediaNext,
             I18n.ActionNext(), BuildActionPendingIntent(ActionNext, 3));
-
         builder.AddAction(Resource.Drawable.ic_repeat,
             I18n.ModeCycleAction(), BuildActionPendingIntent(ActionRepeatMode, 4));
-
         builder.AddAction(Resource.Drawable.ic_stop,
             I18n.ActionStop(), BuildActionPendingIntent(ActionStop, 5));
-
         try
         {
             var launch = PackageManager?.GetLaunchIntentForPackage(PackageName ?? string.Empty);
@@ -435,7 +292,6 @@ public sealed class PlaybackKeepAliveService : Service
             }
         }
         catch { }
-
         var token = PlaybackMediaSession.Token;
         if (token != null)
         {
@@ -443,16 +299,13 @@ public sealed class PlaybackKeepAliveService : Service
             {
                 var style = new Notification.MediaStyle();
                 style.SetMediaSession(token);
-
         style.SetShowActionsInCompactView(new[] { 0, 1, 2 });
                 builder.SetStyle(style);
             }
             catch { }
         }
-
         return builder.Build();
     }
-
     private PendingIntent BuildActionPendingIntent(string action, int requestCode)
     {
         var intent = new Intent(this, typeof(PlaybackKeepAliveService));
@@ -460,5 +313,4 @@ public sealed class PlaybackKeepAliveService : Service
         return PendingIntent.GetService(this, requestCode, intent,
             PendingIntentFlags.UpdateCurrent | PendingIntentFlags.Immutable)!;
     }
-
 }

@@ -1,8 +1,8 @@
 namespace SkeuoPlayer.Core.Model;
-
 public enum PlayMode
 {
     RepeatAll,
     RepeatOne,
-    Shuffle
+    Shuffle,
+    StopAfter
 }

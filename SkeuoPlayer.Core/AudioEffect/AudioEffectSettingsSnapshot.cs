@@ -1,6 +1,5 @@
 using System;
 using System.IO;
-
 namespace SkeuoPlayer.Core.AudioEffect
 {
     public sealed class AudioEffectSettingsSnapshot
@@ -12,7 +11,6 @@ namespace SkeuoPlayer.Core.AudioEffect
         public float VinylCrosstalk { get; init; } = 0.085f;
         public float VinylNoiseLevel { get; init; } = 0.0018f;
         public float RestoreIntensity { get; init; } = 0.55f;
-
         public AudioEffectSettingsSnapshot Clone() => new AudioEffectSettingsSnapshot
         {
             Mode = Mode,
@@ -24,5 +22,4 @@ namespace SkeuoPlayer.Core.AudioEffect
             RestoreIntensity = RestoreIntensity
         };
     }
-
 }

@@ -3,21 +3,17 @@ using System.Collections.Generic;
 using System.Text;
 using SkeuoPlayer.Core.AudioEffect;
 using SkeuoPlayer.Core.Model;
-
 namespace SkeuoPlayer.Core.Theme
 {
     public static class I18n
     {
         public static string CurrentCode { get; set; } = LanguageRegistry.SystemCode;
-
     public static AppLanguage Current { get; set; } = AppLanguage.ZhCn;
-
     public static void ApplyCode(string code)
     {
         CurrentCode = string.IsNullOrWhiteSpace(code) ? LanguageRegistry.SystemCode : code;
         Current = LanguageRegistry.FallbackOf(CurrentCode);
     }
-
         public static string CycleLanguageLabel()
         {
             switch (Current)
@@ -27,7 +23,6 @@ namespace SkeuoPlayer.Core.Theme
                 default: return "JA";
             }
         }
-
         public static string AppTitle()
         {
             { var __p = LangPack.T(CurrentCode, "AppTitle"); if (__p != null) return __p; }
@@ -38,7 +33,6 @@ namespace SkeuoPlayer.Core.Theme
                 default: return "Skeuo Player — Walkman";
             }
         }
-
         public static string UnknownArtist()
         {
             { var __p = LangPack.T(CurrentCode, "UnknownArtist"); if (__p != null) return __p; }
@@ -49,7 +43,6 @@ namespace SkeuoPlayer.Core.Theme
                 default: return "未知艺术家";
             }
         }
-
         public static string LanguageTooltip()
         {
             { var __p = LangPack.T(CurrentCode, "LanguageTooltip"); if (__p != null) return __p; }
@@ -60,7 +53,6 @@ namespace SkeuoPlayer.Core.Theme
                 default: return "语言：简体中文（切换）";
             }
         }
-
         public static string OpenFolderTooltip()
         {
             { var __p = LangPack.T(CurrentCode, "OpenFolderTooltip"); if (__p != null) return __p; }
@@ -71,7 +63,6 @@ namespace SkeuoPlayer.Core.Theme
                 default: return "打开音乐文件夹";
             }
         }
-
         public static string PickImageTooltip()
         {
             { var __p = LangPack.T(CurrentCode, "PickImageTooltip"); if (__p != null) return __p; }
@@ -82,7 +73,6 @@ namespace SkeuoPlayer.Core.Theme
                 default: return "从图片提取主题色";
             }
         }
-
         public static string AutoColorTooltip()
         {
             { var __p = LangPack.T(CurrentCode, "AutoColorTooltip"); if (__p != null) return __p; }
@@ -93,7 +83,6 @@ namespace SkeuoPlayer.Core.Theme
                 default: return "自动跟随专辑封面取色（开/关）";
             }
         }
-
         public static string ThemeTooltip()
         {
             { var __p = LangPack.T(CurrentCode, "ThemeTooltip"); if (__p != null) return __p; }
@@ -104,7 +93,6 @@ namespace SkeuoPlayer.Core.Theme
                 default: return "切换深色 / 浅色主题";
             }
         }
-
         public static string CassetteModeTooltip()
         {
             { var __p = LangPack.T(CurrentCode, "CassetteModeTooltip"); if (__p != null) return __p; }
@@ -115,7 +103,6 @@ namespace SkeuoPlayer.Core.Theme
                 default: return "磁带模式（双滚轮旋转动画）";
             }
         }
-
         public static string ThemeModeName(PlayerThemeMode mode)
         {
             switch (mode)
@@ -134,14 +121,12 @@ namespace SkeuoPlayer.Core.Theme
                          : Current == AppLanguage.JaJp  ? "デフォルト" : "默认播放器";
             }
         }
-
         public static string ThemeModeTooltip(PlayerThemeMode mode)
         {
             string suffix = Current == AppLanguage.EnUs ? " (click to switch)"
                           : Current == AppLanguage.JaJp  ? "（クリックで切替）" : "（点击切换舞台）";
             return ThemeModeName(mode) + suffix;
         }
-
         public static string PlaylistDrawerTooltip()
         {
             { var __p = LangPack.T(CurrentCode, "PlaylistDrawerTooltip"); if (__p != null) return __p; }
@@ -152,7 +137,6 @@ namespace SkeuoPlayer.Core.Theme
                 default: return "展开 / 收起播放队列";
             }
         }
-
         public static string DrawerTitle()
         {
             { var __p = LangPack.T(CurrentCode, "DrawerTitle"); if (__p != null) return __p; }
@@ -163,7 +147,6 @@ namespace SkeuoPlayer.Core.Theme
                 default: return "播放队列";
             }
         }
-
         public static string ModeTooltip(PlayMode mode)
         {
             switch (Current)
@@ -182,7 +165,6 @@ namespace SkeuoPlayer.Core.Theme
                          : "播放模式：列表循环";
             }
         }
-
         public static string FavTooltip()
         {
             { var __p = LangPack.T(CurrentCode, "FavTooltip"); if (__p != null) return __p; }
@@ -193,7 +175,6 @@ namespace SkeuoPlayer.Core.Theme
                 default: return "收藏 / 取消收藏当前曲目";
             }
         }
-
         public static string VolumeTooltip()
         {
             { var __p = LangPack.T(CurrentCode, "VolumeTooltip"); if (__p != null) return __p; }
@@ -204,7 +185,6 @@ namespace SkeuoPlayer.Core.Theme
                 default: return "音量调节";
             }
         }
-
         public static string VinylEffectTooltip(bool enabled)
         {
             switch (Current)
@@ -214,7 +194,6 @@ namespace SkeuoPlayer.Core.Theme
                 default: return enabled ? "黑胶音效：已开启（与无损还原互斥）" : "黑胶音效：已关闭";
             }
         }
-
         public static string LosslessRestoreTooltip(bool enabled)
         {
             switch (Current)
@@ -224,7 +203,6 @@ namespace SkeuoPlayer.Core.Theme
                 default: return enabled ? "无损还原：已开启（与黑胶音效互斥）" : "无损还原：已关闭";
             }
         }
-
         public static string GlassTooltip(bool enabled)
         {
             switch (Current)
@@ -234,7 +212,6 @@ namespace SkeuoPlayer.Core.Theme
                 default: return enabled ? "液态玻璃：已开启" : "液态玻璃：已关闭";
             }
         }
-
         public static string EffectChangedStatus(AudioEffectMode mode)
         {
             switch (Current)
@@ -253,7 +230,6 @@ namespace SkeuoPlayer.Core.Theme
                          : "已关闭音效处理（直通）";
             }
         }
-
         public static string FolderDialogDescription()
         {
             { var __p = LangPack.T(CurrentCode, "FolderDialogDescription"); if (__p != null) return __p; }
@@ -264,7 +240,6 @@ namespace SkeuoPlayer.Core.Theme
                 default: return "选择包含音乐文件的目录（支持 MP3 / FLAC / WAV / M4A / AAC）";
             }
         }
-
         public static string ScanningStatus()
         {
             { var __p = LangPack.T(CurrentCode, "ScanningStatus"); if (__p != null) return __p; }
@@ -275,7 +250,6 @@ namespace SkeuoPlayer.Core.Theme
                 default: return "正在扫描目录...";
             }
         }
-
         public static string ScanningWindowTitle(int count)
         {
             switch (Current)
@@ -285,7 +259,6 @@ namespace SkeuoPlayer.Core.Theme
                 default: return $"Skeuo Player — 已扫描 {count} 首曲目...";
             }
         }
-
         public static string ScanningProgressStatus(int count)
         {
             switch (Current)
@@ -295,7 +268,6 @@ namespace SkeuoPlayer.Core.Theme
                 default: return $"正在扫描目录... 已发现 {count} 首曲目";
             }
         }
-
         public static string ScanFailedTitle()
         {
             { var __p = LangPack.T(CurrentCode, "ScanFailedTitle"); if (__p != null) return __p; }
@@ -306,7 +278,6 @@ namespace SkeuoPlayer.Core.Theme
                 default: return "错误";
             }
         }
-
         public static string ScanFailedMsg(string detail)
         {
             switch (Current)
@@ -316,7 +287,6 @@ namespace SkeuoPlayer.Core.Theme
                 default: return "扫描失败：" + detail;
             }
         }
-
         public static string NoSupportedFilesStatus()
         {
             { var __p = LangPack.T(CurrentCode, "NoSupportedFilesStatus"); if (__p != null) return __p; }
@@ -327,7 +297,6 @@ namespace SkeuoPlayer.Core.Theme
                 default: return "未找到受支持的音频文件";
             }
         }
-
         public static string NoSupportedFilesMsg()
         {
             { var __p = LangPack.T(CurrentCode, "NoSupportedFilesMsg"); if (__p != null) return __p; }
@@ -338,7 +307,6 @@ namespace SkeuoPlayer.Core.Theme
                 default: return "该目录下没有找到受支持的音频文件。";
             }
         }
-
         public static string InfoTitle()
         {
             { var __p = LangPack.T(CurrentCode, "InfoTitle"); if (__p != null) return __p; }
@@ -349,7 +317,6 @@ namespace SkeuoPlayer.Core.Theme
                 default: return "提示";
             }
         }
-
         public static string LoadedTracksStatus(int count)
         {
             switch (Current)
@@ -359,7 +326,6 @@ namespace SkeuoPlayer.Core.Theme
                 default: return $"已加载 {count} 首曲目 · 双击播放";
             }
         }
-
         public static string PickImageTitle()
         {
             { var __p = LangPack.T(CurrentCode, "PickImageTitle"); if (__p != null) return __p; }
@@ -370,7 +336,6 @@ namespace SkeuoPlayer.Core.Theme
                 default: return "选择用于提取主题色的图片";
             }
         }
-
         public static string ImageFilter()
         {
             { var __p = LangPack.T(CurrentCode, "ImageFilter"); if (__p != null) return __p; }
@@ -381,7 +346,6 @@ namespace SkeuoPlayer.Core.Theme
                 default: return "图片文件|*.jpg;*.jpeg;*.png;*.bmp;*.gif|所有文件|*.*";
             }
         }
-
         public static string ImageLoadFailedMsg(string detail)
         {
             switch (Current)
@@ -391,7 +355,6 @@ namespace SkeuoPlayer.Core.Theme
                 default: return "图片加载失败：" + detail;
             }
         }
-
         public static string EmptyStageHint()
         {
             { var __p = LangPack.T(CurrentCode, "EmptyStageHint"); if (__p != null) return __p; }
@@ -402,7 +365,6 @@ namespace SkeuoPlayer.Core.Theme
                 default: return "点击左上角文件夹加载曲目";
             }
         }
-
         public static string DecodingStatus(string title)
         {
             switch (Current)
@@ -412,7 +374,6 @@ namespace SkeuoPlayer.Core.Theme
                 default: return "正在解码并分析响度：" + title + " ...";
             }
         }
-
         public static string PlayingStatus(string title, string ext, int rate, int bits, int ch, float gain, bool hiRes)
         {
             switch (Current)
@@ -425,7 +386,6 @@ namespace SkeuoPlayer.Core.Theme
                     return $"正在播放：{title}  [{ext} | {rate}Hz {bits}bit {ch}ch | 增益 {gain:F2}x]{(hiRes ? " [Sony Hi-Res 小金标]" : string.Empty)}";
             }
         }
-
         public static string PlayFailed(string detail)
         {
             switch (Current)
@@ -435,7 +395,6 @@ namespace SkeuoPlayer.Core.Theme
                 default: return "播放失败：" + detail;
             }
         }
-
         public static string SeekFailed(string detail)
         {
             switch (Current)
@@ -445,7 +404,6 @@ namespace SkeuoPlayer.Core.Theme
                 default: return "跳转失败：" + detail;
             }
         }
-
         public static string SettingsTitle()
         {
             { var __p = LangPack.T(CurrentCode, "SettingsTitle"); if (__p != null) return __p; }
@@ -456,7 +414,6 @@ namespace SkeuoPlayer.Core.Theme
                 default: return "设置";
             }
         }
-
         public static string SectionLibrary()
         {
             { var __p = LangPack.T(CurrentCode, "SectionLibrary"); if (__p != null) return __p; }
@@ -467,7 +424,6 @@ namespace SkeuoPlayer.Core.Theme
                 default: return "音乐库";
             }
         }
-
         public static string SectionAppearance()
         {
             { var __p = LangPack.T(CurrentCode, "SectionAppearance"); if (__p != null) return __p; }
@@ -478,7 +434,6 @@ namespace SkeuoPlayer.Core.Theme
                 default: return "外观";
             }
         }
-
         public static string SectionPlayback()
         {
             { var __p = LangPack.T(CurrentCode, "SectionPlayback"); if (__p != null) return __p; }
@@ -489,7 +444,6 @@ namespace SkeuoPlayer.Core.Theme
                 default: return "播放";
             }
         }
-
         public static string SectionAbout()
         {
             { var __p = LangPack.T(CurrentCode, "SectionAbout"); if (__p != null) return __p; }
@@ -500,7 +454,6 @@ namespace SkeuoPlayer.Core.Theme
                 default: return "关于";
             }
         }
-
         public static string MusicFolder()
         {
             { var __p = LangPack.T(CurrentCode, "MusicFolder"); if (__p != null) return __p; }
@@ -511,7 +464,6 @@ namespace SkeuoPlayer.Core.Theme
                 default: return "音乐文件夹";
             }
         }
-
         public static string FolderUnset()
         {
             { var __p = LangPack.T(CurrentCode, "FolderUnset"); if (__p != null) return __p; }
@@ -522,7 +474,6 @@ namespace SkeuoPlayer.Core.Theme
                 default: return "未选择（读取系统媒体库）";
             }
         }
-
         public static string Pick()
         {
             { var __p = LangPack.T(CurrentCode, "Pick"); if (__p != null) return __p; }
@@ -533,7 +484,6 @@ namespace SkeuoPlayer.Core.Theme
                 default: return "选择";
             }
         }
-
         public static string RescanLibrary()
         {
             { var __p = LangPack.T(CurrentCode, "RescanLibrary"); if (__p != null) return __p; }
@@ -544,7 +494,6 @@ namespace SkeuoPlayer.Core.Theme
                 default: return "重新扫描媒体库";
             }
         }
-
         public static string RescanShort()
         {
             { var __p = LangPack.T(CurrentCode, "RescanShort"); if (__p != null) return __p; }
@@ -555,7 +504,6 @@ namespace SkeuoPlayer.Core.Theme
                 default: return "扫描";
             }
         }
-
         public static string LoadedCount(int count)
         {
             switch (Current)
@@ -565,7 +513,6 @@ namespace SkeuoPlayer.Core.Theme
                 default: return $"已载入 {count} 首";
             }
         }
-
         public static string ScanningState()
         {
             { var __p = LangPack.T(CurrentCode, "ScanningState"); if (__p != null) return __p; }
@@ -576,7 +523,6 @@ namespace SkeuoPlayer.Core.Theme
                 default: return "正在扫描…";
             }
         }
-
         public static string ScanComplete(int count)
         {
             switch (Current)
@@ -586,7 +532,6 @@ namespace SkeuoPlayer.Core.Theme
                 default: return $"扫描完成：共 {count} 首";
             }
         }
-
         public static string FolderOnlyNeedFolder()
         {
             { var __p = LangPack.T(CurrentCode, "FolderOnlyNeedFolder"); if (__p != null) return __p; }
@@ -597,7 +542,6 @@ namespace SkeuoPlayer.Core.Theme
                 default: return "请先添加并挂载文件夹，再开启仅扫描挂载文件夹";
             }
         }
-
         public static string GlassToggle()
         {
             { var __p = LangPack.T(CurrentCode, "GlassToggle"); if (__p != null) return __p; }
@@ -608,7 +552,6 @@ namespace SkeuoPlayer.Core.Theme
                 default: return "液态玻璃";
             }
         }
-
         public static string GlassSub()
         {
             { var __p = LangPack.T(CurrentCode, "GlassSub"); if (__p != null) return __p; }
@@ -619,7 +562,6 @@ namespace SkeuoPlayer.Core.Theme
                 default: return "强柔焦背景 + 半透明磨砂卡片";
             }
         }
-
         public static string WidgetAnimationRow()
         {
             { var __p = LangPack.T(CurrentCode, "WidgetAnimationRow"); if (__p != null) return __p; }
@@ -630,7 +572,6 @@ namespace SkeuoPlayer.Core.Theme
                 default: return "小组件动效";
             }
         }
-
         public static string WidgetAnimationSub()
         {
             { var __p = LangPack.T(CurrentCode, "WidgetAnimationSub"); if (__p != null) return __p; }
@@ -641,7 +582,6 @@ namespace SkeuoPlayer.Core.Theme
                 default: return "播放时让桌面小组件的滚轮和唱片保持转动";
             }
         }
-
         public static string AutoAccent()
         {
             { var __p = LangPack.T(CurrentCode, "AutoAccent"); if (__p != null) return __p; }
@@ -652,7 +592,6 @@ namespace SkeuoPlayer.Core.Theme
                 default: return "封面取色";
             }
         }
-
         public static string AutoAccentSub()
         {
             { var __p = LangPack.T(CurrentCode, "AutoAccentSub"); if (__p != null) return __p; }
@@ -663,7 +602,6 @@ namespace SkeuoPlayer.Core.Theme
                 default: return "用封面主色驱动强调色";
             }
         }
-
         public static string ThemeRow()
         {
             { var __p = LangPack.T(CurrentCode, "ThemeRow"); if (__p != null) return __p; }
@@ -674,7 +612,6 @@ namespace SkeuoPlayer.Core.Theme
                 default: return "主题";
             }
         }
-
         public static string ThemeSystem()
         {
             { var __p = LangPack.T(CurrentCode, "ThemeSystem"); if (__p != null) return __p; }
@@ -685,7 +622,6 @@ namespace SkeuoPlayer.Core.Theme
                 default: return "跟随系统";
             }
         }
-
         public static string ThemeLight()
         {
             { var __p = LangPack.T(CurrentCode, "ThemeLight"); if (__p != null) return __p; }
@@ -696,7 +632,6 @@ namespace SkeuoPlayer.Core.Theme
                 default: return "浅色";
             }
         }
-
         public static string ThemeDark()
         {
             { var __p = LangPack.T(CurrentCode, "ThemeDark"); if (__p != null) return __p; }
@@ -707,7 +642,6 @@ namespace SkeuoPlayer.Core.Theme
                 default: return "深色";
             }
         }
-
         public static string PlayModeRow()
         {
             { var __p = LangPack.T(CurrentCode, "PlayModeRow"); if (__p != null) return __p; }
@@ -718,7 +652,6 @@ namespace SkeuoPlayer.Core.Theme
                 default: return "播放模式";
             }
         }
-
         public static string ModeRepeatAll()
         {
             { var __p = LangPack.T(CurrentCode, "ModeRepeatAll"); if (__p != null) return __p; }
@@ -729,7 +662,6 @@ namespace SkeuoPlayer.Core.Theme
                 default: return "顺序循环";
             }
         }
-
         public static string ModeRepeatOne()
         {
             { var __p = LangPack.T(CurrentCode, "ModeRepeatOne"); if (__p != null) return __p; }
@@ -740,7 +672,6 @@ namespace SkeuoPlayer.Core.Theme
                 default: return "单曲循环";
             }
         }
-
         public static string ModeShuffle()
         {
             { var __p = LangPack.T(CurrentCode, "ModeShuffle"); if (__p != null) return __p; }
@@ -751,7 +682,6 @@ namespace SkeuoPlayer.Core.Theme
                 default: return "随机播放";
             }
         }
-
         public static string LanguageRow()
         {
             { var __p = LangPack.T(CurrentCode, "LanguageRow"); if (__p != null) return __p; }
@@ -762,7 +692,6 @@ namespace SkeuoPlayer.Core.Theme
                 default: return "语言";
             }
         }
-
         public static string CloseButton()
         {
             { var __p = LangPack.T(CurrentCode, "CloseButton"); if (__p != null) return __p; }
@@ -773,7 +702,6 @@ namespace SkeuoPlayer.Core.Theme
                 default: return "关闭";
             }
         }
-
         public static string AboutUrlLabel()
         {
             { var __p = LangPack.T(CurrentCode, "AboutUrlLabel"); if (__p != null) return __p; }
@@ -784,7 +712,6 @@ namespace SkeuoPlayer.Core.Theme
                 default: return "项目地址";
             }
         }
-
         public static string AboutEntry()
         {
             { var __p = LangPack.T(CurrentCode, "AboutEntry"); if (__p != null) return __p; }
@@ -795,7 +722,6 @@ namespace SkeuoPlayer.Core.Theme
                 default: return "关于本应用";
             }
         }
-
         public static string AboutEntrySub()
         {
             { var __p = LangPack.T(CurrentCode, "AboutEntrySub"); if (__p != null) return __p; }
@@ -806,10 +732,8 @@ namespace SkeuoPlayer.Core.Theme
                 default: return "项目地址、用法、图标含义、权限说明与版权";
             }
         }
-
         public static string AboutUrl() =>
             "https://github.com/likedgh1314-create/SkeuoPlayer-for-android/releases";
-
         public static string AboutUsage()
         {
             switch (Current)
@@ -819,7 +743,6 @@ namespace SkeuoPlayer.Core.Theme
                 default: return "用法：在设置中添加音乐目录并扫描，然后在曲库、歌单或专辑中选择曲目；底部按钮控制播放、暂停、切歌、循环与随机，通知栏也可以控制播放。";
             }
         }
-
         public static string AboutIcons()
         {
             switch (Current)
@@ -829,7 +752,6 @@ namespace SkeuoPlayer.Core.Theme
                 default: return "图标含义：\n列表：打开音乐库与当前队列\n歌单：管理自定义歌单\n专辑：按专辑浏览曲目\n太阳/月亮：切换浅色与深色主题\n舞台：切换默认、CD、磁带、黑胶外观\n齿轮：进入设置\n循环列表：列表循环；单曲循环：单曲重复；随机：随机播放\n上一首/下一首：切换曲目；播放/暂停：开始或继续播放\n星形：收藏或取消收藏";
             }
         }
-
         public static string AboutPermissions()
         {
             { var __p = LangPack.T(CurrentCode, "AboutPermissions"); if (__p != null) return __p; }
@@ -840,21 +762,17 @@ namespace SkeuoPlayer.Core.Theme
                 default: return "权限说明：读取音频用于扫描本机曲库；通知权限用于后台播放与媒体控制；前台服务、唤醒锁与电池优化权限用于保持后台播放。所需权限会随后续开发实时更新。";
             }
         }
-
         public static string AboutDynamic(AboutDynamicInfo info)
         {
             string L(string zh, string en, string ja) =>
                 Current == AppLanguage.EnUs ? en : Current == AppLanguage.JaJp ? ja : zh;
-
             bool android13Plus = info.SdkInt >= 33;
             bool android7 = info.SdkInt <= 25;
             bool monet = info.SdkInt >= 31;
-
             string audioPerm = android13Plus ? "READ_MEDIA_AUDIO" : "READ_EXTERNAL_STORAGE";
             string audioState = info.AudioPermissionGranted
                 ? L("已授权", "granted", "許可済み")
                 : L("未授权", "not granted", "未許可");
-
             string notifyState;
             if (android13Plus)
             {
@@ -866,11 +784,9 @@ namespace SkeuoPlayer.Core.Theme
             {
                 notifyState = L("由系统管理（无需运行时通知权限）", "managed by system (no runtime notification permission needed)", "システム管理（通知権限の実行時許可は不要）");
             }
-
             string batteryState = info.BatteryOptimizationIgnored
                 ? L("已豁免", "exempt", "除外済み")
                 : L("未豁免", "not exempt", "未除外");
-
             string compat = android7
                 ? L("Android 7 兼容层已启用（旧式服务、通知与存储权限兜底）",
                     "Android 7 compatibility layer active (legacy service, notification and storage permission fallbacks)",
@@ -878,24 +794,19 @@ namespace SkeuoPlayer.Core.Theme
                 : L("Android 8+ 前台服务与通知策略",
                     "Android 8+ foreground service and notification policy",
                     "Android 8+ のフォアグラウンドサービスと通知ポリシー");
-
             string theme = info.FollowSystemTheme
                 ? L("跟随系统", "follow system", "システム連動") + " (" +
                   (info.IsDark ? L("深色", "dark", "ダーク") : L("浅色", "light", "ライト")) + ")"
                 : (info.IsDark ? L("深色", "dark", "ダーク") : L("浅色", "light", "ライト"));
-
             string accentMode = monet
                 ? L("Android 12+ Monet 取色", "Android 12+ Monet colors", "Android 12+ Monet 色")
                 : L("本地低对比度取色", "local low-contrast colors", "ローカル低コントラスト配色");
-
             string font = info.CustomFontActive
                 ? L("自定义字体", "custom font", "カスタムフォント") + " (" +
                   (string.IsNullOrWhiteSpace(info.CustomFontName) ? L("已启用", "enabled", "有効") : info.CustomFontName) + ")"
                 : L("系统默认", "system default", "システム標準");
-
             string onOff(bool value) => value ? L("开启", "on", "オン") : L("关闭", "off", "オフ");
             string shownHidden(bool value) => value ? L("隐藏", "hidden", "非表示") : L("显示", "shown", "表示");
-
             var sb = new StringBuilder();
             sb.AppendLine(L("实时状态与功能补充：", "Live status and feature notes:", "リアルタイム状態と機能補足："));
             sb.AppendLine(L("权限与后台：", "Permissions & background: ", "権限とバックグラウンド：")
@@ -956,7 +867,6 @@ namespace SkeuoPlayer.Core.Theme
                 + L(" 首；歌单导入导出 v1 + SHA-256 校验可用。",
                     " tracks; playlist export/import v1 + SHA-256 verification available.",
                     " 曲；プレイリスト入出力 v1 + SHA-256 検証が利用可能。"));
-
             var notes = new List<string>();
             if (!info.AudioPermissionGranted)
                 notes.Add(L("提示：音频读取权限未授权，扫描本机音乐前请在系统设置中授予；已挂载的 SAF 目录仍可读取。",
@@ -975,10 +885,8 @@ namespace SkeuoPlayer.Core.Theme
                     "Note: swipe actions are enabled, but all four directions are unbound.",
                     "ヒント：スワイプ操作は有効ですが、4 方向すべて未設定です。"));
             foreach (string note in notes) sb.AppendLine(note);
-
             return sb.ToString().TrimEnd();
         }
-
         public static string AboutCopyright()
         {
             { var __p = LangPack.T(CurrentCode, "AboutCopyright"); if (__p != null) return __p; }
@@ -989,7 +897,6 @@ namespace SkeuoPlayer.Core.Theme
                 default: return "开发者「小猪TV🐖」版权所有。本 App 为纯 C# 语言开发的开源软件，如果你喜欢，欢迎在 GitHub 打赏支持我。";
             }
         }
-
         public static string ExportLogsButton()
         {
             { var __p = LangPack.T(CurrentCode, "ExportLogsButton"); if (__p != null) return __p; }
@@ -1000,7 +907,6 @@ namespace SkeuoPlayer.Core.Theme
                 default: return "导出诊断日志";
             }
         }
-
         public static string LogsExported()
         {
             { var __p = LangPack.T(CurrentCode, "LogsExported"); if (__p != null) return __p; }
@@ -1011,7 +917,6 @@ namespace SkeuoPlayer.Core.Theme
                 default: return "日志已保存到所选文件夹";
             }
         }
-
         public static string LogsExportFailed()
         {
             { var __p = LangPack.T(CurrentCode, "LogsExportFailed"); if (__p != null) return __p; }
@@ -1022,7 +927,6 @@ namespace SkeuoPlayer.Core.Theme
                 default: return "日志保存失败";
             }
         }
-
         public static string LibraryTitleFavorites()
         {
             { var __p = LangPack.T(CurrentCode, "LibraryTitleFavorites"); if (__p != null) return __p; }
@@ -1033,7 +937,6 @@ namespace SkeuoPlayer.Core.Theme
                 default: return "我喜欢的";
             }
         }
-
         public static string LibraryTitleHires()
         {
             { var __p = LangPack.T(CurrentCode, "LibraryTitleHires"); if (__p != null) return __p; }
@@ -1044,7 +947,6 @@ namespace SkeuoPlayer.Core.Theme
                 default: return "高解析度";
             }
         }
-
         public static string SortLabel()
         {
             { var __p = LangPack.T(CurrentCode, "SortLabel"); if (__p != null) return __p; }
@@ -1055,9 +957,7 @@ namespace SkeuoPlayer.Core.Theme
                 default: return "排序";
             }
         }
-
         public static string SortAZ() => "A-Z";
-
         public static string SortDuration()
         {
             { var __p = LangPack.T(CurrentCode, "SortDuration"); if (__p != null) return __p; }
@@ -1068,7 +968,6 @@ namespace SkeuoPlayer.Core.Theme
                 default: return "时长";
             }
         }
-
         public static string SortYear()
         {
             { var __p = LangPack.T(CurrentCode, "SortYear"); if (__p != null) return __p; }
@@ -1079,7 +978,6 @@ namespace SkeuoPlayer.Core.Theme
                 default: return "年份";
             }
         }
-
         public static string TrackCount(int count)
         {
             switch (Current)
@@ -1089,7 +987,6 @@ namespace SkeuoPlayer.Core.Theme
                 default: return $"{count} 首";
             }
         }
-
         public static string EmptyFavorites()
         {
             { var __p = LangPack.T(CurrentCode, "EmptyFavorites"); if (__p != null) return __p; }
@@ -1100,7 +997,6 @@ namespace SkeuoPlayer.Core.Theme
                 default: return "还没有收藏的曲目\n在播放界面点星标即可加入";
             }
         }
-
         public static string EmptyHires()
         {
             { var __p = LangPack.T(CurrentCode, "EmptyHires"); if (__p != null) return __p; }
@@ -1111,7 +1007,6 @@ namespace SkeuoPlayer.Core.Theme
                 default: return "没有检测到高解析度曲目\n（需 ≥88.2kHz 或 ≥24bit 的无损文件）";
             }
         }
-
         public static string NotPlaying()
         {
             { var __p = LangPack.T(CurrentCode, "NotPlaying"); if (__p != null) return __p; }
@@ -1122,7 +1017,6 @@ namespace SkeuoPlayer.Core.Theme
                 default: return "未在播放";
             }
         }
-
         public static string NotificationPlaying()
         {
             { var __p = LangPack.T(CurrentCode, "NotificationPlaying"); if (__p != null) return __p; }
@@ -1133,7 +1027,6 @@ namespace SkeuoPlayer.Core.Theme
                 default: return "正在后台播放";
             }
         }
-
         public static string ActionPrev()
         {
             { var __p = LangPack.T(CurrentCode, "ActionPrev"); if (__p != null) return __p; }
@@ -1144,7 +1037,6 @@ namespace SkeuoPlayer.Core.Theme
                 default: return "上一曲";
             }
         }
-
         public static string ActionToggle()
         {
             { var __p = LangPack.T(CurrentCode, "ActionToggle"); if (__p != null) return __p; }
@@ -1155,7 +1047,6 @@ namespace SkeuoPlayer.Core.Theme
                 default: return "播放/暂停";
             }
         }
-
         public static string ActionNext()
         {
             { var __p = LangPack.T(CurrentCode, "ActionNext"); if (__p != null) return __p; }
@@ -1166,7 +1057,6 @@ namespace SkeuoPlayer.Core.Theme
                 default: return "下一曲";
             }
         }
-
         public static string NotificationChannelName()
         {
             { var __p = LangPack.T(CurrentCode, "NotificationChannelName"); if (__p != null) return __p; }
@@ -1177,7 +1067,6 @@ namespace SkeuoPlayer.Core.Theme
                 default: return "播放控制";
             }
         }
-
         public static string NotificationChannelDesc()
         {
             { var __p = LangPack.T(CurrentCode, "NotificationChannelDesc"); if (__p != null) return __p; }
@@ -1188,7 +1077,6 @@ namespace SkeuoPlayer.Core.Theme
                 default: return "后台播放时保持曲目继续播放";
             }
         }
-
         public static string ActionPlay()
         {
             { var __p = LangPack.T(CurrentCode, "ActionPlay"); if (__p != null) return __p; }
@@ -1199,7 +1087,6 @@ namespace SkeuoPlayer.Core.Theme
                 default: return "播放";
             }
         }
-
         public static string ActionPause()
         {
             { var __p = LangPack.T(CurrentCode, "ActionPause"); if (__p != null) return __p; }
@@ -1210,7 +1097,6 @@ namespace SkeuoPlayer.Core.Theme
                 default: return "暂停";
             }
         }
-
         public static string ActionStop()
         {
             { var __p = LangPack.T(CurrentCode, "ActionStop"); if (__p != null) return __p; }
@@ -1221,7 +1107,6 @@ namespace SkeuoPlayer.Core.Theme
                 default: return "停止";
             }
         }
-
         public static string PlaylistsTitle()
         {
             { var __p = LangPack.T(CurrentCode, "PlaylistsTitle"); if (__p != null) return __p; }
@@ -1232,7 +1117,6 @@ namespace SkeuoPlayer.Core.Theme
                 default: return "歌单";
             }
         }
-
         public static string AlbumsTitle()
         {
             { var __p = LangPack.T(CurrentCode, "AlbumsTitle"); if (__p != null) return __p; }
@@ -1243,7 +1127,6 @@ namespace SkeuoPlayer.Core.Theme
                 default: return "专辑";
             }
         }
-
         public static string PlaylistsTitleWithCount(int count)
         {
             switch (Current)
@@ -1253,7 +1136,6 @@ namespace SkeuoPlayer.Core.Theme
                 default: return $"歌单 · {count}";
             }
         }
-
         public static string AlbumsTitleWithCount(int count)
         {
             switch (Current)
@@ -1263,7 +1145,6 @@ namespace SkeuoPlayer.Core.Theme
                 default: return $"专辑 · {count}";
             }
         }
-
         public static string AddTracks()
         {
             { var __p = LangPack.T(CurrentCode, "AddTracks"); if (__p != null) return __p; }
@@ -1274,7 +1155,6 @@ namespace SkeuoPlayer.Core.Theme
                 default: return "添加曲目";
             }
         }
-
         public static string PlaylistNameDuplicate()
         {
             { var __p = LangPack.T(CurrentCode, "PlaylistNameDuplicate"); if (__p != null) return __p; }
@@ -1285,7 +1165,6 @@ namespace SkeuoPlayer.Core.Theme
                 default: return "已存在同名歌单";
             }
         }
-
         public static string SortCreated()
         {
             { var __p = LangPack.T(CurrentCode, "SortCreated"); if (__p != null) return __p; }
@@ -1296,7 +1175,6 @@ namespace SkeuoPlayer.Core.Theme
                 default: return "创建时间";
             }
         }
-
         public static string SortTrackCount()
         {
             { var __p = LangPack.T(CurrentCode, "SortTrackCount"); if (__p != null) return __p; }
@@ -1307,7 +1185,6 @@ namespace SkeuoPlayer.Core.Theme
                 default: return "曲目数";
             }
         }
-
         public static string NewPlaylist()
         {
             { var __p = LangPack.T(CurrentCode, "NewPlaylist"); if (__p != null) return __p; }
@@ -1318,7 +1195,6 @@ namespace SkeuoPlayer.Core.Theme
                 default: return "新建歌单";
             }
         }
-
         public static string RenamePlaylist()
         {
             { var __p = LangPack.T(CurrentCode, "RenamePlaylist"); if (__p != null) return __p; }
@@ -1329,7 +1205,6 @@ namespace SkeuoPlayer.Core.Theme
                 default: return "重命名";
             }
         }
-
         public static string DeletePlaylist()
         {
             { var __p = LangPack.T(CurrentCode, "DeletePlaylist"); if (__p != null) return __p; }
@@ -1340,7 +1215,6 @@ namespace SkeuoPlayer.Core.Theme
                 default: return "删除";
             }
         }
-
         public static string AddToPlaylist()
         {
             { var __p = LangPack.T(CurrentCode, "AddToPlaylist"); if (__p != null) return __p; }
@@ -1351,7 +1225,6 @@ namespace SkeuoPlayer.Core.Theme
                 default: return "加入歌单";
             }
         }
-
         public static string PlaylistNameHint()
         {
             { var __p = LangPack.T(CurrentCode, "PlaylistNameHint"); if (__p != null) return __p; }
@@ -1362,7 +1235,6 @@ namespace SkeuoPlayer.Core.Theme
                 default: return "歌单名称";
             }
         }
-
         public static string EmptyPlaylists()
         {
             { var __p = LangPack.T(CurrentCode, "EmptyPlaylists"); if (__p != null) return __p; }
@@ -1373,7 +1245,6 @@ namespace SkeuoPlayer.Core.Theme
                 default: return "还没有自定义歌单\n从全部音乐中选择曲目创建";
             }
         }
-
         public static string EmptyPlaylistTracks()
         {
             { var __p = LangPack.T(CurrentCode, "EmptyPlaylistTracks"); if (__p != null) return __p; }
@@ -1384,7 +1255,6 @@ namespace SkeuoPlayer.Core.Theme
                 default: return "这个歌单里还没有曲目\n从全部音乐中加入";
             }
         }
-
         public static string EmptyAlbums()
         {
             { var __p = LangPack.T(CurrentCode, "EmptyAlbums"); if (__p != null) return __p; }
@@ -1395,7 +1265,6 @@ namespace SkeuoPlayer.Core.Theme
                 default: return "没有找到专辑";
             }
         }
-
         public static string UnknownAlbum()
         {
             { var __p = LangPack.T(CurrentCode, "UnknownAlbum"); if (__p != null) return __p; }
@@ -1406,7 +1275,6 @@ namespace SkeuoPlayer.Core.Theme
                 default: return "未知专辑";
             }
         }
-
         public static string DeletePlaylistConfirm()
         {
             { var __p = LangPack.T(CurrentCode, "DeletePlaylistConfirm"); if (__p != null) return __p; }
@@ -1417,7 +1285,6 @@ namespace SkeuoPlayer.Core.Theme
                 default: return "确定删除这个歌单吗？";
             }
         }
-
         public static string RemoveFromPlaylist()
         {
             { var __p = LangPack.T(CurrentCode, "RemoveFromPlaylist"); if (__p != null) return __p; }
@@ -1428,7 +1295,6 @@ namespace SkeuoPlayer.Core.Theme
                 default: return "移除";
             }
         }
-
         public static string AlbumInfo(int trackCount, int year)
         {
             string yearText = year > 0 ? year.ToString() : "—";
@@ -1439,7 +1305,6 @@ namespace SkeuoPlayer.Core.Theme
                 default: return $"{trackCount} 首 · {yearText}";
             }
         }
-
         public static string AlbumDiscHeader(int disc)
         {
             int d = disc > 0 ? disc : 1;
@@ -1450,7 +1315,6 @@ namespace SkeuoPlayer.Core.Theme
                 default: return $"碟 {d}";
             }
         }
-
         public static string AlbumTrackTitle(int disc, int track, string title, bool multiDisc)
         {
             string trackText = track > 0 ? track.ToString("00") : string.Empty;
@@ -1467,11 +1331,9 @@ namespace SkeuoPlayer.Core.Theme
                     : $"{discLabel} {disc} · {trackText}";
                 return string.IsNullOrWhiteSpace(title) ? prefix : $"{prefix}  {title}";
             }
-
             if (!string.IsNullOrEmpty(trackText)) return $"{trackText}  {title}";
             return title ?? string.Empty;
         }
-
         public static string LibraryTitleAll()
         {
             { var __p = LangPack.T(CurrentCode, "LibraryTitleAll"); if (__p != null) return __p; }
@@ -1482,7 +1344,6 @@ namespace SkeuoPlayer.Core.Theme
                 default: return "全部";
             }
         }
-
         public static string EmptyAll()
         {
             { var __p = LangPack.T(CurrentCode, "EmptyAll"); if (__p != null) return __p; }
@@ -1493,7 +1354,6 @@ namespace SkeuoPlayer.Core.Theme
                 default: return "曲库还是空的\n到设置里选一个音乐目录";
             }
         }
-
         public static string BatteryRow()
         {
             { var __p = LangPack.T(CurrentCode, "BatteryRow"); if (__p != null) return __p; }
@@ -1504,7 +1364,6 @@ namespace SkeuoPlayer.Core.Theme
                 default: return "后台播放保活";
             }
         }
-
         public static string BatterySub()
         {
             { var __p = LangPack.T(CurrentCode, "BatterySub"); if (__p != null) return __p; }
@@ -1515,7 +1374,6 @@ namespace SkeuoPlayer.Core.Theme
                 default: return "熄屏/切后台不中断：把本应用加入省电白名单";
             }
         }
-
         public static string BatteryOpen()
         {
             { var __p = LangPack.T(CurrentCode, "BatteryOpen"); if (__p != null) return __p; }
@@ -1526,7 +1384,6 @@ namespace SkeuoPlayer.Core.Theme
                 default: return "去设置";
             }
         }
-
         public static string SearchHint()
         {
             { var __p = LangPack.T(CurrentCode, "SearchHint"); if (__p != null) return __p; }
@@ -1537,7 +1394,6 @@ namespace SkeuoPlayer.Core.Theme
                 default: return "搜索歌曲 / 艺人 / 专辑";
             }
         }
-
         public static string SearchHistoryLabel()
         {
             { var __p = LangPack.T(CurrentCode, "SearchHistoryLabel"); if (__p != null) return __p; }
@@ -1548,7 +1404,6 @@ namespace SkeuoPlayer.Core.Theme
                 default: return "搜索历史";
             }
         }
-
         public static string SearchClearHistory()
         {
             { var __p = LangPack.T(CurrentCode, "SearchClearHistory"); if (__p != null) return __p; }
@@ -1559,7 +1414,6 @@ namespace SkeuoPlayer.Core.Theme
                 default: return "清空";
             }
         }
-
         public static string SearchNoResult()
         {
             { var __p = LangPack.T(CurrentCode, "SearchNoResult"); if (__p != null) return __p; }
@@ -1570,7 +1424,6 @@ namespace SkeuoPlayer.Core.Theme
                 default: return "没有匹配的歌曲";
             }
         }
-
         public static string SearchResultCount(int count, string keyword)
         {
             switch (Current)
@@ -1580,7 +1433,6 @@ namespace SkeuoPlayer.Core.Theme
                 default: return $"“{keyword}” 命中 {count} 首";
             }
         }
-
         public static string ModeCycleAction()
         {
             { var __p = LangPack.T(CurrentCode, "ModeCycleAction"); if (__p != null) return __p; }
@@ -1591,7 +1443,6 @@ namespace SkeuoPlayer.Core.Theme
                 default: return "播放模式";
             }
         }
-
         public static string ModeName(PlayMode mode)
         {
             switch (mode)
@@ -1601,7 +1452,6 @@ namespace SkeuoPlayer.Core.Theme
                 default: return ModeRepeatAll();
             }
         }
-
         public static string FolderOnlyRow()
         {
             { var __p = LangPack.T(CurrentCode, "FolderOnlyRow"); if (__p != null) return __p; }
@@ -1612,7 +1462,6 @@ namespace SkeuoPlayer.Core.Theme
                 default: return "仅扫描挂载文件夹";
             }
         }
-
         public static string FolderOnlySub()
         {
             { var __p = LangPack.T(CurrentCode, "FolderOnlySub"); if (__p != null) return __p; }
@@ -1623,7 +1472,6 @@ namespace SkeuoPlayer.Core.Theme
                 default: return "跳过系统媒体库，只扫描下方挂载的文件夹";
             }
         }
-
         public static string AddFolder()
         {
             { var __p = LangPack.T(CurrentCode, "AddFolder"); if (__p != null) return __p; }
@@ -1634,7 +1482,6 @@ namespace SkeuoPlayer.Core.Theme
                 default: return "添加文件夹";
             }
         }
-
         public static string RemoveFolder()
         {
             { var __p = LangPack.T(CurrentCode, "RemoveFolder"); if (__p != null) return __p; }
@@ -1645,7 +1492,6 @@ namespace SkeuoPlayer.Core.Theme
                 default: return "移除";
             }
         }
-
         public static string FolderEmpty()
         {
             { var __p = LangPack.T(CurrentCode, "FolderEmpty"); if (__p != null) return __p; }
@@ -1656,7 +1502,6 @@ namespace SkeuoPlayer.Core.Theme
                 default: return "还没有挂载文件夹";
             }
         }
-
         public static string MountedCount(int count)
         {
             switch (Current)
@@ -1666,7 +1511,6 @@ namespace SkeuoPlayer.Core.Theme
                 default: return $"{count} 个文件夹";
             }
         }
-
         public static string SleepRow()
         {
             { var __p = LangPack.T(CurrentCode, "SleepRow"); if (__p != null) return __p; }
@@ -1677,7 +1521,6 @@ namespace SkeuoPlayer.Core.Theme
                 default: return "睡眠定时器";
             }
         }
-
         public static string SleepSub()
         {
             { var __p = LangPack.T(CurrentCode, "SleepSub"); if (__p != null) return __p; }
@@ -1688,7 +1531,6 @@ namespace SkeuoPlayer.Core.Theme
                 default: return "到点后暂停当前播放";
             }
         }
-
         public static string Sleep15()
         {
             { var __p = LangPack.T(CurrentCode, "Sleep15"); if (__p != null) return __p; }
@@ -1699,7 +1541,6 @@ namespace SkeuoPlayer.Core.Theme
                 default: return "15 分钟";
             }
         }
-
         public static string Sleep30()
         {
             { var __p = LangPack.T(CurrentCode, "Sleep30"); if (__p != null) return __p; }
@@ -1710,7 +1551,6 @@ namespace SkeuoPlayer.Core.Theme
                 default: return "30 分钟";
             }
         }
-
         public static string SleepCustom()
         {
             { var __p = LangPack.T(CurrentCode, "SleepCustom"); if (__p != null) return __p; }
@@ -1721,7 +1561,6 @@ namespace SkeuoPlayer.Core.Theme
                 default: return "自定义";
             }
         }
-
         public static string SleepOff()
         {
             { var __p = LangPack.T(CurrentCode, "SleepOff"); if (__p != null) return __p; }
@@ -1732,7 +1571,6 @@ namespace SkeuoPlayer.Core.Theme
                 default: return "关闭";
             }
         }
-
         public static string Cancel()
         {
             { var __p = LangPack.T(CurrentCode, "Cancel"); if (__p != null) return __p; }
@@ -1743,7 +1581,6 @@ namespace SkeuoPlayer.Core.Theme
                 default: return "取消";
             }
         }
-
         public static string SleepOffState()
         {
             { var __p = LangPack.T(CurrentCode, "SleepOffState"); if (__p != null) return __p; }
@@ -1754,7 +1591,6 @@ namespace SkeuoPlayer.Core.Theme
                 default: return "已关闭";
             }
         }
-
         public static string SleepRemaining(long remainingMs)
         {
             long totalSec = Math.Max(0, remainingMs) / 1000;
@@ -1768,7 +1604,6 @@ namespace SkeuoPlayer.Core.Theme
                 default: return $"剩余 {clock}";
             }
         }
-
         public static string SleepCustomTitle()
         {
             { var __p = LangPack.T(CurrentCode, "SleepCustomTitle"); if (__p != null) return __p; }
@@ -1779,7 +1614,6 @@ namespace SkeuoPlayer.Core.Theme
                 default: return "自定义分钟数";
             }
         }
-
         public static string SleepCustomHint()
         {
             { var __p = LangPack.T(CurrentCode, "SleepCustomHint"); if (__p != null) return __p; }
@@ -1790,7 +1624,6 @@ namespace SkeuoPlayer.Core.Theme
                 default: return "1 – 600 分钟";
             }
         }
-
         public static string SleepCustomBad()
         {
             { var __p = LangPack.T(CurrentCode, "SleepCustomBad"); if (__p != null) return __p; }
@@ -1801,7 +1634,6 @@ namespace SkeuoPlayer.Core.Theme
                 default: return "请输入 1 到 600 之间的数字";
             }
         }
-
         public static string SoundEffectsOption()
         {
             { var __p = LangPack.T(CurrentCode, "SoundEffectsOption"); if (__p != null) return __p; }
@@ -1812,7 +1644,6 @@ namespace SkeuoPlayer.Core.Theme
                 default: return "音效选项";
             }
         }
-
         public static string SoundEffectsSub()
         {
             { var __p = LangPack.T(CurrentCode, "SoundEffectsSub"); if (__p != null) return __p; }
@@ -1823,7 +1654,6 @@ namespace SkeuoPlayer.Core.Theme
                 default: return "调用系统音效设置界面";
             }
         }
-
         public static string SoundEffectsUnavailable()
         {
             { var __p = LangPack.T(CurrentCode, "SoundEffectsUnavailable"); if (__p != null) return __p; }
@@ -1834,7 +1664,6 @@ namespace SkeuoPlayer.Core.Theme
                 default: return "无法打开系统音效设置";
             }
         }
-
         public static string LibraryTitleRecent()
         {
             { var __p = LangPack.T(CurrentCode, "LibraryTitleRecent"); if (__p != null) return __p; }
@@ -1845,7 +1674,6 @@ namespace SkeuoPlayer.Core.Theme
                 default: return "最近播放";
             }
         }
-
         public static string RecentClear()
         {
             { var __p = LangPack.T(CurrentCode, "RecentClear"); if (__p != null) return __p; }
@@ -1856,7 +1684,6 @@ namespace SkeuoPlayer.Core.Theme
                 default: return "清空最近播放";
             }
         }
-
         public static string EmptyRecent()
         {
             { var __p = LangPack.T(CurrentCode, "EmptyRecent"); if (__p != null) return __p; }
@@ -1867,7 +1694,6 @@ namespace SkeuoPlayer.Core.Theme
                 default: return "还没有最近播放记录";
             }
         }
-
         public static string EmptyRecentIncognito()
         {
             { var __p = LangPack.T(CurrentCode, "EmptyRecentIncognito"); if (__p != null) return __p; }
@@ -1878,7 +1704,6 @@ namespace SkeuoPlayer.Core.Theme
                 default: return "当前为无痕模式\n不会记录最近播放";
             }
         }
-
         public static string SectionListening()
         {
             { var __p = LangPack.T(CurrentCode, "SectionListening"); if (__p != null) return __p; }
@@ -1889,7 +1714,6 @@ namespace SkeuoPlayer.Core.Theme
                 default: return "听歌记录";
             }
         }
-
         public static string IncognitoRow()
         {
             { var __p = LangPack.T(CurrentCode, "IncognitoRow"); if (__p != null) return __p; }
@@ -1900,7 +1724,6 @@ namespace SkeuoPlayer.Core.Theme
                 default: return "无痕模式";
             }
         }
-
         public static string IncognitoSub()
         {
             { var __p = LangPack.T(CurrentCode, "IncognitoSub"); if (__p != null) return __p; }
@@ -1911,7 +1734,6 @@ namespace SkeuoPlayer.Core.Theme
                 default: return "不记录最近播放和猜你喜欢，并清空已有听歌记录";
             }
         }
-
         public static string IncognitoOnToast()
         {
             { var __p = LangPack.T(CurrentCode, "IncognitoOnToast"); if (__p != null) return __p; }
@@ -1922,7 +1744,6 @@ namespace SkeuoPlayer.Core.Theme
                 default: return "已开启无痕模式，听歌记录已清空";
             }
         }
-
         public static string RecentLimitRow()
         {
             { var __p = LangPack.T(CurrentCode, "RecentLimitRow"); if (__p != null) return __p; }
@@ -1933,7 +1754,6 @@ namespace SkeuoPlayer.Core.Theme
                 default: return "最近播放数量";
             }
         }
-
         public static string GuessLimitRow()
         {
             { var __p = LangPack.T(CurrentCode, "GuessLimitRow"); if (__p != null) return __p; }
@@ -1944,7 +1764,6 @@ namespace SkeuoPlayer.Core.Theme
                 default: return "猜你喜欢数量";
             }
         }
-
         public static string LimitValue(int count)
         {
             switch (Current)
@@ -1954,7 +1773,6 @@ namespace SkeuoPlayer.Core.Theme
                 default: return $"{count} 首";
             }
         }
-
         public static string LimitSetButton()
         {
             { var __p = LangPack.T(CurrentCode, "LimitSetButton"); if (__p != null) return __p; }
@@ -1965,7 +1783,6 @@ namespace SkeuoPlayer.Core.Theme
                 default: return "设置";
             }
         }
-
         public static string RecentLimitTitle()
         {
             { var __p = LangPack.T(CurrentCode, "RecentLimitTitle"); if (__p != null) return __p; }
@@ -1976,7 +1793,6 @@ namespace SkeuoPlayer.Core.Theme
                 default: return "最近播放保留数量";
             }
         }
-
         public static string GuessLimitTitle()
         {
             { var __p = LangPack.T(CurrentCode, "GuessLimitTitle"); if (__p != null) return __p; }
@@ -1987,7 +1803,6 @@ namespace SkeuoPlayer.Core.Theme
                 default: return "猜你喜欢保留数量";
             }
         }
-
         public static string LimitBad()
         {
             { var __p = LangPack.T(CurrentCode, "LimitBad"); if (__p != null) return __p; }
@@ -1998,7 +1813,6 @@ namespace SkeuoPlayer.Core.Theme
                 default: return "请输入大于 0 的整数";
             }
         }
-
         public static string GuessYouLike()
         {
             { var __p = LangPack.T(CurrentCode, "GuessYouLike"); if (__p != null) return __p; }
@@ -2009,7 +1823,6 @@ namespace SkeuoPlayer.Core.Theme
                 default: return "猜你喜欢";
             }
         }
-
         public static string ClearGuess()
         {
             { var __p = LangPack.T(CurrentCode, "ClearGuess"); if (__p != null) return __p; }
@@ -2020,7 +1833,6 @@ namespace SkeuoPlayer.Core.Theme
                 default: return "清空";
             }
         }
-
         public static string ClearGuessConfirm()
         {
             { var __p = LangPack.T(CurrentCode, "ClearGuessConfirm"); if (__p != null) return __p; }
@@ -2031,7 +1843,6 @@ namespace SkeuoPlayer.Core.Theme
                 default: return "确定清空猜你喜欢吗？会同时重置播放时长统计。";
             }
         }
-
         public static string EmptyGuessTracks()
         {
             { var __p = LangPack.T(CurrentCode, "EmptyGuessTracks"); if (__p != null) return __p; }
@@ -2042,7 +1853,6 @@ namespace SkeuoPlayer.Core.Theme
                 default: return "还没有足够的播放时长记录\n多听几首后会生成猜你喜欢";
             }
         }
-
         public static string StoragePermissionTitle()
         {
             { var __p = LangPack.T(CurrentCode, "StoragePermissionTitle"); if (__p != null) return __p; }
@@ -2053,7 +1863,6 @@ namespace SkeuoPlayer.Core.Theme
                 default: return "需要存储权限";
             }
         }
-
         public static string StoragePermissionMessage()
         {
             { var __p = LangPack.T(CurrentCode, "StoragePermissionMessage"); if (__p != null) return __p; }
@@ -2064,7 +1873,6 @@ namespace SkeuoPlayer.Core.Theme
                 default: return "未授予存储权限，无法扫描本机音乐。可以到应用详情页手动开启。";
             }
         }
-
         public static string StoragePermissionGoSettings()
         {
             { var __p = LangPack.T(CurrentCode, "StoragePermissionGoSettings"); if (__p != null) return __p; }
@@ -2075,7 +1883,6 @@ namespace SkeuoPlayer.Core.Theme
                 default: return "去应用详情页";
             }
         }
-
         public static string HideStatusBarRow()
         {
             { var __p = LangPack.T(CurrentCode, "HideStatusBarRow"); if (__p != null) return __p; }
@@ -2086,7 +1893,6 @@ namespace SkeuoPlayer.Core.Theme
                 default: return "隐藏状态栏";
             }
         }
-
         public static string HideStatusBarSub()
         {
             { var __p = LangPack.T(CurrentCode, "HideStatusBarSub"); if (__p != null) return __p; }
@@ -2097,7 +1903,6 @@ namespace SkeuoPlayer.Core.Theme
                 default: return "隐藏系统状态栏，内容全屏显示";
             }
         }
-
         public static string FontRow()
         {
             { var __p = LangPack.T(CurrentCode, "FontRow"); if (__p != null) return __p; }
@@ -2108,7 +1913,6 @@ namespace SkeuoPlayer.Core.Theme
                 default: return "自定义字体";
             }
         }
-
         public static string FontCurrentSystem()
         {
             { var __p = LangPack.T(CurrentCode, "FontCurrentSystem"); if (__p != null) return __p; }
@@ -2119,7 +1923,6 @@ namespace SkeuoPlayer.Core.Theme
                 default: return "当前：系统默认";
             }
         }
-
         public static string FontCurrent(string name)
         {
             switch (Current)
@@ -2129,7 +1932,6 @@ namespace SkeuoPlayer.Core.Theme
                 default: return "当前：" + name;
             }
         }
-
         public static string FontPick()
         {
             { var __p = LangPack.T(CurrentCode, "FontPick"); if (__p != null) return __p; }
@@ -2140,7 +1942,6 @@ namespace SkeuoPlayer.Core.Theme
                 default: return "选择字体";
             }
         }
-
         public static string FontReset()
         {
             { var __p = LangPack.T(CurrentCode, "FontReset"); if (__p != null) return __p; }
@@ -2151,7 +1952,6 @@ namespace SkeuoPlayer.Core.Theme
                 default: return "恢复系统字体";
             }
         }
-
         public static string FontInvalid()
         {
             { var __p = LangPack.T(CurrentCode, "FontInvalid"); if (__p != null) return __p; }
@@ -2162,7 +1962,6 @@ namespace SkeuoPlayer.Core.Theme
                 default: return "字体文件无效或无法读取";
             }
         }
-
         public static string FontTooLarge()
         {
             { var __p = LangPack.T(CurrentCode, "FontTooLarge"); if (__p != null) return __p; }
@@ -2173,7 +1972,6 @@ namespace SkeuoPlayer.Core.Theme
                 default: return "字体文件过大";
             }
         }
-
         public static string FontPickFailed()
         {
             { var __p = LangPack.T(CurrentCode, "FontPickFailed"); if (__p != null) return __p; }
@@ -2184,7 +1982,6 @@ namespace SkeuoPlayer.Core.Theme
                 default: return "无法打开文件选择器";
             }
         }
-
         public static string FontApplied()
         {
             { var __p = LangPack.T(CurrentCode, "FontApplied"); if (__p != null) return __p; }
@@ -2195,7 +1992,6 @@ namespace SkeuoPlayer.Core.Theme
                 default: return "字体已应用";
             }
         }
-
         public static string FontResetDone()
         {
             { var __p = LangPack.T(CurrentCode, "FontResetDone"); if (__p != null) return __p; }
@@ -2206,7 +2002,6 @@ namespace SkeuoPlayer.Core.Theme
                 default: return "已恢复系统字体";
             }
         }
-
         public static string ExportPlaylist()
         {
             { var __p = LangPack.T(CurrentCode, "ExportPlaylist"); if (__p != null) return __p; }
@@ -2217,7 +2012,6 @@ namespace SkeuoPlayer.Core.Theme
                 default: return "导出";
             }
         }
-
         public static string ImportPlaylist()
         {
             { var __p = LangPack.T(CurrentCode, "ImportPlaylist"); if (__p != null) return __p; }
@@ -2228,7 +2022,6 @@ namespace SkeuoPlayer.Core.Theme
                 default: return "导入";
             }
         }
-
         public static string PlaylistExported()
         {
             { var __p = LangPack.T(CurrentCode, "PlaylistExported"); if (__p != null) return __p; }
@@ -2239,7 +2032,6 @@ namespace SkeuoPlayer.Core.Theme
                 default: return "歌单已导出";
             }
         }
-
         public static string PlaylistExportFailed()
         {
             { var __p = LangPack.T(CurrentCode, "PlaylistExportFailed"); if (__p != null) return __p; }
@@ -2250,7 +2042,6 @@ namespace SkeuoPlayer.Core.Theme
                 default: return "导出失败";
             }
         }
-
         public static string PlaylistImportResultTitle()
         {
             { var __p = LangPack.T(CurrentCode, "PlaylistImportResultTitle"); if (__p != null) return __p; }
@@ -2261,7 +2052,6 @@ namespace SkeuoPlayer.Core.Theme
                 default: return "导入结果";
             }
         }
-
         public static string PlaylistImportFormatError()
         {
             { var __p = LangPack.T(CurrentCode, "PlaylistImportFormatError"); if (__p != null) return __p; }
@@ -2272,7 +2062,6 @@ namespace SkeuoPlayer.Core.Theme
                 default: return "文件格式无效，不是 Skeuo 歌单文件";
             }
         }
-
         public static string PlaylistImportTooLarge()
         {
             { var __p = LangPack.T(CurrentCode, "PlaylistImportTooLarge"); if (__p != null) return __p; }
@@ -2283,7 +2072,6 @@ namespace SkeuoPlayer.Core.Theme
                 default: return "歌单文件过大";
             }
         }
-
         public static string PlaylistImportFailed()
         {
             { var __p = LangPack.T(CurrentCode, "PlaylistImportFailed"); if (__p != null) return __p; }
@@ -2294,7 +2082,6 @@ namespace SkeuoPlayer.Core.Theme
                 default: return "导入失败";
             }
         }
-
         public static string PlaylistImportVerified()
         {
             { var __p = LangPack.T(CurrentCode, "PlaylistImportVerified"); if (__p != null) return __p; }
@@ -2305,7 +2092,6 @@ namespace SkeuoPlayer.Core.Theme
                 default: return "校验通过：文件内容未变更";
             }
         }
-
         public static string PlaylistImportChanged()
         {
             { var __p = LangPack.T(CurrentCode, "PlaylistImportChanged"); if (__p != null) return __p; }
@@ -2316,7 +2102,6 @@ namespace SkeuoPlayer.Core.Theme
                 default: return "内容已变更：已按当前媒体库逐行过滤";
             }
         }
-
         public static string PlaylistImportStats(int imported, int skipped)
         {
             switch (Current)
@@ -2326,7 +2111,6 @@ namespace SkeuoPlayer.Core.Theme
                 default: return $"成功导入 {imported} 首，跳过 {skipped} 首未找到";
             }
         }
-
         public static string PlaylistImportNoTracks()
         {
             { var __p = LangPack.T(CurrentCode, "PlaylistImportNoTracks"); if (__p != null) return __p; }
@@ -2337,7 +2121,6 @@ namespace SkeuoPlayer.Core.Theme
                 default: return "没有匹配到本机歌曲，未创建歌单";
             }
         }
-
         public static string PlaylistImportSavedAs(string name)
         {
             switch (Current)
@@ -2347,7 +2130,6 @@ namespace SkeuoPlayer.Core.Theme
                 default: return "已保存到歌单：" + name;
             }
         }
-
         public static string ImportedPlaylistDefaultName()
         {
             { var __p = LangPack.T(CurrentCode, "ImportedPlaylistDefaultName"); if (__p != null) return __p; }
@@ -2358,7 +2140,6 @@ namespace SkeuoPlayer.Core.Theme
                 default: return "导入的歌单";
             }
         }
-
         public static string GestureSwitchRow()
         {
             { var __p = LangPack.T(CurrentCode, "GestureSwitchRow"); if (__p != null) return __p; }
@@ -2369,7 +2150,6 @@ namespace SkeuoPlayer.Core.Theme
                 default: return "手势操作";
             }
         }
-
         public static string GestureSwitchSub()
         {
             { var __p = LangPack.T(CurrentCode, "GestureSwitchSub"); if (__p != null) return __p; }
@@ -2380,7 +2160,6 @@ namespace SkeuoPlayer.Core.Theme
                 default: return "在播放器舞台区域滑动，执行对应方向绑定的动作；四个方向默认均未绑定";
             }
         }
-
         public static string GestureUp()
         {
             { var __p = LangPack.T(CurrentCode, "GestureUp"); if (__p != null) return __p; }
@@ -2391,7 +2170,6 @@ namespace SkeuoPlayer.Core.Theme
                 default: return "上滑";
             }
         }
-
         public static string GestureDown()
         {
             { var __p = LangPack.T(CurrentCode, "GestureDown"); if (__p != null) return __p; }
@@ -2402,7 +2180,6 @@ namespace SkeuoPlayer.Core.Theme
                 default: return "下滑";
             }
         }
-
         public static string GestureLeft()
         {
             { var __p = LangPack.T(CurrentCode, "GestureLeft"); if (__p != null) return __p; }
@@ -2413,7 +2190,6 @@ namespace SkeuoPlayer.Core.Theme
                 default: return "左滑";
             }
         }
-
         public static string GestureRight()
         {
             { var __p = LangPack.T(CurrentCode, "GestureRight"); if (__p != null) return __p; }
@@ -2424,7 +2200,6 @@ namespace SkeuoPlayer.Core.Theme
                 default: return "右滑";
             }
         }
-
         public static string GestureActionTitle()
         {
             { var __p = LangPack.T(CurrentCode, "GestureActionTitle"); if (__p != null) return __p; }
@@ -2435,7 +2210,6 @@ namespace SkeuoPlayer.Core.Theme
                 default: return "手势动作";
             }
         }
-
         public static string GestureActionNone()
         {
             { var __p = LangPack.T(CurrentCode, "GestureActionNone"); if (__p != null) return __p; }
@@ -2446,7 +2220,6 @@ namespace SkeuoPlayer.Core.Theme
                 default: return "未绑定";
             }
         }
-
         public static string GestureActionPrevious()
         {
             { var __p = LangPack.T(CurrentCode, "GestureActionPrevious"); if (__p != null) return __p; }
@@ -2457,7 +2230,6 @@ namespace SkeuoPlayer.Core.Theme
                 default: return "上一曲";
             }
         }
-
         public static string GestureActionNext()
         {
             { var __p = LangPack.T(CurrentCode, "GestureActionNext"); if (__p != null) return __p; }
@@ -2468,7 +2240,6 @@ namespace SkeuoPlayer.Core.Theme
                 default: return "下一曲";
             }
         }
-
         public static string GestureActionTogglePlay()
         {
             { var __p = LangPack.T(CurrentCode, "GestureActionTogglePlay"); if (__p != null) return __p; }
@@ -2479,7 +2250,6 @@ namespace SkeuoPlayer.Core.Theme
                 default: return "暂停 / 继续";
             }
         }
-
         public static string GestureActionOpenLibrary()
         {
             { var __p = LangPack.T(CurrentCode, "GestureActionOpenLibrary"); if (__p != null) return __p; }
@@ -2490,7 +2260,6 @@ namespace SkeuoPlayer.Core.Theme
                 default: return "打开所有音乐";
             }
         }
-
         public static string GestureActionOpenPlaylists()
         {
             { var __p = LangPack.T(CurrentCode, "GestureActionOpenPlaylists"); if (__p != null) return __p; }
@@ -2501,7 +2270,6 @@ namespace SkeuoPlayer.Core.Theme
                 default: return "打开歌单";
             }
         }
-
         public static string GestureActionOpenAlbums()
         {
             { var __p = LangPack.T(CurrentCode, "GestureActionOpenAlbums"); if (__p != null) return __p; }
@@ -2512,7 +2280,6 @@ namespace SkeuoPlayer.Core.Theme
                 default: return "打开专辑";
             }
         }
-
         public static string GestureActionOpenSettings()
         {
             { var __p = LangPack.T(CurrentCode, "GestureActionOpenSettings"); if (__p != null) return __p; }
@@ -2523,7 +2290,275 @@ namespace SkeuoPlayer.Core.Theme
                 default: return "打开设置";
             }
         }
-
+        public static string QueueTitle()
+        {
+            { var __p = LangPack.T(CurrentCode, "QueueTitle"); if (__p != null) return __p; }
+            switch (Current)
+            {
+                case AppLanguage.EnUs: return "Playing queue";
+                case AppLanguage.JaJp: return "再生キュー";
+                default: return "播放队列";
+            }
+        }
+        public static string PlayNext()
+        {
+            { var __p = LangPack.T(CurrentCode, "PlayNext"); if (__p != null) return __p; }
+            switch (Current)
+            {
+                case AppLanguage.EnUs: return "Play next";
+                case AppLanguage.JaJp: return "次に再生";
+                default: return "下一首播放";
+            }
+        }
+        public static string AddToQueue()
+        {
+            { var __p = LangPack.T(CurrentCode, "AddToQueue"); if (__p != null) return __p; }
+            switch (Current)
+            {
+                case AppLanguage.EnUs: return "Add to queue";
+                case AppLanguage.JaJp: return "キューに追加";
+                default: return "加入队列";
+            }
+        }
+        public static string RemoveFromQueue()
+        {
+            { var __p = LangPack.T(CurrentCode, "RemoveFromQueue"); if (__p != null) return __p; }
+            switch (Current)
+            {
+                case AppLanguage.EnUs: return "Remove from queue";
+                case AppLanguage.JaJp: return "キューから削除";
+                default: return "从队列移除";
+            }
+        }
+        public static string MoveUp()
+        {
+            { var __p = LangPack.T(CurrentCode, "MoveUp"); if (__p != null) return __p; }
+            switch (Current)
+            {
+                case AppLanguage.EnUs: return "Move up";
+                case AppLanguage.JaJp: return "上へ";
+                default: return "上移";
+            }
+        }
+        public static string MoveDown()
+        {
+            { var __p = LangPack.T(CurrentCode, "MoveDown"); if (__p != null) return __p; }
+            switch (Current)
+            {
+                case AppLanguage.EnUs: return "Move down";
+                case AppLanguage.JaJp: return "下へ";
+                default: return "下移";
+            }
+        }
+        public static string ArtistsTitle()
+        {
+            { var __p = LangPack.T(CurrentCode, "ArtistsTitle"); if (__p != null) return __p; }
+            switch (Current)
+            {
+                case AppLanguage.EnUs: return "Artists";
+                case AppLanguage.JaJp: return "アーティスト";
+                default: return "艺术家";
+            }
+        }
+        public static string EmptyArtists()
+        {
+            { var __p = LangPack.T(CurrentCode, "EmptyArtists"); if (__p != null) return __p; }
+            switch (Current)
+            {
+                case AppLanguage.EnUs: return "No artists found";
+                case AppLanguage.JaJp: return "アーティストがいません";
+                default: return "暂无艺术家";
+            }
+        }
+        public static string EmptyQueue()
+        {
+            { var __p = LangPack.T(CurrentCode, "EmptyQueue"); if (__p != null) return __p; }
+            switch (Current)
+            {
+                case AppLanguage.EnUs: return "Queue is empty";
+                case AppLanguage.JaJp: return "キューは空です";
+                default: return "队列为空";
+            }
+        }
+        public static string TrackDetails()
+        {
+            { var __p = LangPack.T(CurrentCode, "TrackDetails"); if (__p != null) return __p; }
+            switch (Current)
+            {
+                case AppLanguage.EnUs: return "Track details";
+                case AppLanguage.JaJp: return "曲の詳細";
+                default: return "曲目详情";
+            }
+        }
+        public static string DetailArtist()
+        {
+            { var __p = LangPack.T(CurrentCode, "DetailArtist"); if (__p != null) return __p; }
+            switch (Current)
+            {
+                case AppLanguage.EnUs: return "Artist";
+                case AppLanguage.JaJp: return "アーティスト";
+                default: return "艺术家";
+            }
+        }
+        public static string DetailAlbum()
+        {
+            { var __p = LangPack.T(CurrentCode, "DetailAlbum"); if (__p != null) return __p; }
+            switch (Current)
+            {
+                case AppLanguage.EnUs: return "Album";
+                case AppLanguage.JaJp: return "アルバム";
+                default: return "专辑";
+            }
+        }
+        public static string DetailAlbumArtist()
+        {
+            { var __p = LangPack.T(CurrentCode, "DetailAlbumArtist"); if (__p != null) return __p; }
+            switch (Current)
+            {
+                case AppLanguage.EnUs: return "Album artist";
+                case AppLanguage.JaJp: return "アルバムアーティスト";
+                default: return "专辑艺术家";
+            }
+        }
+        public static string DetailComposer()
+        {
+            { var __p = LangPack.T(CurrentCode, "DetailComposer"); if (__p != null) return __p; }
+            switch (Current)
+            {
+                case AppLanguage.EnUs: return "Composer";
+                case AppLanguage.JaJp: return "作曲者";
+                default: return "作曲";
+            }
+        }
+        public static string DetailGenre()
+        {
+            { var __p = LangPack.T(CurrentCode, "DetailGenre"); if (__p != null) return __p; }
+            switch (Current)
+            {
+                case AppLanguage.EnUs: return "Genre";
+                case AppLanguage.JaJp: return "ジャンル";
+                default: return "流派";
+            }
+        }
+        public static string DetailYear()
+        {
+            { var __p = LangPack.T(CurrentCode, "DetailYear"); if (__p != null) return __p; }
+            switch (Current)
+            {
+                case AppLanguage.EnUs: return "Year";
+                case AppLanguage.JaJp: return "年";
+                default: return "年份";
+            }
+        }
+        public static string DetailTrackDisc()
+        {
+            { var __p = LangPack.T(CurrentCode, "DetailTrackDisc"); if (__p != null) return __p; }
+            switch (Current)
+            {
+                case AppLanguage.EnUs: return "Disc · Track";
+                case AppLanguage.JaJp: return "ディスク · トラック";
+                default: return "碟 · 曲目";
+            }
+        }
+        public static string DetailFormat()
+        {
+            { var __p = LangPack.T(CurrentCode, "DetailFormat"); if (__p != null) return __p; }
+            switch (Current)
+            {
+                case AppLanguage.EnUs: return "Format";
+                case AppLanguage.JaJp: return "フォーマット";
+                default: return "格式";
+            }
+        }
+        public static string DetailSpec()
+        {
+            { var __p = LangPack.T(CurrentCode, "DetailSpec"); if (__p != null) return __p; }
+            switch (Current)
+            {
+                case AppLanguage.EnUs: return "Specs";
+                case AppLanguage.JaJp: return "スペック";
+                default: return "规格";
+            }
+        }
+        public static string DetailDuration()
+        {
+            { var __p = LangPack.T(CurrentCode, "DetailDuration"); if (__p != null) return __p; }
+            switch (Current)
+            {
+                case AppLanguage.EnUs: return "Duration";
+                case AppLanguage.JaJp: return "長さ";
+                default: return "时长";
+            }
+        }
+        public static string DetailFileSize()
+        {
+            { var __p = LangPack.T(CurrentCode, "DetailFileSize"); if (__p != null) return __p; }
+            switch (Current)
+            {
+                case AppLanguage.EnUs: return "File size";
+                case AppLanguage.JaJp: return "ファイルサイズ";
+                default: return "文件大小";
+            }
+        }
+        public static string DetailFilePath()
+        {
+            { var __p = LangPack.T(CurrentCode, "DetailFilePath"); if (__p != null) return __p; }
+            switch (Current)
+            {
+                case AppLanguage.EnUs: return "File path";
+                case AppLanguage.JaJp: return "ファイルパス";
+                default: return "文件路径";
+            }
+        }
+        public static string SortArtist()
+        {
+            { var __p = LangPack.T(CurrentCode, "SortArtist"); if (__p != null) return __p; }
+            switch (Current)
+            {
+                case AppLanguage.EnUs: return "Artist";
+                case AppLanguage.JaJp: return "アーティスト";
+                default: return "艺术家";
+            }
+        }
+        public static string SortAlbum()
+        {
+            { var __p = LangPack.T(CurrentCode, "SortAlbum"); if (__p != null) return __p; }
+            switch (Current)
+            {
+                case AppLanguage.EnUs: return "Album";
+                case AppLanguage.JaJp: return "アルバム";
+                default: return "专辑";
+            }
+        }
+        public static string ModeStopAfter()
+        {
+            { var __p = LangPack.T(CurrentCode, "ModeStopAfter"); if (__p != null) return __p; }
+            switch (Current)
+            {
+                case AppLanguage.EnUs: return "Stop after";
+                case AppLanguage.JaJp: return "再生後停止";
+                default: return "播完停止";
+            }
+        }
+        public static string StayInListRow()
+        {
+            { var __p = LangPack.T(CurrentCode, "StayInListRow"); if (__p != null) return __p; }
+            switch (Current)
+            {
+                case AppLanguage.EnUs: return "Stay in list";
+                case AppLanguage.JaJp: return "リストに留まる";
+                default: return "驻留模式";
+            }
+        }
+        public static string StayInListSub()
+        {
+            { var __p = LangPack.T(CurrentCode, "StayInListSub"); if (__p != null) return __p; }
+            switch (Current)
+            {
+                case AppLanguage.EnUs: return "Keep the current list open after picking a song; turn off to return to the player";
+                case AppLanguage.JaJp: return "曲を選んでもリストを閉じずにそのままにします。オフにするとプレイヤーに戻ります";
+                default: return "点击歌曲后留在当前列表，连续选歌不跳回播放页；关闭则选歌后返回播放页";
+            }
+        }
     }
-
 }

@@ -1,11 +1,8 @@
 using System.Collections.Generic;
-
 namespace SkeuoPlayer.Core.Theme;
-
 public static partial class LangPack
 {
-    private const int KeyCount = 179;
-
+    private const int KeyCount = 206;
     private static readonly string[] Order =
     {
         "AppTitle", "UnknownArtist", "LanguageTooltip", "OpenFolderTooltip", "PickImageTooltip", "AutoColorTooltip", "ThemeTooltip", "CassetteModeTooltip",
@@ -31,25 +28,22 @@ public static partial class LangPack
         "PlaylistImportVerified", "PlaylistImportChanged", "PlaylistImportNoTracks", "ImportedPlaylistDefaultName", "GestureSwitchRow", "GestureSwitchSub", "GestureUp", "GestureDown",
         "GestureLeft", "GestureRight", "GestureActionTitle", "GestureActionNone", "GestureActionPrevious", "GestureActionNext", "GestureActionTogglePlay", "GestureActionOpenLibrary",
         "GestureActionOpenPlaylists", "GestureActionOpenAlbums", "GestureActionOpenSettings",
+        "QueueTitle", "PlayNext", "AddToQueue", "RemoveFromQueue", "MoveUp", "MoveDown", "ArtistsTitle", "EmptyArtists", "EmptyQueue", "TrackDetails", "DetailArtist", "DetailAlbum", "DetailAlbumArtist", "DetailComposer", "DetailGenre", "DetailYear", "DetailTrackDisc", "DetailFormat", "DetailSpec", "DetailDuration", "DetailFileSize", "DetailFilePath", "SortArtist", "SortAlbum", "ModeStopAfter", "StayInListRow", "StayInListSub",
     };
-
     private static readonly Dictionary<string, int> Index = BuildIndex();
     private static readonly Dictionary<string, string[]> Packs = LoadPacks();
-
     private static Dictionary<string, int> BuildIndex()
     {
         var map = new Dictionary<string, int>(Order.Length);
         for (int i = 0; i < Order.Length; i++) map[Order[i]] = i;
         return map;
     }
-
     private static Dictionary<string, string[]> LoadPacks()
     {
         var packs = new Dictionary<string, string[]>(32);
         FillData(packs);
         return packs;
     }
-
     private static void Add(Dictionary<string, string[]> packs, string code, string block)
     {
         try
@@ -70,7 +64,6 @@ public static partial class LangPack
         {
         }
     }
-
     public static string T(string code, string key)
     {
         if (string.IsNullOrEmpty(code) || code == "en") return null;

@@ -1,5 +1,4 @@
 namespace SkeuoPlayer.Core.Theme;
-
 public class ThemePalette
 {
     public bool IsDark;

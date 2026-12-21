@@ -5,25 +5,19 @@ using SkeuoPlayer.Android.Audio;
 using SkeuoPlayer.Core.AudioEffect;
 using SkeuoPlayer.Core.Logic;
 using SkeuoPlayer.Core.Model;
-
 namespace SkeuoPlayer.Android;
-
 internal static class PlaybackHost
 {
     private static PlaybackController? _controller;
     private static AndroidAudioPlayer? _player;
     private static bool _resumeOnFocus;
-
     public static readonly List<TrackInfo> Tracks = new List<TrackInfo>();
-
     public static bool Ready => _controller != null;
     public static PlaybackController? Controller => _controller;
     public static AndroidAudioPlayer? Player => _player;
-
     public static PlaybackController Ensure(Context context, PlayMode mode)
     {
         if (_controller != null && _player != null) return _controller;
-
         var appCtx = context.ApplicationContext ?? context;
         try
         {
@@ -31,15 +25,15 @@ internal static class PlaybackHost
                 AppSettings.SettingsDirectory = appCtx.FilesDir?.AbsolutePath;
         }
         catch { }
-
         try
         {
             var s = AppSettings.Load();
             ListeningStore.Initialize(appCtx.FilesDir?.AbsolutePath, s.RecentLimit, s.GuessLimit, s.Incognito);
         }
         catch { }
-
         StorageEventReceiver.Register(appCtx);
+        MusicInfoProvider.RegisterObserver(appCtx);
+        MusicInfoProvider.CallSyncMediaStoreAudio(appCtx);
         _player = new AndroidAudioPlayer(appCtx);
         var controller = new PlaybackController(
             Tracks,
@@ -50,18 +44,14 @@ internal static class PlaybackHost
         {
             Mode = mode
         };
-
         HookAudioFocus(controller, _player);
         HookSystemSurface(controller);
         _controller = controller;
         return controller;
     }
-
     private static global::Android.OS.Handler? _mainHandler;
-
     private static global::Android.OS.Handler MainHandler =>
         _mainHandler ??= new global::Android.OS.Handler(global::Android.OS.Looper.MainLooper!);
-
     private static void RunOnMain(Action action)
     {
         try
@@ -75,7 +65,6 @@ internal static class PlaybackHost
         }
         catch { }
     }
-
     private static void HookAudioFocus(PlaybackController controller, AndroidAudioPlayer player)
     {
         player.FocusLostPermanent += () => RunOnMain(() =>
@@ -84,21 +73,18 @@ internal static class PlaybackHost
             try { controller.Stop(); } catch { }
             try { PlaybackKeepAliveService.StopPlaybackService(global::Android.App.Application.Context); } catch { }
         });
-
         player.FocusLostTransient += () => RunOnMain(() =>
         {
             if (!controller.IsPlaying) return;
             _resumeOnFocus = true;
             try { controller.TogglePlayPause(); } catch { }
         });
-
         player.HeadphonesUnplugged += () => RunOnMain(() =>
         {
             _resumeOnFocus = false;
             if (!controller.IsPlaying) return;
             try { controller.TogglePlayPause(); } catch { }
         });
-
         player.FocusGained += () => RunOnMain(() =>
         {
             if (!_resumeOnFocus) return;
@@ -107,7 +93,6 @@ internal static class PlaybackHost
             try { controller.TogglePlayPause(); } catch { }
         });
     }
-
     private static long _lastStateSaveMs;
     private static long _lastSessionSyncMs;
     private static TrackInfo? _currentTrack;
@@ -115,7 +100,6 @@ internal static class PlaybackHost
     private static long _listenSegmentStartMs;
     private static bool _listenCounting;
     private static long _lastListenFlushMs;
-
     private static void EndListenSegment()
     {
         if (!_listenCounting) return;
@@ -123,7 +107,6 @@ internal static class PlaybackHost
         _listenCounting = false;
         _listenPath = null;
     }
-
     private static void FlushListenSegment()
     {
         if (!_listenCounting || string.IsNullOrEmpty(_listenPath)) return;
@@ -134,7 +117,6 @@ internal static class PlaybackHost
         if (delta > 600000) delta = 600000;
         try { ListeningStore.AddPlayTime(_listenPath, delta); } catch { }
     }
-
     private static void BeginListenSegment()
     {
         var track = _currentTrack;
@@ -155,7 +137,6 @@ internal static class PlaybackHost
         _listenCounting = true;
         try { ListeningStore.RecordTrackStart(_listenPath); } catch { }
     }
-
     public static void ResetListenSegmentClock()
     {
         RunOnMain(() =>
@@ -165,7 +146,6 @@ internal static class PlaybackHost
             _lastListenFlushMs = _listenSegmentStartMs;
         });
     }
-
     private static void MaybeFlushListenSegment()
     {
         if (!_listenCounting) return;
@@ -174,11 +154,9 @@ internal static class PlaybackHost
         _lastListenFlushMs = now;
         FlushListenSegment();
     }
-
     private static int _nowPlayingGen;
     private static int _lastPlayState = -1;
     private static long _lastPlayStateAtMs;
-
     private static void HookSystemSurface(PlaybackController controller)
     {
         controller.TrackChanged += track =>
@@ -190,7 +168,6 @@ internal static class PlaybackHost
                 _currentTrack = track;
                 PersistState();
                 try { Widgets.StageWidgets.RequestUpdate(150); } catch { }
-
                 var target = track;
                 _ = System.Threading.Tasks.Task.Run(async () =>
                 {
@@ -210,7 +187,6 @@ internal static class PlaybackHost
                 });
             });
         };
-
         controller.PlayStateChanged += playing =>
         {
             RunOnMain(() =>
@@ -247,7 +223,6 @@ internal static class PlaybackHost
                 try { Widgets.StageWidgets.RequestUpdate(150); } catch { }
             });
         };
-
         controller.ProgressChanged += (pos, _) =>
         {
             long now = global::Android.OS.SystemClock.ElapsedRealtime();
@@ -267,7 +242,6 @@ internal static class PlaybackHost
             });
         };
     }
-
     public static void PersistState()
     {
         if (global::Android.OS.Looper.MyLooper() != global::Android.OS.Looper.MainLooper)
@@ -295,20 +269,16 @@ internal static class PlaybackHost
         }
         catch { }
     }
-
     private static global::Android.OS.Handler? _sleepHandler;
     private static Action? _sleepTickAction;
     private static long _sleepDeadlineMs;
     private static bool _sleepActive;
     private static long _lastSleepNotifySec = -1;
-
     public static event Action? SleepStateChanged;
-
     public static bool SleepActive => _sleepActive;
     public static long RemainingMs => _sleepActive
         ? Math.Max(0, _sleepDeadlineMs - global::Android.OS.SystemClock.ElapsedRealtime())
         : 0;
-
     public static void StartSleepTimer(long minutes)
     {
         long clamped = Math.Max(1, Math.Min(600, minutes));
@@ -320,7 +290,6 @@ internal static class PlaybackHost
         _sleepHandler?.PostDelayed(_sleepTickAction!, 500);
         SleepStateChanged?.Invoke();
     }
-
     public static void StopSleepTimer()
     {
         _sleepActive = false;
@@ -328,14 +297,12 @@ internal static class PlaybackHost
         _sleepHandler?.RemoveCallbacks(_sleepTickAction);
         SleepStateChanged?.Invoke();
     }
-
     private static void EnsureSleepHandler()
     {
         if (_sleepHandler != null) return;
         _sleepTickAction = OnSleepTick;
         _sleepHandler = new global::Android.OS.Handler(global::Android.OS.Looper.MainLooper!);
     }
-
     private static void OnSleepTick()
     {
         if (!_sleepActive) return;
@@ -351,7 +318,6 @@ internal static class PlaybackHost
             _sleepHandler?.PostDelayed(_sleepTickAction!, 500);
             return;
         }
-
         _sleepActive = false;
         _lastSleepNotifySec = -1;
         _sleepHandler?.RemoveCallbacks(_sleepTickAction);
@@ -359,13 +325,11 @@ internal static class PlaybackHost
         PersistState();
         SleepStateChanged?.Invoke();
     }
-
     public static void Shutdown(Context? ctx)
     {
         ShutdownPlaybackOnly();
         try { PlaybackKeepAliveService.StopKeepAlive(ctx); } catch { }
     }
-
     internal static void ShutdownPlaybackOnly()
     {
         System.Threading.Interlocked.Increment(ref _nowPlayingGen);
@@ -378,6 +342,7 @@ internal static class PlaybackHost
         _lastPlayState = -1;
         _lastPlayStateAtMs = 0;
         StorageEventReceiver.Unregister(global::Android.App.Application.Context);
+        MusicInfoProvider.UnregisterObserver();
         try { PlaybackMediaSession.Release(); } catch { }
         try { _controller?.Dispose(); } catch { }
         _controller = null;

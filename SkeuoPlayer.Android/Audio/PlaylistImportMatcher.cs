@@ -5,9 +5,7 @@ using Android.Content;
 using Android.Database;
 using Android.Provider;
 using SkeuoPlayer.Core.Model;
-
 namespace SkeuoPlayer.Android.Audio;
-
 internal sealed class PlaylistImportCandidate
 {
     public string FilePath { get; set; } = string.Empty;
@@ -16,14 +14,12 @@ internal sealed class PlaylistImportCandidate
     public string Artist { get; set; } = string.Empty;
     public int DurationMs { get; set; }
 }
-
 internal sealed class PlaylistImportMatchResult
 {
     public List<string> Paths { get; } = new List<string>();
     public int NotFound { get; set; }
     public int Duplicates { get; set; }
 }
-
 internal static class PlaylistImportMatcher
 {
     private sealed class MediaRecord
@@ -35,7 +31,6 @@ internal static class PlaylistImportMatcher
         public string Artist { get; set; } = string.Empty;
         public int DurationMs { get; set; }
     }
-
     public static PlaylistImportMatchResult Match(Context context, IList<TrackInfo> libraryTracks,
         IReadOnlyList<PlaylistDocumentTrack> rows)
     {
@@ -43,7 +38,6 @@ internal static class PlaylistImportMatcher
         var candidates = BuildCandidates(context, libraryTracks);
         var seenPaths = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         if (rows == null) return result;
-
         foreach (var row in rows)
         {
             if (row == null)
@@ -66,23 +60,19 @@ internal static class PlaylistImportMatcher
         }
         return result;
     }
-
     private static List<PlaylistImportCandidate> BuildCandidates(Context context, IList<TrackInfo> libraryTracks)
     {
         var candidates = new List<PlaylistImportCandidate>();
         if (libraryTracks == null || libraryTracks.Count == 0) return candidates;
-
         var byUri = new Dictionary<string, MediaRecord>(StringComparer.OrdinalIgnoreCase);
         var byData = new Dictionary<string, MediaRecord>(StringComparer.OrdinalIgnoreCase);
         LoadMediaStore(context, byUri, byData);
-
         var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         foreach (var track in libraryTracks)
         {
             if (track == null || string.IsNullOrWhiteSpace(track.FilePath)) continue;
             string path = track.FilePath!.Trim();
             if (!seen.Add(path)) continue;
-
             MediaRecord? record = null;
             if (path.StartsWith("content://", StringComparison.OrdinalIgnoreCase))
             {
@@ -93,7 +83,6 @@ internal static class PlaylistImportMatcher
                 byData.TryGetValue(path, out record);
                 if (record == null) byData.TryGetValue(NormalizePath(path), out record);
             }
-
             string fileName = !string.IsNullOrWhiteSpace(track.FileName)
                 ? track.FileName.Trim()
                 : (record != null ? record.DisplayName : string.Empty);
@@ -101,7 +90,6 @@ internal static class PlaylistImportMatcher
                 fileName = ResolveLibraryFileName(context, path, record);
             if (string.IsNullOrWhiteSpace(fileName) && record != null && !string.IsNullOrWhiteSpace(record.Data))
                 fileName = FileNameFromPath(record.Data);
-
             string title = PlaylistDocument.CleanField(track.DisplayTitle);
             string artist = PlaylistDocument.CleanField(track.Artist ?? string.Empty);
             int duration = track.DurationMs;
@@ -111,7 +99,6 @@ internal static class PlaylistImportMatcher
                 if (duration <= 0) duration = record.DurationMs;
                 if (title.Length == 0) title = PlaylistDocument.CleanField(record.Title);
             }
-
             candidates.Add(new PlaylistImportCandidate
             {
                 FilePath = path,
@@ -123,7 +110,6 @@ internal static class PlaylistImportMatcher
         }
         return candidates;
     }
-
     private static void LoadMediaStore(Context context, Dictionary<string, MediaRecord> byUri,
         Dictionary<string, MediaRecord> byData)
     {
@@ -150,14 +136,12 @@ internal static class PlaylistImportMatcher
                     string artist = iArtist >= 0 ? (cursor.GetString(iArtist) ?? string.Empty) : string.Empty;
                     int duration = iDuration >= 0 ? (int)Math.Max(0, cursor.GetLong(iDuration)) : 0;
                     string data = iData >= 0 ? (cursor.GetString(iData) ?? string.Empty) : string.Empty;
-
                     string uriText = string.Empty;
                     if (id > 0)
                     {
                         var rowUri = ContentUris.WithAppendedId(MediaStore.Audio.Media.ExternalContentUri!, id);
                         if (rowUri != null) uriText = rowUri.ToString() ?? string.Empty;
                     }
-
                     var record = new MediaRecord
                     {
                         Uri = uriText,
@@ -184,18 +168,14 @@ internal static class PlaylistImportMatcher
         {
         }
     }
-
     private static string ResolveLibraryFileName(Context context, string path, MediaRecord? record)
     {
         if (record != null && !string.IsNullOrWhiteSpace(record.DisplayName)) return record.DisplayName;
         if (record != null && !string.IsNullOrWhiteSpace(record.Data)) return FileNameFromPath(record.Data);
-
         if (!path.StartsWith("content://", StringComparison.OrdinalIgnoreCase))
             return FileNameFromPath(path);
-
         string fromPath = FileNameFromPath(path);
         if (!string.IsNullOrWhiteSpace(fromPath) && fromPath.Contains('.')) return fromPath;
-
         try
         {
             var resolver = context?.ContentResolver;
@@ -227,10 +207,8 @@ internal static class PlaylistImportMatcher
         catch
         {
         }
-
         return string.Empty;
     }
-
     private static PlaylistImportCandidate? FindMatch(List<PlaylistImportCandidate> candidates, PlaylistDocumentTrack row)
     {
         string rowFile = NormalizeFileName(row.FileName);
@@ -243,7 +221,6 @@ internal static class PlaylistImportMatcher
                 string candFile = NormalizeFileName(candidate.FileName);
                 if (candFile.Length == 0 || !string.Equals(candFile, rowFile, StringComparison.OrdinalIgnoreCase)) continue;
                 if (!DurationsMatch(row.DurationMs, candidate.DurationMs)) continue;
-
                 int score = 0;
                 if (row.DurationMs > 0 && candidate.DurationMs > 0)
                     score += (int)Math.Max(0, 10 - Math.Abs((long)row.DurationMs - candidate.DurationMs) / 100);
@@ -257,11 +234,9 @@ internal static class PlaylistImportMatcher
             }
             if (best != null) return best;
         }
-
         string rowTitle = NormalizeText(row.Title);
         string rowArtist = NormalizeText(row.Artist);
         if (rowTitle.Length == 0) return null;
-
         foreach (var candidate in candidates)
         {
             if (!string.Equals(rowTitle, NormalizeText(candidate.Title), StringComparison.OrdinalIgnoreCase)) continue;
@@ -271,21 +246,16 @@ internal static class PlaylistImportMatcher
         }
         return null;
     }
-
     private static bool TitlesEqual(string a, string b) =>
         string.Equals(NormalizeText(a), NormalizeText(b), StringComparison.OrdinalIgnoreCase);
-
     private static bool ArtistsEqual(string a, string b) =>
         string.Equals(NormalizeText(a), NormalizeText(b), StringComparison.OrdinalIgnoreCase);
-
     private static string NormalizeText(string? value) =>
         PlaylistDocument.CleanField(value).ToLowerInvariant();
-
     private static string NormalizeFileName(string? value)
     {
         return FileNameFromPath(value).ToLowerInvariant();
     }
-
     private static string FileNameFromPath(string? pathOrName)
     {
         if (string.IsNullOrWhiteSpace(pathOrName)) return string.Empty;
@@ -301,13 +271,11 @@ internal static class PlaylistImportMatcher
         }
         return value.Trim();
     }
-
     private static string NormalizePath(string? path)
     {
         if (string.IsNullOrWhiteSpace(path)) return string.Empty;
         return path!.Trim().Replace('\\', '/').ToLowerInvariant();
     }
-
     private static bool DurationsMatch(int exported, int candidate)
     {
         if (exported <= 0 || candidate <= 0) return true;

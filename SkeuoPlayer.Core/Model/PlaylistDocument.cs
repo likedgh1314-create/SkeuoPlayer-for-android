@@ -3,9 +3,7 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.Security.Cryptography;
 using System.Text;
-
 namespace SkeuoPlayer.Core.Model;
-
 public sealed class PlaylistDocumentTrack
 {
     public string Title { get; set; } = string.Empty;
@@ -14,11 +12,9 @@ public sealed class PlaylistDocumentTrack
     public int DurationMs { get; set; }
     public string FileName { get; set; } = string.Empty;
 }
-
 public sealed class PlaylistDocument
 {
     public const string FormatName = "skeuo-playlist-v1";
-
     public string Id { get; set; } = string.Empty;
     public string Name { get; set; } = string.Empty;
     public int DeclaredCount { get; set; }
@@ -27,9 +23,7 @@ public sealed class PlaylistDocument
     public bool HashMatched { get; set; }
     public bool CountMatched { get; set; }
     public List<PlaylistDocumentTrack> Tracks { get; } = new List<PlaylistDocumentTrack>();
-
     public bool ContentChanged => !HashMatched || !CountMatched;
-
     public static string CleanField(string value)
     {
         if (string.IsNullOrWhiteSpace(value)) return string.Empty;
@@ -49,7 +43,6 @@ public sealed class PlaylistDocument
         }
         return sb.ToString();
     }
-
     public static string CleanHeaderValue(string value)
     {
         if (string.IsNullOrWhiteSpace(value)) return string.Empty;
@@ -62,7 +55,6 @@ public sealed class PlaylistDocument
         }
         return sb.ToString().Trim();
     }
-
     public static string BuildBody(IEnumerable<PlaylistDocumentTrack> tracks)
     {
         var sb = new StringBuilder();
@@ -83,14 +75,12 @@ public sealed class PlaylistDocument
         }
         return sb.ToString();
     }
-
     public static string ComputeSha256(string canonicalBody)
     {
         byte[] bytes = Encoding.UTF8.GetBytes(canonicalBody ?? string.Empty);
         byte[] hash = SHA256.HashData(bytes);
         return Convert.ToHexString(hash).ToLowerInvariant();
     }
-
     public static string BuildDocument(string id, string name, IList<PlaylistDocumentTrack> tracks, DateTime exportedUtc, out string sha256)
     {
         var list = tracks ?? new List<PlaylistDocumentTrack>();
@@ -104,7 +94,6 @@ public sealed class PlaylistDocument
         }
         string body = BuildBody(list);
         sha256 = ComputeSha256(body);
-
         var sb = new StringBuilder();
         sb.Append("---\n");
         sb.Append("format: ").Append(FormatName).Append('\n');
@@ -118,7 +107,6 @@ public sealed class PlaylistDocument
         sb.Append(body);
         return sb.ToString();
     }
-
     public static PlaylistDocument Parse(string text, out string error)
     {
         error = string.Empty;
@@ -127,7 +115,6 @@ public sealed class PlaylistDocument
             error = "empty";
             return null;
         }
-
         string normalized = text!.Replace("\r\n", "\n").Replace('\r', '\n').TrimStart('\uFEFF');
         string[] lines = normalized.Split('\n');
         int cursor = 0;
@@ -138,7 +125,6 @@ public sealed class PlaylistDocument
             return null;
         }
         cursor++;
-
         var headers = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
         bool headerClosed = false;
         for (; cursor < lines.Length; cursor++)
@@ -172,7 +158,6 @@ public sealed class PlaylistDocument
             error = "header";
             return null;
         }
-
         if (!headers.TryGetValue("format", out string format) ||
             !string.Equals(format.Trim(), FormatName, StringComparison.OrdinalIgnoreCase))
         {
@@ -196,7 +181,6 @@ public sealed class PlaylistDocument
             error = "name";
             return null;
         }
-
         var doc = new PlaylistDocument
         {
             Id = headers.TryGetValue("id", out string idText) ? CleanHeaderValue(idText) : string.Empty,
@@ -204,7 +188,6 @@ public sealed class PlaylistDocument
             DeclaredCount = declaredCount,
             DeclaredSha256 = declaredHash.Trim().ToLowerInvariant()
         };
-
         for (; cursor < lines.Length; cursor++)
         {
             string line = lines[cursor].Trim();
@@ -244,14 +227,12 @@ public sealed class PlaylistDocument
             }
             doc.Tracks.Add(track);
         }
-
         string computedBody = BuildBody(doc.Tracks);
         doc.ComputedSha256 = ComputeSha256(computedBody);
         doc.HashMatched = string.Equals(doc.ComputedSha256, doc.DeclaredSha256, StringComparison.OrdinalIgnoreCase);
         doc.CountMatched = declaredCount == doc.Tracks.Count;
         return doc;
     }
-
     private static bool IsSha256Hex(string value)
     {
         if (value.Length != 64) return false;

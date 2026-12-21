@@ -4,9 +4,7 @@ using System.Globalization;
 using System.IO;
 using System.Text;
 using Android.OS;
-
 namespace SkeuoPlayer.Android.Audio;
-
 internal static class ListeningStore
 {
     private const string Header = "SKLST1";
@@ -22,9 +20,7 @@ internal static class ListeningStore
     private static Handler? _handler;
     private static Action? _saveAction;
     private static bool _savePending;
-
     private static string FilePath(string dir) => Path.Combine(dir, "SkeuoPlayer", "listening.txt");
-
     public static void Initialize(string? dir, int recentLimit, int guessLimit, bool incognito)
     {
         lock (_lock)
@@ -32,16 +28,13 @@ internal static class ListeningStore
             if (!string.IsNullOrWhiteSpace(dir)) _dir = dir;
             _recentLimit = Math.Max(1, Math.Min(10000, recentLimit));
             _guessLimit = Math.Max(1, Math.Min(10000, guessLimit));
-
             if (!_loaded)
             {
                 LoadLocked();
                 _loaded = true;
             }
-
             bool wasIncognito = _incognito;
             _incognito = incognito;
-
             bool cleared = false;
             if (incognito && (!wasIncognito || _recent.Count > 0 || _stats.Count > 0))
             {
@@ -49,26 +42,22 @@ internal static class ListeningStore
                 _stats.Clear();
                 cleared = true;
             }
-
             bool trimmed = TrimRecentLocked();
             if (cleared) SaveNowLocked();
             else if (trimmed) ScheduleSaveLocked();
         }
     }
-
     private static void LoadLocked()
     {
         _recent.Clear();
         _stats.Clear();
         if (string.IsNullOrWhiteSpace(_dir)) return;
-
         try
         {
             string path = FilePath(_dir!);
             if (!File.Exists(path)) return;
             string[] lines = File.ReadAllLines(path, Encoding.UTF8);
             if (lines.Length < 1 || !string.Equals(lines[0].Trim(), Header, StringComparison.Ordinal)) return;
-
             var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
             for (int i = 1; i < lines.Length; i++)
             {
@@ -97,7 +86,6 @@ internal static class ListeningStore
             _stats.Clear();
         }
     }
-
     private static bool TrimRecentLocked()
     {
         int remove = _recent.Count - _recentLimit;
@@ -105,17 +93,14 @@ internal static class ListeningStore
         _recent.RemoveRange(_recentLimit, remove);
         return true;
     }
-
     public static void Configure(string? dir, int recentLimit, int guessLimit, bool incognito)
     {
         Initialize(dir, recentLimit, guessLimit, incognito);
     }
-
     public static bool Incognito
     {
         get { lock (_lock) return _incognito; }
     }
-
     public static void RecordTrackStart(string? path)
     {
         if (string.IsNullOrWhiteSpace(path)) return;
@@ -133,7 +118,6 @@ internal static class ListeningStore
             ScheduleSaveLocked();
         }
     }
-
     public static void AddPlayTime(string? path, long deltaMs)
     {
         if (string.IsNullOrWhiteSpace(path) || deltaMs <= 0) return;
@@ -146,7 +130,6 @@ internal static class ListeningStore
             ScheduleSaveLocked();
         }
     }
-
     public static List<string> GetRecent()
     {
         lock (_lock)
@@ -156,7 +139,6 @@ internal static class ListeningStore
             return _recent.GetRange(0, n);
         }
     }
-
     public static List<string> GetTopPaths(int limit)
     {
         lock (_lock)
@@ -176,7 +158,6 @@ internal static class ListeningStore
             return result;
         }
     }
-
     public static void ClearRecent()
     {
         lock (_lock)
@@ -186,7 +167,6 @@ internal static class ListeningStore
             SaveNowLocked();
         }
     }
-
     public static void ClearStats()
     {
         lock (_lock)
@@ -196,7 +176,6 @@ internal static class ListeningStore
             SaveNowLocked();
         }
     }
-
     public static void ClearAll()
     {
         lock (_lock)
@@ -206,7 +185,6 @@ internal static class ListeningStore
             SaveNowLocked();
         }
     }
-
     public static void FlushToDisk()
     {
         lock (_lock)
@@ -216,7 +194,6 @@ internal static class ListeningStore
             SaveNowLocked();
         }
     }
-
     private static void ScheduleSaveLocked()
     {
         if (_savePending) return;
@@ -241,7 +218,6 @@ internal static class ListeningStore
             SaveNowLocked();
         }
     }
-
     private static void SaveNowLocked()
     {
         if (string.IsNullOrWhiteSpace(_dir)) return;
@@ -251,7 +227,6 @@ internal static class ListeningStore
             string? folder = Path.GetDirectoryName(path);
             if (!string.IsNullOrEmpty(folder) && !Directory.Exists(folder))
                 Directory.CreateDirectory(folder);
-
             var sb = new StringBuilder();
             sb.Append(Header).Append('\n');
             for (int i = 0; i < _recent.Count; i++)
@@ -268,14 +243,12 @@ internal static class ListeningStore
                   .Append(kv.Value.ToString(CultureInfo.InvariantCulture)).Append(Sep)
                   .Append(p).Append('\n');
             }
-
             string tmp = path + ".tmp";
             File.WriteAllText(tmp, sb.ToString(), new UTF8Encoding(false));
             File.Move(tmp, path, true);
         }
         catch { }
     }
-
     private static string Clean(string? s)
     {
         if (string.IsNullOrEmpty(s)) return string.Empty;

@@ -1,45 +1,35 @@
 using System;
-
 namespace SkeuoPlayer.Core.Theme;
-
 public class ThemeEngine
 {
     private static readonly RgbaColor DefaultAccent = RgbaColor.FromRgb(0xF5, 0xF5, 0xF7);
-
     public ThemePalette Palette { get; private set; }
     public bool IsDark { get; private set; } = true;
     public bool AutoCoverAccent { get; set; } = false;
     public RgbaColor MonetAccent { get; private set; } = DefaultAccent;
-
     public event EventHandler ThemeChanged;
-
     public ThemeEngine() { Rebuild(); }
-
     public void SetDark(bool isDark)
     {
         if (IsDark == isDark) return;
         IsDark = isDark;
         Rebuild();
     }
-
     public void ToggleDark()
     {
         IsDark = !IsDark;
         Rebuild();
     }
-
     public void SetAccent(RgbaColor accent)
     {
         MonetAccent = accent.A == 0 ? DefaultAccent : accent;
         Rebuild();
     }
-
     public void ResetAccent()
     {
         MonetAccent = DefaultAccent;
         Rebuild();
     }
-
     private void Rebuild()
     {
         RgbaColor acc = MonetAccent;
@@ -81,5 +71,4 @@ public class ThemeEngine
         Palette = p;
         ThemeChanged?.Invoke(this, EventArgs.Empty);
     }
-
 }

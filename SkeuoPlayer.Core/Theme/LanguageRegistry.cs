@@ -1,15 +1,12 @@
 using System.Collections.Generic;
 using System.Linq;
 using SkeuoPlayer.Core.Model;
-
 namespace SkeuoPlayer.Core.Theme;
-
 public sealed class LanguageEntry
 {
     public string Code { get; }
     public string NativeName { get; }
     public AppLanguage Fallback { get; }
-
     public LanguageEntry(string code, string nativeName, AppLanguage fallback)
     {
         Code = code;
@@ -17,11 +14,9 @@ public sealed class LanguageEntry
         Fallback = fallback;
     }
 }
-
 public static class LanguageRegistry
 {
     public const string SystemCode = "system";
-
     private static readonly List<LanguageEntry> _all = new()
     {
         new("ko", "한국어", AppLanguage.EnUs),
@@ -57,21 +52,16 @@ public static class LanguageRegistry
         new("ru", "Русский", AppLanguage.EnUs),
         new("ja", "日本語", AppLanguage.JaJp),
     };
-
     public static IReadOnlyList<LanguageEntry> All => _all;
-
     public static LanguageEntry Find(string code) =>
         string.IsNullOrWhiteSpace(code) ? null! : _all.FirstOrDefault(e => e.Code == code);
-
     public static AppLanguage FallbackOf(string code) => Find(code)?.Fallback ?? AppLanguage.EnUs;
-
     public static string Detect(string localeTag)
     {
         if (string.IsNullOrWhiteSpace(localeTag)) return "en";
         string tag = localeTag.Replace('_', '-').Trim().ToLowerInvariant();
         var exact = _all.FirstOrDefault(e => e.Code.ToLowerInvariant() == tag);
         if (exact != null) return exact.Code;
-
         string lang = tag.Split('-')[0];
         var prefix = _all.FirstOrDefault(e => e.Code.Split('-')[0] == lang);
         return prefix?.Code ?? "en";

@@ -10,12 +10,10 @@ namespace SkeuoPlayer.Android.Audio;
 
 internal static class LibraryCache
 {
-    private const string Header = "SKLIB5";
+    private const string Header = "SKLIB6";
     private const char FieldSep = '\t';
     private const int MaxCoverBytes = 24000;
     private static readonly object SaveLock = new object();
-
-    public static readonly TimeSpan MaxAge = TimeSpan.FromDays(3);
 
     private static string CachePath(string dir) => Path.Combine(dir, "SkeuoPlayer", "library.cache");
 
@@ -61,7 +59,8 @@ internal static class LibraryCache
                     IsOgg = f.Length > 13 && f[13] == "1",
                     FileName = f.Length > 14 ? f[14] : string.Empty,
                     DiscNumber = f.Length > 15 ? Math.Max(1, ParseInt(f[15])) : 1,
-                    TrackNumber = f.Length > 16 ? Math.Max(0, ParseInt(f[16])) : 0
+                    TrackNumber = f.Length > 16 ? Math.Max(0, ParseInt(f[16])) : 0,
+                    AlbumArtist = f.Length > 17 ? f[17] : string.Empty
                 };
                 if (string.IsNullOrWhiteSpace(track.FileName) &&
                     !filePath.StartsWith("content://", StringComparison.OrdinalIgnoreCase))
@@ -141,7 +140,8 @@ internal static class LibraryCache
                       .Append(t.IsOgg ? "1" : "0").Append(FieldSep)
                       .Append(Clean(t.FileName)).Append(FieldSep)
                       .Append((t.DiscNumber > 0 ? t.DiscNumber : 1).ToString(CultureInfo.InvariantCulture)).Append(FieldSep)
-                      .Append(Math.Max(0, t.TrackNumber).ToString(CultureInfo.InvariantCulture)).Append('\n');
+                      .Append(Math.Max(0, t.TrackNumber).ToString(CultureInfo.InvariantCulture)).Append(FieldSep)
+                      .Append(Clean(t.AlbumArtist)).Append('\n');
                 }
 
                 string tmp = path + ".tmp";
@@ -163,12 +163,8 @@ internal static class LibraryCache
             string path = CachePath(dir!);
             if (!File.Exists(path)) return true;
 
-            string second = File.ReadLines(path, Encoding.UTF8).Skip(1).FirstOrDefault() ?? string.Empty;
-            if (!long.TryParse(second.Trim(), NumberStyles.Integer, CultureInfo.InvariantCulture, out long ticks))
-                return true;
-
-            var written = new DateTime(ticks, DateTimeKind.Utc);
-            return DateTime.UtcNow - written > MaxAge;
+            string first = File.ReadLines(path, Encoding.UTF8).FirstOrDefault() ?? string.Empty;
+            return !string.Equals(first.Trim(), Header, StringComparison.Ordinal);
         }
         catch
         {
