@@ -29,6 +29,12 @@ internal static class PlaybackMediaSession
     private static MediaSession? _session;
     private static SessionCallback? _callback;
     private static Bitmap? _art;
+    private static long _durationMs;
+    private static int _lastPlaying;
+    private static volatile bool _settersResolved;
+    private static readonly object SetterLock = new object();
+    private static Action<PlaybackState.Builder, int>? _setRepeatMode;
+    private static Action<PlaybackState.Builder, int>? _setShuffleMode;
     private static global::Android.OS.Handler? _mainHandler;
     private static global::Android.OS.Handler MainHandler =>
         _mainHandler ??= new global::Android.OS.Handler(Looper.MainLooper!);
@@ -120,6 +126,7 @@ internal static class PlaybackMediaSession
         if (session == null) return;
         try
         {
+            Interlocked.Exchange(ref _durationMs, Math.Max(0, durationMs));
             var builder = new MediaMetadata.Builder();
             builder.PutString(MediaMetadata.MetadataKeyTitle, title ?? string.Empty);
             builder.PutString(MediaMetadata.MetadataKeyArtist, artist ?? string.Empty);
@@ -134,23 +141,88 @@ internal static class PlaybackMediaSession
     }
     public static void UpdateState(bool playing, long positionMs)
     {
-        if (_session == null) return;
+        var session = _session;
+        if (session == null) return;
         try
         {
+            Interlocked.Exchange(ref _lastPlaying, playing ? 1 : 0);
             var builder = new PlaybackState.Builder();
             builder.SetActions(AllActions);
             builder.SetState(
                 playing ? PlaybackStateCode.Playing : PlaybackStateCode.Paused,
-                Math.Max(0, positionMs),
+                ClampPosition(positionMs),
                 playing ? 1f : 0f);
-            InvokeIfPresent(builder, "SetRepeatMode", (int)ToPlatformRepeatMode(Mode));
-            InvokeIfPresent(builder, "SetShuffleMode",
-                Mode == PlayMode.Shuffle ? 2  : 0 );
-            _session.SetPlaybackState(builder.Build());
+            EnsureSetters();
+            _setRepeatMode?.Invoke(builder, (int)ToPlatformRepeatMode(Mode));
+            _setShuffleMode?.Invoke(builder, Mode == PlayMode.Shuffle ? 2 : 0);
+            session.SetPlaybackState(builder.Build());
         }
         catch
         {
         }
+    }
+    internal static void UpdateStateImmediate(long positionMs)
+    {
+        UpdateState(Volatile.Read(ref _lastPlaying) == 1, positionMs);
+    }
+    private static long ClampPosition(long positionMs)
+    {
+        if (positionMs < 0) return 0;
+        long duration = Interlocked.Read(ref _durationMs);
+        return duration > 0 && positionMs > duration ? duration : positionMs;
+    }
+    private static void EnsureSetters()
+    {
+        if (_settersResolved) return;
+        lock (SetterLock)
+        {
+            if (_settersResolved) return;
+            _setRepeatMode = ResolveIntSetter(typeof(PlaybackState.Builder), "SetRepeatMode");
+            _setShuffleMode = ResolveIntSetter(typeof(PlaybackState.Builder), "SetShuffleMode");
+            _settersResolved = true;
+        }
+    }
+    private static Action<PlaybackState.Builder, int>? ResolveIntSetter(Type type, string methodName)
+    {
+        try
+        {
+            foreach (var mi in type.GetMethods())
+            {
+                if (!string.Equals(mi.Name, methodName, StringComparison.Ordinal)) continue;
+                var ps = mi.GetParameters();
+                if (ps.Length != 1) continue;
+                var pt = ps[0].ParameterType;
+                if (pt == typeof(int))
+                {
+                    try
+                    {
+                        return (Action<PlaybackState.Builder, int>)Delegate.CreateDelegate(
+                            typeof(Action<PlaybackState.Builder, int>), mi);
+                    }
+                    catch
+                    {
+                        var captured = mi;
+                        return (b, v) =>
+                        {
+                            try { captured.Invoke(b, new object[] { v }); } catch { }
+                        };
+                    }
+                }
+                if (pt.IsEnum)
+                {
+                    var captured = mi;
+                    var enumType = pt;
+                    return (b, v) =>
+                    {
+                        try { captured.Invoke(b, new[] { Enum.ToObject(enumType, v) }); } catch { }
+                    };
+                }
+            }
+        }
+        catch
+        {
+        }
+        return null;
     }
     private static int ToPlatformRepeatMode(PlayMode mode)
     {
@@ -159,28 +231,6 @@ internal static class PlaybackMediaSession
             case PlayMode.RepeatOne: return 1;
             case PlayMode.Shuffle: return 1;
             default: return 2;
-        }
-    }
-    private static void InvokeIfPresent(object target, string methodName, int value)
-    {
-        try
-        {
-            foreach (var mi in target.GetType().GetMethods())
-            {
-                if (!string.Equals(mi.Name, methodName, StringComparison.Ordinal)) continue;
-                var ps = mi.GetParameters();
-                if (ps.Length != 1) continue;
-                var pt = ps[0].ParameterType;
-                object arg;
-                if (pt == typeof(int)) arg = value;
-                else if (pt.IsEnum) arg = Enum.ToObject(pt, value);
-                else continue;
-                mi.Invoke(target, new[] { arg });
-                return;
-            }
-        }
-        catch
-        {
         }
     }
     public static void Release()
@@ -199,6 +249,8 @@ internal static class PlaybackMediaSession
         {
             _session = null;
             _callback = null;
+            Interlocked.Exchange(ref _lastPlaying, 0);
+            Interlocked.Exchange(ref _durationMs, 0);
             DisposeArt(_art);
             _art = null;
         }
@@ -218,8 +270,10 @@ internal static class PlaybackMediaSession
         {
             try
             {
+                long target = ClampPosition(pos);
+                PlaybackHost.NotifySeekRequested(target);
                 var intent = new Intent(PlaybackKeepAliveService.ActionSeek);
-                intent.PutExtra(PlaybackKeepAliveService.ExtraSeekMs, pos);
+                intent.PutExtra(PlaybackKeepAliveService.ExtraSeekMs, target);
                 PlaybackControlDispatcher.Post(intent, global::Android.App.Application.Context);
             }
             catch { }

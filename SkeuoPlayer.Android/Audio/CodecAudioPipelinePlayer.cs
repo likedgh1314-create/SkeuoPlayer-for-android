@@ -45,6 +45,7 @@ internal sealed class CodecAudioPipelinePlayer : IAudioPlayer
         public int SrcRate;
         public int SrcBits;
         public int SrcKbps;
+        public bool RawPcm;
         public FormatAppliedCallback? FormatCallback;
         public bool FormatReported;
         public int AudioSessionId;
@@ -170,6 +171,17 @@ internal sealed class CodecAudioPipelinePlayer : IAudioPlayer
             }
         }
     }
+    public bool IsTrackBuilt
+    {
+        get
+        {
+            lock (_sync)
+            {
+                var s = _session;
+                return s != null && s.TrackBuilt;
+            }
+        }
+    }
     public event Action? PlaybackCompleted;
     public event Action<string>? PlaybackFailed;
     public event Action<string> GaplessAdvanced { add { } remove { } }
@@ -254,13 +266,13 @@ internal sealed class CodecAudioPipelinePlayer : IAudioPlayer
         var decode = new Thread(() => DecodeLoop(s, ct))
         {
             IsBackground = true,
-            Priority = ThreadPriority.Highest,
+            Priority = ThreadPriority.AboveNormal,
             Name = "SkeuoDecode"
         };
         var write = new Thread(() => WriteLoop(s, ct))
         {
             IsBackground = true,
-            Priority = ThreadPriority.Highest,
+            Priority = ThreadPriority.AboveNormal,
             Name = "SkeuoAudioWrite"
         };
         s.DecodeThread = decode;
@@ -294,10 +306,10 @@ internal sealed class CodecAudioPipelinePlayer : IAudioPlayer
             if (fmt.ContainsKey(MediaFormat.KeyChannelCount)) s.Channels = fmt.GetInteger(MediaFormat.KeyChannelCount);
             if (fmt.ContainsKey(MediaFormat.KeyBitRate)) s.SrcKbps = fmt.GetInteger(MediaFormat.KeyBitRate) / 1000;
             if (fmt.ContainsKey("bits-per-sample")) s.SrcBits = fmt.GetInteger("bits-per-sample");
-            bool isRawPcm = trackMime.IndexOf("pcm", StringComparison.OrdinalIgnoreCase) >= 0
+            s.RawPcm = trackMime.IndexOf("pcm", StringComparison.OrdinalIgnoreCase) >= 0
                 || trackMime.IndexOf("raw", StringComparison.OrdinalIgnoreCase) >= 0
                 || trackMime.IndexOf("l16", StringComparison.OrdinalIgnoreCase) >= 0;
-            if (isRawPcm && (s.SrcBits == 18 || s.SrcBits == 24 || s.SrcBits == 32))
+            if (s.RawPcm && (s.SrcBits == 18 || s.SrcBits == 24 || s.SrcBits == 32))
                 throw new InvalidOperationException("High-bit PCM is handled by MediaPlayer fallback");
             s.SampleRate = s.SrcRate > 0 ? s.SrcRate : 44100;
             s.Channels = s.Channels > 0 ? s.Channels : 2;
@@ -468,13 +480,14 @@ internal sealed class CodecAudioPipelinePlayer : IAudioPlayer
             }
             if (!trackReady) return;
             long prebufferBytes = Math.Max(BlockBytes, s.SampleRate * s.Channels * s.EncodingBytes / 4);
+            long pendingCap = Math.Max(prebufferBytes * 4, 256 * 1024);
             var pending = new List<byte[]>();
             long pendingBytes = 0;
             bool playing = false;
             while (!ct.IsCancellationRequested)
             {
                 bool gateOpen;
-                try { gateOpen = s.PauseGate.Wait(100, ct); }
+                try { gateOpen = s.PauseGate.Wait(Timeout.Infinite, ct); }
                 catch (ObjectDisposedException) { return; }
                 if (!gateOpen)
                 {
@@ -488,7 +501,8 @@ internal sealed class CodecAudioPipelinePlayer : IAudioPlayer
                 }
                 pending.Add(block);
                 pendingBytes += block.Length;
-                if (!playing && pendingBytes < prebufferBytes && !s.DecoderEos) continue;
+                bool oversize = pendingBytes >= pendingCap;
+                if (!playing && pendingBytes < prebufferBytes && !oversize && !s.DecoderEos) continue;
                 AudioTrack? track;
                 lock (s.Sync) { track = s.Track; }
                 if (track == null) break;
@@ -584,7 +598,10 @@ internal sealed class CodecAudioPipelinePlayer : IAudioPlayer
                 throw new InvalidOperationException($"Unsupported PCM encoding {encoding} in custom pipeline; fallback to MediaPlayer");
             s.EncodingBytes = encoding == Encoding.Pcm16bit ? 2 : encoding == Encoding.Pcm8bit ? 1 : 4;
             s.BitsPerSample = encoding == Encoding.Pcm16bit ? 16 : encoding == Encoding.Pcm8bit ? 8 : 32;
-            var channelMask = s.Channels == 1 ? ChannelOut.Mono : ChannelOut.Stereo;
+            ChannelOut channelMask;
+            if (s.Channels == 1) channelMask = ChannelOut.Mono;
+            else if (s.Channels == 2) channelMask = ChannelOut.Stereo;
+            else throw new InvalidOperationException($"Multichannel output {s.Channels}ch is handled by MediaPlayer fallback");
             int minBuffer = AudioTrack.GetMinBufferSize(s.SampleRate, channelMask, encoding);
             int safeBuffer = Math.Max(minBuffer > 0 ? minBuffer * 2 : 0, s.SampleRate * s.Channels * s.EncodingBytes / 2);
             var attrs = new AudioAttributes.Builder()
@@ -815,10 +832,12 @@ internal sealed class CodecAudioPipelinePlayer : IAudioPlayer
     {
         if (Interlocked.Exchange(ref s.CleanupStarted, 1) != 0) return;
         try { s.Cts.Cancel(); } catch { }
-        lock (s.Sync)
+        AudioTrack? track;
+        lock (s.Sync) { track = s.Track; }
+        if (track != null)
         {
-            try { s.Track?.Pause(); } catch { }
-            try { s.Track?.Flush(); } catch { }
+            try { track.Pause(); } catch { }
+            try { track.Flush(); } catch { }
         }
         try { s.PauseGate.Set(); } catch { }
         try { s.TrackReady.Set(); } catch { }
@@ -836,30 +855,27 @@ internal sealed class CodecAudioPipelinePlayer : IAudioPlayer
             write.Join(2000);
         }
         bool threadsAlive = (decode != null && decode.IsAlive) || (write != null && write.IsAlive);
+        if (threadsAlive)
+            AppLog.Warn("Codec", $"cleanup thread still alive after 2s: decode={decode?.IsAlive} write={write?.IsAlive}");
         while (s.Queue.TryDequeue(out _)) { }
-        if (!threadsAlive)
+        try { int outstanding = QueueCapacity - s.Slots.CurrentCount; if (outstanding > 0) s.Slots.Release(outstanding); } catch { }
+        lock (s.Sync)
         {
-            lock (s.Sync)
-            {
-                try { s.Track?.Stop(); } catch { }
-                try { s.Track?.Flush(); } catch { }
-                try { s.Track?.Release(); } catch { }
-                s.Track = null;
-                try { s.Codec?.Stop(); } catch { }
-                try { s.Codec?.Release(); } catch { }
-                s.Codec = null;
-                try { s.Extractor?.Release(); } catch { }
-                s.Extractor = null;
-            }
+            try { s.Track?.Stop(); } catch { }
+            try { s.Track?.Flush(); } catch { }
+            try { s.Track?.Release(); } catch { }
+            s.Track = null;
+            try { s.Codec?.Stop(); } catch { }
+            try { s.Codec?.Release(); } catch { }
+            s.Codec = null;
+            try { s.Extractor?.Release(); } catch { }
+            s.Extractor = null;
         }
-        if (!threadsAlive)
-        {
-            try { s.Slots.Dispose(); } catch { }
-            try { s.Data.Dispose(); } catch { }
-            try { s.TrackReady.Dispose(); } catch { }
-            try { s.PauseGate.Dispose(); } catch { }
-            try { s.Cts.Dispose(); } catch { }
-        }
+        try { s.Slots.Dispose(); } catch { }
+        try { s.Data.Dispose(); } catch { }
+        try { s.TrackReady.Dispose(); } catch { }
+        try { s.PauseGate.Dispose(); } catch { }
+        try { s.Cts.Dispose(); } catch { }
     }
     private static bool IsContentUri(string? path) =>
         !string.IsNullOrEmpty(path) && path!.StartsWith("content://", StringComparison.OrdinalIgnoreCase);

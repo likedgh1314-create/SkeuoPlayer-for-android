@@ -146,7 +146,7 @@ public sealed class AndroidAudioPlayer : IAudioPlayer
     {
         Task.Run(async () =>
         {
-            await Task.Delay(1800);
+            await Task.Delay(3000);
             bool shouldFallback;
             lock (_sync)
             {
@@ -154,11 +154,12 @@ public sealed class AndroidAudioPlayer : IAudioPlayer
                     && token == _streamToken
                     && _desiredPlayback
                     && _codecPlayer != null
+                    && !_codecPlayer.IsTrackBuilt
                     && !_codecPlayer.HasWrittenAudio;
             }
             if (shouldFallback)
             {
-                HandleCodecRuntimeFail("Codec pipeline did not produce audio, fallback to MediaPlayer");
+                HandleCodecRuntimeFail("Codec pipeline did not build a track or produce audio, fallback to MediaPlayer");
             }
         });
     }
@@ -303,6 +304,7 @@ public sealed class AndroidAudioPlayer : IAudioPlayer
                 {
                     ActiveSampleRate = outRate > 0 ? outRate : srcRate;
                     ActiveChannels = outCh > 0 ? outCh : 2;
+                    ActiveGain = gain > 0f ? gain : 1f;
                     onFormat(srcRate, srcBits, srcBr, outRate, outCh, gain);
                 }, pipeline, autoPlay);
                 lock (_sync)
@@ -348,7 +350,7 @@ public sealed class AndroidAudioPlayer : IAudioPlayer
                     mp.SetDataSource(path);
                 }
                 mp.Prepare();
-                mp.SetVolume(_volume, _volume);
+                mp.SetVolume(EffectiveVolume, EffectiveVolume);
                 int srcRate, srcBits, srcBr, srcCh;
                 ProbeSourceFormat(path, out srcRate, out srcBits, out srcBr, out srcCh);
                 int outRate = srcRate > 0 ? srcRate : 44100;
@@ -537,7 +539,7 @@ public sealed class AndroidAudioPlayer : IAudioPlayer
     private void ApplyVolumeLocked()
     {
         float v = EffectiveVolume;
-        try { _codecPlayer!.Volume = v; } catch { }
+        try { if (_codecPlayer != null) _codecPlayer.Volume = v; } catch { }
         try { _mp?.SetVolume(v, v); } catch { }
         try { _nextMp?.SetVolume(v, v); } catch { }
     }
@@ -810,6 +812,7 @@ public sealed class AndroidAudioPlayer : IAudioPlayer
         _nextMp = null;
         _nextPreparedPath = null;
         _mp = promoted;
+        _currentPath = path;
         _pendingSeekMs = -1;
         ActiveSampleRate = _nextRate > 0 ? _nextRate : 44100;
         ActiveChannels = _nextChannels > 0 ? _nextChannels : 2;

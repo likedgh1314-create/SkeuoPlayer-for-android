@@ -29,6 +29,7 @@ internal static class AudioFormatUtils
     {
         if (string.IsNullOrWhiteSpace(pathOrUri)) return string.Empty;
         MediaExtractor? extractor = null;
+        string? fallback = null;
         try
         {
             extractor = new MediaExtractor();
@@ -50,32 +51,36 @@ internal static class AudioFormatUtils
                 }
                 catch { }
                 string lowerExtractor = extractorName.ToLowerInvariant();
+                bool metricsMissing = lowerExtractor.Length == 0;
                 if (string.Equals(mime, MimeMpeg, StringComparison.OrdinalIgnoreCase))
                 {
-                    if (lowerExtractor.Length == 0)
-                        return CodecMp3;
-                    if (lowerExtractor.Contains(ExtractorMpeg4, StringComparison.Ordinal) ||
+                    if (metricsMissing || lowerExtractor.Contains(ExtractorMpeg4, StringComparison.Ordinal) ||
                         lowerExtractor.Contains(ExtractorMp3, StringComparison.Ordinal))
+                    {
+                        if (metricsMissing) { fallback ??= CodecMp3; continue; }
                         return CodecMp3;
+                    }
                     continue;
                 }
                 if (string.Equals(mime, MimeMp4aLatm, StringComparison.OrdinalIgnoreCase))
                 {
+                    bool aac = false;
                     if (format.ContainsKey(KeyAacProfile))
                     {
                         try
                         {
                             int profile = format.GetInteger(KeyAacProfile);
-                            if (profile == 2 || profile == 5 || profile == 29 || profile == 39)
-                                return CodecAac;
+                            aac = profile == 2 || profile == 5 || profile == 29 || profile == 39;
                         }
                         catch { }
                     }
+                    if (aac) return CodecAac;
+                    fallback ??= CodecAac;
                     continue;
                 }
                 if (string.Equals(mime, MimeRaw, StringComparison.OrdinalIgnoreCase))
                 {
-                    if (lowerExtractor.Contains(ExtractorWav, StringComparison.Ordinal) && format.ContainsKey(KeyPcmEncoding))
+                    if (format.ContainsKey(KeyPcmEncoding))
                     {
                         try
                         {
@@ -83,22 +88,29 @@ internal static class AudioFormatUtils
                         }
                         catch { }
                     }
-                    if (lowerExtractor.Contains(ExtractorFlac, StringComparison.Ordinal))
+                    if (!metricsMissing && lowerExtractor.Contains(ExtractorFlac, StringComparison.Ordinal))
                         return CodecFlac;
-                    string rawSub = mime.Substring(mime.IndexOf('/') + 1).ToUpperInvariant();
-                    return rawSub;
+                    fallback ??= CodecPcm;
+                    continue;
                 }
-                if (string.Equals(mime, Mime3gpp, StringComparison.OrdinalIgnoreCase) &&
-                    lowerExtractor.Contains(ExtractorAmr, StringComparison.Ordinal))
-                    return CodecAmr;
-                if (lowerExtractor.Contains(ExtractorMidi, StringComparison.Ordinal))
+                if (string.Equals(mime, Mime3gpp, StringComparison.OrdinalIgnoreCase))
+                {
+                    if (metricsMissing || lowerExtractor.Contains(ExtractorAmr, StringComparison.Ordinal))
+                    {
+                        fallback ??= CodecAmr;
+                        continue;
+                    }
+                    continue;
+                }
+                if (!metricsMissing && lowerExtractor.Contains(ExtractorMidi, StringComparison.Ordinal))
                     return CodecMidi;
                 int slash = mime.IndexOf('/');
-                return slash >= 0 && slash + 1 < mime.Length
+                string derived = slash >= 0 && slash + 1 < mime.Length
                     ? mime.Substring(slash + 1).ToUpperInvariant()
                     : mime.ToUpperInvariant();
+                fallback ??= derived;
             }
-            return string.Empty;
+            return fallback ?? string.Empty;
         }
         catch
         {

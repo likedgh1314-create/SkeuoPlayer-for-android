@@ -459,10 +459,10 @@ public class PlaybackController : IDisposable
         int target = _index < 0 ? 0 : (_index + 1) % _playlist.Count;
         PlayAt(target);
     }
-    public void Previous()
+    public void Previous(bool force = false)
     {
         if (_playlist.Count == 0) return;
-        if (_player.IsLoaded && _player.GetPositionMs() > 3000)
+        if (!force && _player.IsLoaded && _player.GetPositionMs() > 3000)
         {
             SeekTo(0);
             return;
@@ -478,9 +478,9 @@ public class PlaybackController : IDisposable
         int target = _index < 0 ? 0 : (_index - 1 + _playlist.Count) % _playlist.Count;
         PlayAt(target);
     }
-    public void SeekTo(long ms)
+    public bool SeekTo(long ms)
     {
-        if (!_player.IsLoaded) return;
+        if (!_player.IsLoaded) return false;
         try
         {
             _player.SeekMs(ms);
@@ -492,9 +492,10 @@ public class PlaybackController : IDisposable
             string text = I18n.SeekFailed(ex.Message);
             StatusMessage?.Invoke(text);
             PlaybackError?.Invoke(text);
-            return;
+            return false;
         }
         ProgressChanged?.Invoke(_player.GetPositionMs(), _player.TotalDurationMs);
+        return true;
     }
     public PlayMode CycleMode()
     {

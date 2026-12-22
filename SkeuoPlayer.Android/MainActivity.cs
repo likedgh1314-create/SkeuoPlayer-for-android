@@ -3233,7 +3233,7 @@ public class MainActivity : Activity
                 return;
             }
             if (next) controller.Next();
-            else controller.Previous();
+            else controller.Previous(true);
         });
     }
     private void ApplySettingsFromPage()

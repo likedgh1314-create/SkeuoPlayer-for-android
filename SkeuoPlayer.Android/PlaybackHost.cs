@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Threading;
 using Android.Content;
 using SkeuoPlayer.Android.Audio;
 using SkeuoPlayer.Core.AudioEffect;
@@ -93,8 +94,11 @@ internal static class PlaybackHost
             try { controller.TogglePlayPause(); } catch { }
         });
     }
+    private const long SessionSyncIntervalMs = 300;
+    private const long StatePersistIntervalMs = 2500;
     private static long _lastStateSaveMs;
     private static long _lastSessionSyncMs;
+    private static int _sessionEpoch;
     private static TrackInfo? _currentTrack;
     private static string? _listenPath;
     private static long _listenSegmentStartMs;
@@ -226,14 +230,17 @@ internal static class PlaybackHost
         controller.ProgressChanged += (pos, _) =>
         {
             long now = global::Android.OS.SystemClock.ElapsedRealtime();
-            if (now - _lastSessionSyncMs < 900) return;
-            _lastSessionSyncMs = now;
+            long last = Interlocked.Read(ref _lastSessionSyncMs);
+            if (now - last < SessionSyncIntervalMs) return;
+            if (Interlocked.CompareExchange(ref _lastSessionSyncMs, now, last) != last) return;
+            int epoch = Volatile.Read(ref _sessionEpoch);
             RunOnMain(() =>
             {
+                if (epoch != Volatile.Read(ref _sessionEpoch)) return;
                 if (controller.IsPlaying) MaybeFlushListenSegment();
                 try { PlaybackMediaSession.UpdateState(controller.IsPlaying, pos); } catch { }
                 long stamp = global::Android.OS.SystemClock.ElapsedRealtime();
-                if (stamp - _lastStateSaveMs >= 2500)
+                if (stamp - _lastStateSaveMs >= StatePersistIntervalMs)
                 {
                     _lastStateSaveMs = stamp;
                     PersistState();
@@ -241,6 +248,24 @@ internal static class PlaybackHost
                 try { Widgets.StageWidgets.RequestProgress(); } catch { }
             });
         };
+    }
+    internal static void NotifySeekRequested(long targetMs)
+    {
+        Interlocked.Increment(ref _sessionEpoch);
+        Interlocked.Exchange(ref _lastSessionSyncMs, global::Android.OS.SystemClock.ElapsedRealtime());
+        RunOnMain(() =>
+        {
+            try { PlaybackMediaSession.UpdateStateImmediate(targetMs); } catch { }
+        });
+    }
+    internal static void NotifySeekCommitted(bool playing, long positionMs)
+    {
+        Interlocked.Increment(ref _sessionEpoch);
+        Interlocked.Exchange(ref _lastSessionSyncMs, global::Android.OS.SystemClock.ElapsedRealtime());
+        RunOnMain(() =>
+        {
+            try { PlaybackMediaSession.UpdateState(playing, positionMs); } catch { }
+        });
     }
     public static void PersistState()
     {
@@ -341,6 +366,10 @@ internal static class PlaybackHost
         _currentTrack = null;
         _lastPlayState = -1;
         _lastPlayStateAtMs = 0;
+        Interlocked.Increment(ref _sessionEpoch);
+        Interlocked.Exchange(ref _lastSessionSyncMs, 0);
+        _lastStateSaveMs = 0;
+        try { PlaybackControlDispatcher.CancelPendingSeek(); } catch { }
         StorageEventReceiver.Unregister(global::Android.App.Application.Context);
         MusicInfoProvider.UnregisterObserver();
         try { PlaybackMediaSession.Release(); } catch { }

@@ -116,7 +116,12 @@ public sealed class PlaybackKeepAliveService : Service
         PlaybackMediaSession.UpdateState(playing, positionMs);
         if (playing) StartKeepAlive(ctx);
         if (_instance == null) return;
-        if (_instance._foreground) _instance.RefreshNotification();
+        if (_instance._foreground)
+        {
+            if (playing) _instance.AcquireWakeLock();
+            else _instance.ReleaseWakeLocks();
+            _instance.RefreshNotification();
+        }
     }
     public override void OnCreate()
     {
@@ -176,15 +181,19 @@ public sealed class PlaybackKeepAliveService : Service
             else
                 StartForeground(NotificationId, notification);
             _foreground = true;
-            try
-            {
-                if (_wakeLock != null && !_wakeLock.IsHeld) _wakeLock.Acquire();
-            }
-            catch { }
+            if (_playing) AcquireWakeLock();
         }
         catch
         {
         }
+    }
+    private void AcquireWakeLock()
+    {
+        try
+        {
+            if (_wakeLock != null && !_wakeLock.IsHeld) _wakeLock.Acquire();
+        }
+        catch { }
     }
     private void ReleaseWakeLocks()
     {
