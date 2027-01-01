@@ -176,15 +176,6 @@ internal static class ListeningStore
             SaveNowLocked();
         }
     }
-    public static void ClearAll()
-    {
-        lock (_lock)
-        {
-            _recent.Clear();
-            _stats.Clear();
-            SaveNowLocked();
-        }
-    }
     public static void FlushToDisk()
     {
         lock (_lock)

@@ -5,8 +5,6 @@ using Android.Content;
 using Android.Media;
 using Android.OS;
 using SkeuoPlayer.Core.Abstractions;
-using SkeuoPlayer.Core.AudioEffect;
-using SkeuoPlayer.Core.Logic;
 using Uri = global::Android.Net.Uri;
 namespace SkeuoPlayer.Android.Audio;
 public sealed class AndroidAudioPlayer : IAudioPlayer
@@ -14,6 +12,7 @@ public sealed class AndroidAudioPlayer : IAudioPlayer
     private readonly Context? _context;
     private readonly object _sync = new object();
     private readonly SemaphoreSlim _startGate = new SemaphoreSlim(1, 1);
+    private readonly CancellationTokenSource _workerCts = new CancellationTokenSource();
     private int _streamToken;
     private CodecAudioPipelinePlayer? _codecPlayer;
     private MediaPlayer? _mp;
@@ -32,6 +31,7 @@ public sealed class AndroidAudioPlayer : IAudioPlayer
     private EventHandler<MediaPlayer.ErrorEventArgs>? _currentErrorHandler;
     private EventHandler<MediaPlayer.ErrorEventArgs>? _nextErrorHandler;
     private long _pendingSeekMs = -1;
+    private long _pendingSeekUntilTick;
     private bool _desiredPlayback = true;
     private float _volume = 0.85f;
     private AudioManager? _audioManager;
@@ -69,7 +69,6 @@ public sealed class AndroidAudioPlayer : IAudioPlayer
     public int ActiveChannels { get; private set; } = 2;
     public int ActiveBitsPerSample => _codecPlayer?.ActiveBitsPerSample ?? 16;
     public int ActiveAudioSessionId => _codecPlayer?.ActiveAudioSessionId ?? MediaPlayerSessionId();
-    public float ActiveGain { get; private set; } = 1f;
     private int MediaPlayerSessionId()
     {
         lock (_sync)
@@ -146,7 +145,7 @@ public sealed class AndroidAudioPlayer : IAudioPlayer
     {
         Task.Run(async () =>
         {
-            await Task.Delay(3000);
+            try { await Task.Delay(3000, _workerCts.Token); } catch { return; }
             bool shouldFallback;
             lock (_sync)
             {
@@ -185,12 +184,15 @@ public sealed class AndroidAudioPlayer : IAudioPlayer
         }
         if (string.IsNullOrWhiteSpace(path))
         {
-            PlaybackFailed?.Invoke(message);
+            var failed = PlaybackFailed;
+            if (failed != null) { try { failed(message); } catch { } }
             return;
         }
         Task.Run(() =>
         {
-            try { _startGate.Wait(); } catch { return; }
+            bool acquired;
+            try { acquired = _startGate.Wait(TimeSpan.FromSeconds(3), _workerCts.Token); } catch { acquired = false; }
+            if (!acquired) return;
             MediaPlayer? mp = null;
             bool committed = false;
             try
@@ -257,7 +259,7 @@ public sealed class AndroidAudioPlayer : IAudioPlayer
                     }
                     stillCurrent = !_disposed && token == _streamToken && _mp == null;
                 }
-                if (!committed && stillCurrent) { try { PlaybackFailed?.Invoke(message); } catch { } }
+                if (!committed && stillCurrent) { var f = PlaybackFailed; if (f != null) { try { f(message); } catch { } } }
             }
             finally
             {
@@ -273,7 +275,7 @@ public sealed class AndroidAudioPlayer : IAudioPlayer
             }
         });
     }
-    public void StartStream(string path, AudioNormalizer normalizer, FormatAppliedCallback onFormat, AudioEffectPipeline pipeline, bool autoPlay = true)
+    public void StartStream(string path, FormatAppliedCallback onFormat, bool autoPlay = true)
     {
         int token;
         lock (_sync)
@@ -288,8 +290,10 @@ public sealed class AndroidAudioPlayer : IAudioPlayer
             _ducked = false;
             _desiredPlayback = autoPlay;
         }
-        try { _startGate.Wait(); }
-        catch { throw new global::System.OperationCanceledException(); }
+        bool acquired;
+        try { acquired = _startGate.Wait(TimeSpan.FromSeconds(3), _workerCts.Token); }
+        catch { acquired = false; }
+        if (!acquired) throw new global::System.OperationCanceledException();
         try
         {
             lock (_sync)
@@ -300,13 +304,12 @@ public sealed class AndroidAudioPlayer : IAudioPlayer
             var codec = new CodecAudioPipelinePlayer(_context);
             try
             {
-                codec.StartStream(path, normalizer, (srcRate, srcBits, srcBr, outRate, outCh, gain) =>
+                codec.StartStream(path, (srcRate, srcBits, srcBr, outRate, outCh) =>
                 {
                     ActiveSampleRate = outRate > 0 ? outRate : srcRate;
                     ActiveChannels = outCh > 0 ? outCh : 2;
-                    ActiveGain = gain > 0f ? gain : 1f;
-                    onFormat(srcRate, srcBits, srcBr, outRate, outCh, gain);
-                }, pipeline, autoPlay);
+                    onFormat(srcRate, srcBits, srcBr, outRate, outCh);
+                }, autoPlay);
                 lock (_sync)
                 {
                     if (_disposed || token != _streamToken)
@@ -379,7 +382,7 @@ public sealed class AndroidAudioPlayer : IAudioPlayer
                     AppLog.Info("Backend", "MediaPlayer backend active");
                     prefetchPath = _nextPath;
                 }
-                onFormat(srcRate, srcBits, srcBr, outRate, outChannels, ActiveGain);
+                onFormat(srcRate, srcBits, srcBr, outRate, outChannels);
                 if (!string.IsNullOrWhiteSpace(prefetchPath))
                     TryPrefetchNext(token, prefetchPath);
             }
@@ -465,6 +468,7 @@ public sealed class AndroidAudioPlayer : IAudioPlayer
         if (_disposed || string.IsNullOrWhiteSpace(path)) return;
         Task.Run(() =>
         {
+            if (_workerCts.IsCancellationRequested) return;
             MediaPlayer? next = null;
             bool attached = false;
             try
@@ -670,6 +674,7 @@ public sealed class AndroidAudioPlayer : IAudioPlayer
             if (_mp == null) return;
             long target = Math.Max(0, ms);
             _pendingSeekMs = target;
+            _pendingSeekUntilTick = global::System.Environment.TickCount64 + 800;
             try { _mp.SeekTo((int)Math.Min(int.MaxValue, target)); }
             catch { _pendingSeekMs = -1; }
         }
@@ -684,6 +689,8 @@ public sealed class AndroidAudioPlayer : IAudioPlayer
                 long pos = _mp?.CurrentPosition ?? 0;
                 if (_pendingSeekMs >= 0)
                 {
+                    if (_playing && global::System.Environment.TickCount64 < _pendingSeekUntilTick)
+                        return _pendingSeekMs;
                     long tolerance = _playing ? 1500 : 200;
                     if (Math.Abs(pos - _pendingSeekMs) <= tolerance)
                     {
@@ -1043,6 +1050,7 @@ public sealed class AndroidAudioPlayer : IAudioPlayer
     {
         if (_disposed) return;
         _disposed = true;
+        try { _workerCts.Cancel(); } catch { }
         UnregisterNoisyReceiver();
         lock (_sync)
         {
@@ -1051,6 +1059,7 @@ public sealed class AndroidAudioPlayer : IAudioPlayer
             ReleasePlayer(clearNextHint: true);
         }
         try { _startGate.Dispose(); } catch { }
+        try { _workerCts.Dispose(); } catch { }
     }
     private sealed class AudioFocusChangeListener : global::Java.Lang.Object, AudioManager.IOnAudioFocusChangeListener
     {

@@ -27,7 +27,6 @@ public class TrackInfo
     public int Year;
     public int DiscNumber;
     public int TrackNumber;
-    public float AppliedGain = 1f;
     public bool IsHiRes => GradeResolver.Resolve(this) == TapeGrade.HiResMetallic;
     public string Extension => Path.GetExtension(FilePath ?? "").ToLowerInvariant();
     public string DisplayTitle =>
@@ -127,9 +126,5 @@ public class TrackInfo
             if (parts.Count == 0) return Extension.TrimStart('.').ToUpperInvariant();
             return string.Join(" / ", parts);
         }
-    }
-    public void DisposeCover()
-    {
-        CoverBytes = null;
     }
 }

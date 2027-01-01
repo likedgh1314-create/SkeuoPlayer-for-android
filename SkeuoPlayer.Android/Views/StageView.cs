@@ -281,7 +281,6 @@ public class StageView : View
         public FrameCallback(StageView owner) => _owner = owner;
         public void DoFrame(long frameTimeNanos) => _owner.HandleFrame(frameTimeNanos);
     }
-    private static Color C(RgbaColor c) => Color.Argb(c.A, c.R, c.G, c.B);
     private void ResetStroke()
     {
         _rimPaint.StrokeWidth = 1.5f;

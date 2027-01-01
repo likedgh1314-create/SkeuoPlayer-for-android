@@ -1,9 +1,8 @@
 using System;
 using Android.Graphics;
 using Android.Views;
-using SkeuoPlayer.Core.Abstractions;
 namespace SkeuoPlayer.Android.Glass;
-public sealed class AndroidGlassEngine : IGlassBackend
+public sealed class AndroidGlassEngine
 {
     public const int DefaultBlurRadius = 10;
     public const int DefaultDownsample = 7;
@@ -39,17 +38,10 @@ public sealed class AndroidGlassEngine : IGlassBackend
         }
         catch { }
     }
-    public bool CaptureBackground(int x, int y, int width, int height, out byte[] rgba, out int outW, out int outH)
+    private void Capture()
     {
-        return Capture(extractRgba: true, out rgba, out outW, out outH);
-    }
-    private bool Capture(bool extractRgba, out byte[] rgba, out int outW, out int outH)
-    {
-        rgba = Array.Empty<byte>();
-        outW = 0;
-        outH = 0;
         var v = SourceView;
-        if (v == null || v.Width <= 0 || v.Height <= 0) return false;
+        if (v == null || v.Width <= 0 || v.Height <= 0) return;
         try
         {
             int ds = Math.Max(2, Downsample);
@@ -62,33 +54,15 @@ public sealed class AndroidGlassEngine : IGlassBackend
             v.Draw(c);
             Soften(small);
             Backdrop = small;
-            outW = bw;
-            outH = bh;
-            if (extractRgba)
-            {
-                var pixels = new int[bw * bh];
-                small.GetPixels(pixels, 0, bw, 0, 0, bw, bh);
-                rgba = new byte[bw * bh * 4];
-                for (int i = 0; i < pixels.Length; i++)
-                {
-                    int p = pixels[i];
-                    rgba[i * 4 + 0] = (byte)(p >> 16 & 0xFF);
-                    rgba[i * 4 + 1] = (byte)(p >> 8 & 0xFF);
-                    rgba[i * 4 + 2] = (byte)(p & 0xFF);
-                    rgba[i * 4 + 3] = (byte)(p >> 24 & 0xFF);
-                }
-            }
-            return true;
         }
         catch
         {
             Backdrop = null;
-            return false;
         }
     }
     public void RequestRefresh()
     {
-        Capture(extractRgba: false, out _, out _, out _);
+        Capture();
     }
     public void Dispose()
     {

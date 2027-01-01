@@ -50,6 +50,8 @@ public sealed class SettingsPage : FrameLayout
     private readonly GlassToggle _incognitoToggle;
     private readonly GlassToggle _gestureToggle;
     private readonly GlassToggle _stayToggle;
+    private readonly GlassToggle _deleteGuardToggle;
+    private readonly GlassToggle _sortMemoryToggle;
     private readonly TextView _recentLimitView;
     private readonly TextView _guessLimitView;
     private readonly TextView _fontStatus;
@@ -159,6 +161,31 @@ public sealed class SettingsPage : FrameLayout
         var scanLp = new LinearLayout.LayoutParams(Dp(64), Dp(32));
         scanLp.LeftMargin = Dp(12);
         scanRow.AddView(scanBtn, scanLp);
+        AddDivider(libCard);
+        _sortMemoryToggle = new GlassToggle(context);
+        var sortMemoryLabels = AddSwitchRow(libCard, I18n.RememberSortRow(), I18n.RememberSortSub(), _sortMemoryToggle);
+        _labels.Add((sortMemoryLabels.Title, I18n.RememberSortRow));
+        _labels.Add((sortMemoryLabels.Sub, I18n.RememberSortSub));
+        _sortMemoryToggle.CheckedChanged += on =>
+        {
+            if (_syncing || _settings == null) return;
+            _settings.RememberSortOrder = on;
+            if (!on) _settings.LibrarySortDescending = false;
+            Persist();
+            SettingsChanged?.Invoke();
+        };
+        AddDivider(libCard);
+        _deleteGuardToggle = new GlassToggle(context);
+        var deleteLabels = AddSwitchRow(libCard, I18n.DeleteGuardRow(), I18n.DeleteGuardSub(), _deleteGuardToggle);
+        _labels.Add((deleteLabels.Title, I18n.DeleteGuardRow));
+        _labels.Add((deleteLabels.Sub, I18n.DeleteGuardSub));
+        _deleteGuardToggle.CheckedChanged += on =>
+        {
+            if (_syncing || _settings == null) return;
+            _settings.DeleteNeedsCode = on;
+            Persist();
+            SettingsChanged?.Invoke();
+        };
         Track(AddSectionLabel(body, I18n.SectionAppearance()), I18n.SectionAppearance);
         var lookCard = AddCard(body);
         _glassToggle = new GlassToggle(context);
@@ -426,6 +453,8 @@ public sealed class SettingsPage : FrameLayout
             _incognitoToggle.SetCheckedSilently(settings.Incognito);
             _gestureToggle.SetCheckedSilently(settings.GestureSwitchEnabled);
             _stayToggle.SetCheckedSilently(settings.StayInList);
+            _deleteGuardToggle.SetCheckedSilently(settings.DeleteNeedsCode);
+            _sortMemoryToggle.SetCheckedSilently(settings.RememberSortOrder);
         }
         finally
         {
@@ -523,7 +552,8 @@ public sealed class SettingsPage : FrameLayout
         GlassToggle[] allToggles =
         {
             _glassToggle, _statusBarToggle, _accentToggle, _widgetAnimationToggle,
-            _folderOnlyToggle, _incognitoToggle, _gestureToggle, _stayToggle
+            _folderOnlyToggle, _incognitoToggle, _gestureToggle, _stayToggle,
+            _deleteGuardToggle, _sortMemoryToggle
         };
         foreach (var toggle in allToggles)
         {

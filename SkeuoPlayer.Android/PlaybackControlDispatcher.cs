@@ -165,7 +165,7 @@ internal static class PlaybackControlDispatcher
         controller.Mode = mode;
         PlaybackMediaSession.Mode = mode;
         try { PlaybackMediaSession.UpdateState(controller.IsPlaying, controller.GetCurrentPositionMs()); } catch { }
-        var settings = MainActivity.Current?.Settings ?? AppSettings.Load();
+        var settings = PlaybackHost.ResolveSettings();
         settings.Mode = mode;
         try { settings.Save(); } catch { }
         MainActivity.Current?.ApplyExternalMode(mode);

@@ -229,7 +229,6 @@ internal static class PlaybackMediaSession
         switch (mode)
         {
             case PlayMode.RepeatOne: return 1;
-            case PlayMode.Shuffle: return 1;
             default: return 2;
         }
     }

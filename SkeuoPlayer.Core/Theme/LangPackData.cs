@@ -4,27 +4,7 @@ public static partial class LangPack
 {
     private static void FillData(Dictionary<string, string[]> packs)
     {
-        Add(packs, "zh-TW", @"Skeuo Player — Walkman
-未知演出者
-語言：English（切換）
-開啟音樂資料夾
-從圖片擷取主題色
-依專輯封面自動配色
-切換深色／淺色主題
-卡帶模式（雙滾輪動畫）
-展開／收合播放佇列
-播放佇列
-收藏／取消收藏曲目
-音量
-選擇包含音樂檔案的資料夾（MP3 / FLAC / WAV / M4A / AAC）
-正在掃描資料夾...
-錯誤
-找不到支援的音訊檔案
-此資料夾中沒有支援的音訊檔案。
-提示
-選擇要擷取主題色的圖片
-圖片|*.jpg;*.jpeg;*.png;*.bmp;*.gif|所有檔案|*.*
-點左上角資料夾載入曲目
+        Add(packs, "zh-TW", @"未知演出者
 設定
 曲庫
 外觀
@@ -47,11 +27,6 @@ public static partial class LangPack
 系統
 淺色
 深色
-播放模式
-列表循環
-單曲循環
-隨機播放
-語言
 關閉
 專案位址
 關於本應用
@@ -79,7 +54,6 @@ public static partial class LangPack
 暫停
 停止
 播放清單
-專輯
 加入曲目
 已有同名播放清單
 建立時間
@@ -88,13 +62,11 @@ public static partial class LangPack
 重新命名
 刪除
 加入播放清單
-播放清單名稱
 尚無播放清單\n可從「全部歌曲」建立
 此播放清單尚無曲目\n可從「全部歌曲」加入
 找不到專輯
 未知專輯
 確定刪除此播放清單？
-移除
 全部
 尚無曲目\n請在設定中選擇音樂資料夾
 背景播放
@@ -111,7 +83,6 @@ public static partial class LangPack
 移除
 尚未掛載資料夾
 睡眠定時
-到達指定時間後暫停播放
 15 分鐘
 30 分鐘
 自訂
@@ -119,7 +90,6 @@ public static partial class LangPack
 取消
 關閉
 自訂分鐘
-1 – 600 分鐘
 請輸入 1 到 600 之間的數字
 音效選項
 開啟系統音效設定
@@ -183,15 +153,10 @@ public static partial class LangPack
 開啟播放清單
 開啟專輯
 開啟設定
-播放佇列
-下一首播放
-加入佇列
-從佇列移除
 上移
 下移
 藝術家
 暫無藝術家
-佇列為空
 曲目詳情
 藝術家
 專輯
@@ -207,30 +172,9 @@ public static partial class LangPack
 檔案路徑
 藝術家
 專輯
-播完停止
 駐留模式
 點擊歌曲後留在目前清單，連續選歌不跳回播放頁；關閉則選歌後返回播放頁");
-        Add(packs, "de", @"Skeuo Player — Walkman
-Unbekannter Interpret
-Sprache: Deutsch (wechseln)
-Musikordner öffnen
-Themenfarbe aus Bild übernehmen
-Akzentfarbe aus dem Cover
-Dunkles / helles Design umschalten
-Kassettenmodus (Spulenanimation)
-Warteschlange ein- und ausblenden
-WIEDERGABELISTE
-Titel merken / nicht mehr merken
-Lautstärke
-Ordner mit Musikdateien wählen (MP3 / FLAC / WAV / M4A / AAC)
-Ordner wird durchsucht...
-Fehler
-Keine unterstützten Audiodateien gefunden
-In diesem Ordner wurden keine unterstützten Audiodateien gefunden.
-Hinweis
-Bild für die Themenfarbe auswählen
-Bilder|*.jpg;*.jpeg;*.png;*.bmp;*.gif|Alle Dateien|*.*
-Tippe oben links auf den Ordner, um Titel zu laden
+        Add(packs, "de", @"Unbekannter Interpret
 Einstellungen
 Bibliothek
 Darstellung
@@ -253,11 +197,6 @@ Design
 System
 Hell
 Dunkel
-Wiedergabemodus
-Alle wiederholen
-Titel wiederholen
-Zufall
-Sprache
 Schließen
 Projektadresse
 Über diese App
@@ -285,7 +224,6 @@ Abspielen
 Pause
 Stopp
 Playlists
-Alben
 Titel hinzufügen
 Dieser Playlist-Name existiert bereits
 Erstellt
@@ -294,13 +232,11 @@ Neue Playlist
 Umbenennen
 Löschen
 Zu Playlist hinzufügen
-Playlist-Name
 Noch keine Playlists\nErstelle eine aus allen Titeln
 Keine Titel in dieser Playlist\nFüge aus allen Titeln hinzu
 Keine Alben gefunden
 Unbekanntes Album
 Diese Playlist löschen?
-Entfernen
 Alle
 Noch keine Titel\nWähle in den Einstellungen einen Musikordner
 Hintergrundwiedergabe
@@ -317,7 +253,6 @@ Ordner hinzufügen
 Entfernen
 Noch keine Ordner eingebunden
 Sleep-Timer
-Wiedergabe nach der gewählten Dauer pausieren
 15 Min.
 30 Min.
 Eigene
@@ -325,7 +260,6 @@ Aus
 Abbrechen
 Aus
 Eigene Minuten
-1 – 600 Minuten
 Gib eine Zahl zwischen 1 und 600 ein
 Soundeffekte
 Systemeinstellungen für Audioeffekte öffnen
@@ -389,15 +323,10 @@ Alle Titel öffnen
 Playlists öffnen
 Alben öffnen
 Einstellungen öffnen
-Playing queue
-Play next
-Add to queue
-Remove from queue
 Move up
 Move down
 Artists
 No artists found
-Queue is empty
 Track details
 Artist
 Album
@@ -413,30 +342,9 @@ File size
 File path
 Artist
 Album
-Stop after
 In der Liste bleiben
 Nach der Auswahl eines Titels bleibt die aktuelle Liste geöffnet; deaktiviert kehrt man zum Player zurück");
-        Add(packs, "fr", @"Skeuo Player — Walkman
-Artiste inconnu
-Langue : français (changer)
-Ouvrir le dossier de musique
-Extraire la couleur du thème d'une image
-Couleur d'accent depuis la pochette
-Basculer thème sombre / clair
-Mode cassette (bobines animées)
-Afficher ou masquer la file d'attente
-FILE D'ATTENTE
-Ajouter ou retirer des favoris
-Volume
-Choisir un dossier contenant des fichiers audio (MP3 / FLAC / WAV / M4A / AAC)
-Analyse du dossier...
-Erreur
-Aucun fichier audio pris en charge
-Aucun fichier audio pris en charge dans ce dossier.
-Info
-Choisir une image pour en extraire la couleur
-Images|*.jpg;*.jpeg;*.png;*.bmp;*.gif|Tous les fichiers|*.*
-Touchez le dossier en haut à gauche pour charger des titres
+        Add(packs, "fr", @"Artiste inconnu
 Réglages
 Bibliothèque
 Apparence
@@ -459,11 +367,6 @@ Thème
 Système
 Clair
 Sombre
-Mode de lecture
-Répéter tout
-Répéter le titre
-Aléatoire
-Langue
 Fermer
 Adresse du projet
 À propos de cette application
@@ -491,7 +394,6 @@ Lire
 Pause
 Arrêter
 Playlists
-Albums
 Ajouter des titres
 Ce nom de playlist existe déjà
 Créée
@@ -500,13 +402,11 @@ Nouvelle playlist
 Renommer
 Supprimer
 Ajouter à une playlist
-Nom de la playlist
 Aucune playlist\nCréez-en une depuis tous les titres
 Aucun titre dans cette playlist\nAjoutez depuis tous les titres
 Aucun album trouvé
 Album inconnu
 Supprimer cette playlist ?
-Retirer
 Tout
 Aucun titre\nChoisissez un dossier de musique dans les réglages
 Lecture en arrière-plan
@@ -523,7 +423,6 @@ Ajouter un dossier
 Retirer
 Aucun dossier monté
 Minuterie de sommeil
-Mettre en pause après la durée choisie
 15 min
 30 min
 Personnalisé
@@ -531,7 +430,6 @@ Désactivé
 Annuler
 Désactivé
 Minutes personnalisées
-1 – 600 minutes
 Saisissez un nombre entre 1 et 600
 Effets sonores
 Ouvrir les réglages d'effets audio du système
@@ -595,15 +493,10 @@ Ouvrir tous les titres
 Ouvrir les playlists
 Ouvrir les albums
 Ouvrir les réglages
-Playing queue
-Play next
-Add to queue
-Remove from queue
 Move up
 Move down
 Artists
 No artists found
-Queue is empty
 Track details
 Artist
 Album
@@ -619,30 +512,9 @@ File size
 File path
 Artist
 Album
-Stop after
 Rester dans la liste
 Garde la liste actuelle ouverte après avoir choisi un morceau ; désactivé, revient au lecteur");
-        Add(packs, "es", @"Skeuo Player — Walkman
-Artista desconocido
-Idioma: español (cambiar)
-Abrir carpeta de música
-Extraer el color del tema de una imagen
-Color de acento desde la portada
-Cambiar tema oscuro / claro
-Modo cinta (carretes animados)
-Mostrar u ocultar la cola
-COLA DE REPRODUCCIÓN
-Añadir o quitar de favoritos
-Volumen
-Elige una carpeta con archivos de música (MP3 / FLAC / WAV / M4A / AAC)
-Analizando carpeta...
-Error
-No se encontraron archivos de audio compatibles
-No hay archivos de audio compatibles en esta carpeta.
-Aviso
-Elige una imagen para extraer el color
-Imágenes|*.jpg;*.jpeg;*.png;*.bmp;*.gif|Todos los archivos|*.*
-Toca la carpeta de arriba a la izquierda para cargar canciones
+        Add(packs, "es", @"Artista desconocido
 Ajustes
 Biblioteca
 Apariencia
@@ -665,11 +537,6 @@ Tema
 Sistema
 Claro
 Oscuro
-Modo de reproducción
-Repetir todo
-Repetir una
-Aleatorio
-Idioma
 Cerrar
 Dirección del proyecto
 Acerca de esta app
@@ -697,7 +564,6 @@ Reproducir
 Pausar
 Detener
 Listas
-Álbumes
 Añadir canciones
 Ya existe una lista con ese nombre
 Creada
@@ -706,13 +572,11 @@ Nueva lista
 Renombrar
 Eliminar
 Añadir a una lista
-Nombre de la lista
 Aún no hay listas\nCrea una desde toda la música
 Esta lista no tiene canciones\nAñádelas desde toda la música
 No se encontraron álbumes
 Álbum desconocido
 ¿Eliminar esta lista?
-Quitar
 Todo
 Aún no hay canciones\nElige una carpeta de música en Ajustes
 Reproducción en segundo plano
@@ -729,7 +593,6 @@ Añadir carpeta
 Quitar
 Aún no hay carpetas montadas
 Temporizador
-Pausar la reproducción tras el tiempo elegido
 15 min
 30 min
 Personalizado
@@ -737,7 +600,6 @@ Desactivado
 Cancelar
 Desactivado
 Minutos personalizados
-1 – 600 minutos
 Introduce un número entre 1 y 600
 Efectos de sonido
 Abrir los ajustes de efectos de audio del sistema
@@ -801,15 +663,10 @@ Abrir toda la música
 Abrir listas
 Abrir álbumes
 Abrir ajustes
-Playing queue
-Play next
-Add to queue
-Remove from queue
 Move up
 Move down
 Artists
 No artists found
-Queue is empty
 Track details
 Artist
 Album
@@ -825,30 +682,9 @@ File size
 File path
 Artist
 Album
-Stop after
 Permanecer en la lista
 Mantiene la lista actual abierta al elegir una canción; desactivado vuelve al reproductor");
-        Add(packs, "it", @"Skeuo Player — Walkman
-Artista sconosciuto
-Lingua: italiano (cambia)
-Apri cartella musicale
-Estrai il colore del tema da un'immagine
-Colore principale dalla copertina
-Cambia tema scuro / chiaro
-Modalità cassetta (bobine animate)
-Mostra o nascondi la coda
-CODA DI RIPRODUZIONE
-Aggiungi o rimuovi dai preferiti
-Volume
-Scegli una cartella con file musicali (MP3 / FLAC / WAV / M4A / AAC)
-Analisi della cartella...
-Errore
-Nessun file audio supportato trovato
-In questa cartella non ci sono file audio supportati.
-Avviso
-Scegli un'immagine per estrarre il colore
-Immagini|*.jpg;*.jpeg;*.png;*.bmp;*.gif|Tutti i file|*.*
-Tocca la cartella in alto a sinistra per caricare i brani
+        Add(packs, "it", @"Artista sconosciuto
 Impostazioni
 Libreria
 Aspetto
@@ -871,11 +707,6 @@ Tema
 Sistema
 Chiaro
 Scuro
-Modalità di riproduzione
-Ripeti tutto
-Ripeti brano
-Casuale
-Lingua
 Chiudi
 Indirizzo del progetto
 Informazioni sull'app
@@ -903,7 +734,6 @@ Riproduci
 Pausa
 Ferma
 Playlist
-Album
 Aggiungi brani
 Esiste già una playlist con questo nome
 Creata
@@ -912,13 +742,11 @@ Nuova playlist
 Rinomina
 Elimina
 Aggiungi a una playlist
-Nome della playlist
 Ancora nessuna playlist\nCreane una da tutta la musica
 Nessun brano in questa playlist\nAggiungili da tutta la musica
 Nessun album trovato
 Album sconosciuto
 Eliminare questa playlist?
-Rimuovi
 Tutto
 Ancora nessun brano\nScegli una cartella musicale nelle impostazioni
 Riproduzione in background
@@ -935,7 +763,6 @@ Aggiungi cartella
 Rimuovi
 Nessuna cartella montata
 Timer di sonno
-Metti in pausa dopo la durata scelta
 15 min
 30 min
 Personalizzato
@@ -943,7 +770,6 @@ Disattivato
 Annulla
 Disattivato
 Minuti personalizzati
-1 – 600 minuti
 Inserisci un numero tra 1 e 600
 Effetti sonori
 Apri le impostazioni degli effetti audio di sistema
@@ -1007,15 +833,10 @@ Apri tutta la musica
 Apri le playlist
 Apri gli album
 Apri le impostazioni
-Playing queue
-Play next
-Add to queue
-Remove from queue
 Move up
 Move down
 Artists
 No artists found
-Queue is empty
 Track details
 Artist
 Album
@@ -1031,30 +852,9 @@ File size
 File path
 Artist
 Album
-Stop after
 Resta nella lista
 Mantiene aperta la lista attuale dopo aver scelto un brano; se disattivato torna al lettore");
-        Add(packs, "pt", @"Skeuo Player — Walkman
-Artista desconhecido
-Idioma: português (alterar)
-Abrir pasta de música
-Extrair a cor do tema de uma imagem
-Cor de destaque da capa
-Alternar tema escuro / claro
-Modo cassete (bobinas animadas)
-Mostrar ou ocultar a fila
-FILA DE REPRODUÇÃO
-Adicionar ou remover dos favoritos
-Volume
-Escolha uma pasta com ficheiros de música (MP3 / FLAC / WAV / M4A / AAC)
-A analisar a pasta...
-Erro
-Nenhum ficheiro de áudio suportado
-Não há ficheiros de áudio suportados nesta pasta.
-Aviso
-Escolha uma imagem para extrair a cor
-Imagens|*.jpg;*.jpeg;*.png;*.bmp;*.gif|Todos os ficheiros|*.*
-Toque na pasta no canto superior esquerdo para carregar faixas
+        Add(packs, "pt", @"Artista desconhecido
 Definições
 Biblioteca
 Aparência
@@ -1077,11 +877,6 @@ Tema
 Sistema
 Claro
 Escuro
-Modo de reprodução
-Repetir tudo
-Repetir faixa
-Aleatório
-Idioma
 Fechar
 Endereço do projeto
 Sobre esta aplicação
@@ -1109,7 +904,6 @@ Reproduzir
 Pausar
 Parar
 Listas
-Álbuns
 Adicionar faixas
 Já existe uma lista com esse nome
 Criada
@@ -1118,13 +912,11 @@ Nova lista
 Mudar nome
 Eliminar
 Adicionar a uma lista
-Nome da lista
 Ainda sem listas\nCrie uma a partir de toda a música
 Sem faixas nesta lista\nAdicione a partir de toda a música
 Nenhum álbum encontrado
 Álbum desconhecido
 Eliminar esta lista?
-Remover
 Tudo
 Ainda sem faixas\nEscolha uma pasta de música nas definições
 Reprodução em segundo plano
@@ -1141,7 +933,6 @@ Adicionar pasta
 Remover
 Nenhuma pasta montada
 Temporizador de sono
-Pausar a reprodução após o tempo escolhido
 15 min
 30 min
 Personalizado
@@ -1149,7 +940,6 @@ Desativado
 Cancelar
 Desativado
 Minutos personalizados
-1 – 600 minutos
 Introduza um número entre 1 e 600
 Efeitos sonoros
 Abrir as definições de efeitos de áudio do sistema
@@ -1213,15 +1003,10 @@ Abrir toda a música
 Abrir listas
 Abrir álbuns
 Abrir definições
-Playing queue
-Play next
-Add to queue
-Remove from queue
 Move up
 Move down
 Artists
 No artists found
-Queue is empty
 Track details
 Artist
 Album
@@ -1237,30 +1022,9 @@ File size
 File path
 Artist
 Album
-Stop after
 Ficar na lista
 Mantém a lista atual aberta ao escolher uma música; desativado volta ao player");
-        Add(packs, "ru", @"Skeuo Player — Walkman
-Неизвестный исполнитель
-Язык: русский (изменить)
-Открыть папку с музыкой
-Взять цвет темы с изображения
-Цвет акцента по обложке
-Переключить тёмную или светлую тему
-Режим кассеты (анимация катушек)
-Показать или скрыть очередь
-ОЧЕРЕДЬ ВОСПРОИЗВЕДЕНИЯ
-Добавить или убрать из избранного
-Громкость
-Выберите папку с музыкой (MP3 / FLAC / WAV / M4A / AAC)
-Сканирование папки...
-Ошибка
-Поддерживаемые аудиофайлы не найдены
-В этой папке нет поддерживаемых аудиофайлов.
-Уведомление
-Выберите изображение для извлечения цвета
-Изображения|*.jpg;*.jpeg;*.png;*.bmp;*.gif|Все файлы|*.*
-Нажмите папку в левом верхнем углу, чтобы загрузить треки
+        Add(packs, "ru", @"Неизвестный исполнитель
 Настройки
 Библиотека
 Внешний вид
@@ -1283,11 +1047,6 @@ Mantém a lista atual aberta ao escolher uma música; desativado volta ao player
 Системная
 Светлая
 Тёмная
-Режим воспроизведения
-Повтор всех
-Повтор трека
-Перемешивание
-Язык
 Закрыть
 Адрес проекта
 Об этом приложении
@@ -1315,7 +1074,6 @@ Hi-Res
 Пауза
 Стоп
 Плейлисты
-Альбомы
 Добавить треки
 Плейлист с таким названием уже есть
 Создан
@@ -1324,13 +1082,11 @@ Hi-Res
 Переименовать
 Удалить
 Добавить в плейлист
-Название плейлиста
 Пока нет плейлистов\nСоздайте из всех треков
 В этом плейлисте нет треков\nДобавьте из всех треков
 Альбомы не найдены
 Неизвестный альбом
 Удалить этот плейлист?
-Убрать
 Все
 Пока нет треков\nВыберите папку с музыкой в настройках
 Фоновое воспроизведение
@@ -1347,7 +1103,6 @@ Hi-Res
 Убрать
 Папки ещё не подключены
 Таймер сна
-Приостановить воспроизведение через заданное время
 15 мин
 30 мин
 Своё
@@ -1355,7 +1110,6 @@ Hi-Res
 Отмена
 Выкл.
 Свои минуты
-1 – 600 минут
 Введите число от 1 до 600
 Звуковые эффекты
 Открыть системные настройки звуковых эффектов
@@ -1419,15 +1173,10 @@ Hi-Res
 Открыть плейлисты
 Открыть альбомы
 Открыть настройки
-Playing queue
-Play next
-Add to queue
-Remove from queue
 Move up
 Move down
 Artists
 No artists found
-Queue is empty
 Track details
 Artist
 Album
@@ -1443,30 +1192,9 @@ File size
 File path
 Artist
 Album
-Stop after
 Оставаться в списке
 После выбора песни текущий список остаётся открытым; при выключении возвращается к плееру");
-        Add(packs, "ko", @"Skeuo Player — Walkman
-알 수 없는 아티스트
-언어: 한국어 (변경)
-음악 폴더 열기
-이미지에서 테마 색 추출
-앨범 커버에서 강조 색 자동 추출
-어두운 / 밝은 테마 전환
-카세트 모드 (릴 회전 애니메이션)
-재생 큐 표시 전환
-재생 큐
-즐겨찾기 추가 / 해제
-볼륨
-음악 파일이 있는 폴더 선택 (MP3 / FLAC / WAV / M4A / AAC)
-폴더를 스캔하는 중...
-오류
-지원되는 오디오 파일을 찾을 수 없습니다
-이 폴더에 지원되는 오디오 파일이 없습니다.
-안내
-테마 색을 추출할 이미지 선택
-이미지|*.jpg;*.jpeg;*.png;*.bmp;*.gif|모든 파일|*.*
-왼쪽 위 폴더를 눌러 곡을 불러오세요
+        Add(packs, "ko", @"알 수 없는 아티스트
 설정
 라이브러리
 화면
@@ -1489,11 +1217,6 @@ Stop after
 시스템
 밝게
 어둡게
-재생 모드
-전체 반복
-한 곡 반복
-셔플
-언어
 닫기
 프로젝트 주소
 이 앱 정보
@@ -1521,7 +1244,6 @@ Stop after
 일시정지
 정지
 재생목록
-앨범
 곡 추가
 같은 이름의 재생목록이 이미 있습니다
 만든 날짜
@@ -1530,13 +1252,11 @@ Stop after
 이름 변경
 삭제
 재생목록에 추가
-재생목록 이름
 아직 재생목록이 없습니다\n모든 음악에서 만들어 보세요
 이 재생목록에 곡이 없습니다\n모든 음악에서 추가하세요
 앨범을 찾을 수 없습니다
 알 수 없는 앨범
 이 재생목록을 삭제할까요?
-제거
 전체
 아직 곡이 없습니다\n설정에서 음악 폴더를 선택하세요
 백그라운드 재생
@@ -1553,7 +1273,6 @@ Stop after
 제거
 마운트된 폴더가 없습니다
 취침 타이머
-선택한 시간이 지나면 재생을 일시정지합니다
 15분
 30분
 직접 입력
@@ -1561,7 +1280,6 @@ Stop after
 취소
 끔
 직접 입력(분)
-1 – 600분
 1에서 600 사이의 숫자를 입력하세요
 음향 효과
 시스템 오디오 효과 설정 열기
@@ -1625,15 +1343,10 @@ Stop after
 재생목록 열기
 앨범 열기
 설정 열기
-Playing queue
-Play next
-Add to queue
-Remove from queue
 Move up
 Move down
 Artists
 No artists found
-Queue is empty
 Track details
 Artist
 Album
@@ -1649,30 +1362,9 @@ File size
 File path
 Artist
 Album
-Stop after
 목록에 머무르기
 곡을 선택해도 현재 목록을 그대로 유지합니다. 끄면 플레이어로 돌아갑니다");
-        Add(packs, "nl", @"Skeuo Player — Walkman
-Onbekende artiest
-Taal: Nederlands (wisselen)
-Muziekmap openen
-Themakleur uit afbeelding halen
-Accentkleur uit hoes
-Donker / licht thema wisselen
-Cassettemodus (spoelen animatie)
-Wachtrij tonen of verbergen
-WACHTRIJ
-Nummer aan of uit favorieten
-Volume
-Kies een map met muziekbestanden (MP3 / FLAC / WAV / M4A / AAC)
-Map wordt gescand...
-Fout
-Geen ondersteunde audiobestanden gevonden
-In deze map staan geen ondersteunde audiobestanden.
-Melding
-Kies een afbeelding om de kleur uit te halen
-Afbeeldingen|*.jpg;*.jpeg;*.png;*.bmp;*.gif|Alle bestanden|*.*
-Tik linksboven op de map om nummers te laden
+        Add(packs, "nl", @"Onbekende artiest
 Instellingen
 Bibliotheek
 Weergave
@@ -1695,11 +1387,6 @@ Thema
 Systeem
 Licht
 Donker
-Afspeelmodus
-Alles herhalen
-Nummer herhalen
-Shuffle
-Taal
 Sluiten
 Projectadres
 Over deze app
@@ -1727,7 +1414,6 @@ Afspelen
 Pauzeren
 Stoppen
 Afspeellijsten
-Albums
 Nummers toevoegen
 Deze naam bestaat al
 Aangemaakt
@@ -1736,13 +1422,11 @@ Nieuwe afspeellijst
 Naam wijzigen
 Verwijderen
 Aan afspeellijst toevoegen
-Naam van afspeellijst
 Nog geen afspeellijsten\nMaak er een uit alle muziek
 Geen nummers in deze lijst\nVoeg toe uit alle muziek
 Geen albums gevonden
 Onbekend album
 Deze afspeellijst verwijderen?
-Verwijderen
 Alles
 Nog geen nummers\nKies een muziekmap in de instellingen
 Achtergrondafspelen
@@ -1759,7 +1443,6 @@ Map toevoegen
 Verwijderen
 Nog geen mappen gekoppeld
 Slaaptimer
-Pauzeer na de gekozen duur
 15 min
 30 min
 Eigen
@@ -1767,7 +1450,6 @@ Uit
 Annuleren
 Uit
 Eigen minuten
-1 – 600 minuten
 Voer een getal tussen 1 en 600 in
 Geluidseffecten
 Open de systeeminstellingen voor audio-effecten
@@ -1831,15 +1513,10 @@ Alle muziek openen
 Afspeellijsten openen
 Albums openen
 Instellingen openen
-Playing queue
-Play next
-Add to queue
-Remove from queue
 Move up
 Move down
 Artists
 No artists found
-Queue is empty
 Track details
 Artist
 Album
@@ -1855,30 +1532,9 @@ File size
 File path
 Artist
 Album
-Stop after
 In lijst blijven
 Houdt de huidige lijst open na het kiezen van een nummer; uitgeschakeld keert terug naar de speler");
-        Add(packs, "pl", @"Skeuo Player — Walkman
-Nieznany wykonawca
-Język: polski (zmień)
-Otwórz folder z muzyką
-Pobierz kolor motywu z obrazu
-Kolor akcentu z okładki
-Przełącz motyw ciemny / jasny
-Tryb kasety (animacja szpul)
-Pokaż lub ukryj kolejkę
-KOLEJKA ODTWARZANIA
-Dodaj lub usuń z ulubionych
-Głośność
-Wybierz folder z plikami muzyki (MP3 / FLAC / WAV / M4A / AAC)
-Skanowanie folderu...
-Błąd
-Nie znaleziono obsługiwanych plików audio
-W tym folderze nie ma obsługiwanych plików audio.
-Komunikat
-Wybierz obraz, z którego pobrać kolor
-Obrazy|*.jpg;*.jpeg;*.png;*.bmp;*.gif|Wszystkie pliki|*.*
-Dotknij folderu w lewym górnym rogu, aby wczytać utwory
+        Add(packs, "pl", @"Nieznany wykonawca
 Ustawienia
 Biblioteka
 Wygląd
@@ -1901,11 +1557,6 @@ Motyw
 Systemowy
 Jasny
 Ciemny
-Tryb odtwarzania
-Powtarzaj wszystko
-Powtarzaj utwór
-Losowo
-Język
 Zamknij
 Adres projektu
 O tej aplikacji
@@ -1933,7 +1584,6 @@ Odtwarzaj
 Pauza
 Stop
 Playlisty
-Albumy
 Dodaj utwory
 Playlista o tej nazwie już istnieje
 Utworzono
@@ -1942,13 +1592,11 @@ Nowa playlista
 Zmień nazwę
 Usuń
 Dodaj do playlisty
-Nazwa playlisty
 Brak playlist\nUtwórz z całej muzyki
 Brak utworów w tej playliście\nDodaj z całej muzyki
 Nie znaleziono albumów
 Nieznany album
 Usunąć tę playlistę?
-Usuń
 Wszystko
 Brak utworów\nWybierz folder muzyki w ustawieniach
 Odtwarzanie w tle
@@ -1965,7 +1613,6 @@ Dodaj folder
 Usuń
 Brak zamontowanych folderów
 Wyłącznik czasowy
-Wstrzymaj odtwarzanie po wybranym czasie
 15 min
 30 min
 Własny
@@ -1973,7 +1620,6 @@ Wył.
 Anuluj
 Wył.
 Własne minuty
-1 – 600 minut
 Wpisz liczbę od 1 do 600
 Efekty dźwiękowe
 Otwórz systemowe ustawienia efektów dźwiękowych
@@ -2037,15 +1683,10 @@ Otwórz całą muzykę
 Otwórz playlisty
 Otwórz albumy
 Otwórz ustawienia
-Playing queue
-Play next
-Add to queue
-Remove from queue
 Move up
 Move down
 Artists
 No artists found
-Queue is empty
 Track details
 Artist
 Album
@@ -2061,30 +1702,9 @@ File size
 File path
 Artist
 Album
-Stop after
 Pozostań na liście
 Po wybraniu utworu bieżąca lista pozostaje otwarta; wyłączone wraca do odtwarzacza");
-        Add(packs, "tr", @"Skeuo Player — Walkman
-Bilinmeyen sanatçı
-Dil: Türkçe (değiştir)
-Müzik klasörünü aç
-Görselden tema rengi al
-Kapak görselinden vurgu rengi
-Koyu / açık temayı değiştir
-Kaset modu (makara animasyonu)
-Çalma sırasını göster veya gizle
-ÇALMA SIRASI
-Favorilere ekle veya çıkar
-Ses düzeyi
-Müzik dosyalarının olduğu klasörü seç (MP3 / FLAC / WAV / M4A / AAC)
-Klasör taranıyor...
-Hata
-Desteklenen ses dosyası bulunamadı
-Bu klasörde desteklenen ses dosyası yok.
-Bildirim
-Renk çıkarılacak görseli seç
-Görseller|*.jpg;*.jpeg;*.png;*.bmp;*.gif|Tüm dosyalar|*.*
-Parçaları yüklemek için sol üstteki klasöre dokun
+        Add(packs, "tr", @"Bilinmeyen sanatçı
 Ayarlar
 Kitaplık
 Görünüm
@@ -2107,11 +1727,6 @@ Tema
 Sistem
 Açık
 Koyu
-Çalma modu
-Tümünü yinele
-Parçayı yinele
-Karıştır
-Dil
 Kapat
 Proje adresi
 Bu uygulama hakkında
@@ -2139,7 +1754,6 @@ Arka planda çalmayı sürdürür
 Duraklat
 Durdur
 Çalma listeleri
-Albümler
 Parça ekle
 Bu ada sahip bir liste zaten var
 Oluşturuldu
@@ -2148,13 +1762,11 @@ Yeni liste
 Yeniden adlandır
 Sil
 Listeye ekle
-Liste adı
 Henüz liste yok\nTüm müzikten oluştur
 Bu listede parça yok\nTüm müzikten ekle
 Albüm bulunamadı
 Bilinmeyen albüm
 Bu liste silinsin mi?
-Kaldır
 Tümü
 Henüz parça yok\nAyarlardan bir müzik klasörü seçin
 Arka planda çalma
@@ -2171,7 +1783,6 @@ Klasör ekle
 Kaldır
 Henüz klasör bağlı değil
 Uyku zamanlayıcısı
-Seçilen süreden sonra çalmayı duraklat
 15 dk
 30 dk
 Özel
@@ -2179,7 +1790,6 @@ Kapalı
 İptal
 Kapalı
 Özel dakika
-1 – 600 dakika
 1 ile 600 arasında bir sayı girin
 Ses efektleri
 Sistem ses efekti ayarlarını aç
@@ -2243,15 +1853,10 @@ Tüm müziği aç
 Listeleri aç
 Albümleri aç
 Ayarları aç
-Playing queue
-Play next
-Add to queue
-Remove from queue
 Move up
 Move down
 Artists
 No artists found
-Queue is empty
 Track details
 Artist
 Album
@@ -2267,30 +1872,9 @@ File size
 File path
 Artist
 Album
-Stop after
 Listede kal
 Parça seçtikten sonra geçerli liste açık kalır; kapalıyken oynatıcıya döner");
-        Add(packs, "vi", @"Skeuo Player — Walkman
-Nghệ sĩ không rõ
-Ngôn ngữ: Tiếng Việt (đổi)
-Mở thư mục nhạc
-Lấy màu chủ đề từ ảnh
-Màu nhấn từ ảnh bìa
-Chuyển chủ đề tối / sáng
-Chế độ băng cassette (cuộn quay)
-Hiện hoặc ẩn hàng đợi
-HÀNG ĐỢI PHÁT
-Thêm hoặc bỏ khỏi yêu thích
-Âm lượng
-Chọn thư mục có tệp nhạc (MP3 / FLAC / WAV / M4A / AAC)
-Đang quét thư mục...
-Lỗi
-Không tìm thấy tệp âm thanh được hỗ trợ
-Thư mục này không có tệp âm thanh được hỗ trợ.
-Thông báo
-Chọn ảnh để lấy màu
-Hình ảnh|*.jpg;*.jpeg;*.png;*.bmp;*.gif|Tất cả tệp|*.*
-Chạm vào thư mục ở góc trên trái để tải bài hát
+        Add(packs, "vi", @"Nghệ sĩ không rõ
 Cài đặt
 Thư viện
 Giao diện
@@ -2313,11 +1897,6 @@ Chủ đề
 Hệ thống
 Sáng
 Tối
-Chế độ phát
-Lặp tất cả
-Lặp bài
-Ngẫu nhiên
-Ngôn ngữ
 Đóng
 Địa chỉ dự án
 Giới thiệu ứng dụng
@@ -2345,7 +1924,6 @@ Phát
 Tạm dừng
 Dừng
 Danh sách phát
-Album
 Thêm bài
 Đã có danh sách cùng tên
 Đã tạo
@@ -2354,13 +1932,11 @@ Danh sách mới
 Đổi tên
 Xóa
 Thêm vào danh sách
-Tên danh sách
 Chưa có danh sách\nTạo từ toàn bộ nhạc
 Danh sách này chưa có bài\nThêm từ toàn bộ nhạc
 Không tìm thấy album
 Album không rõ
 Xóa danh sách này?
-Gỡ
 Tất cả
 Chưa có bài hát\nHãy chọn thư mục nhạc trong cài đặt
 Phát nền
@@ -2377,7 +1953,6 @@ Thêm thư mục
 Gỡ
 Chưa gắn thư mục nào
 Hẹn giờ ngủ
-Tạm dừng phát sau thời gian đã chọn
 15 phút
 30 phút
 Tùy chỉnh
@@ -2385,7 +1960,6 @@ Tắt
 Hủy
 Tắt
 Số phút tùy chỉnh
-1 – 600 phút
 Nhập số từ 1 đến 600
 Hiệu ứng âm thanh
 Mở cài đặt hiệu ứng âm thanh hệ thống
@@ -2449,15 +2023,10 @@ Mở toàn bộ nhạc
 Mở danh sách phát
 Mở album
 Mở cài đặt
-Playing queue
-Play next
-Add to queue
-Remove from queue
 Move up
 Move down
 Artists
 No artists found
-Queue is empty
 Track details
 Artist
 Album
@@ -2473,30 +2042,9 @@ File size
 File path
 Artist
 Album
-Stop after
 Ở lại danh sách
 Giữ danh sách hiện tại mở sau khi chọn bài hát; tắt sẽ quay lại trình phát");
-        Add(packs, "cs", @"Skeuo Player — Walkman
-Neznámý interpret
-Jazyk: čeština (změnit)
-Otevřít složku s hudbou
-Získat barvu motivu z obrázku
-Barva zvýraznění z obalu
-Přepnout tmavý / světlý motiv
-Režim kazety (animace cívek)
-Zobrazit nebo skrýt frontu
-FRONTA PŘEHRÁVÁNÍ
-Přidat nebo odebrat z oblíbených
-Hlasitost
-Vyberte složku s hudebními soubory (MP3 / FLAC / WAV / M4A / AAC)
-Skenování složky...
-Chyba
-Nebyly nalezeny podporované zvukové soubory
-V této složce nejsou podporované zvukové soubory.
-Oznámení
-Vyberte obrázek pro získání barvy
-Obrázky|*.jpg;*.jpeg;*.png;*.bmp;*.gif|Všechny soubory|*.*
-Klepněte na složku vlevo nahoře pro načtení skladeb
+        Add(packs, "cs", @"Neznámý interpret
 Nastavení
 Knihovna
 Vzhled
@@ -2519,11 +2067,6 @@ Motiv
 Systémový
 Světlý
 Tmavý
-Režim přehrávání
-Opakovat vše
-Opakovat skladbu
-Náhodně
-Jazyk
 Zavřít
 Adresa projektu
 O této aplikaci
@@ -2551,7 +2094,6 @@ Přehrát
 Pozastavit
 Zastavit
 Playlisty
-Alba
 Přidat skladby
 Playlist s tímto názvem už existuje
 Vytvořeno
@@ -2560,13 +2102,11 @@ Nový playlist
 Přejmenovat
 Smazat
 Přidat do playlistu
-Název playlistu
 Zatím žádné playlisty\nVytvořte jej ze vší hudby
 V tomto playlistu nejsou skladby\nPřidejte ze vší hudby
 Nebyla nalezena žádná alba
 Neznámé album
 Smazat tento playlist?
-Odebrat
 Vše
 Zatím žádné skladby\nVyberte složku s hudbou v nastavení
 Přehrávání na pozadí
@@ -2583,7 +2123,6 @@ Přidat složku
 Odebrat
 Zatím nejsou připojeny žádné složky
 Časovač spánku
-Pozastavit přehrávání po zvolené době
 15 min
 30 min
 Vlastní
@@ -2591,7 +2130,6 @@ Vyp.
 Zrušit
 Vyp.
 Vlastní minuty
-1 – 600 minut
 Zadejte číslo od 1 do 600
 Zvukové efekty
 Otevřít systémové nastavení zvukových efektů
@@ -2655,15 +2193,10 @@ Otevřít všechnu hudbu
 Otevřít playlisty
 Otevřít alba
 Otevřít nastavení
-Playing queue
-Play next
-Add to queue
-Remove from queue
 Move up
 Move down
 Artists
 No artists found
-Queue is empty
 Track details
 Artist
 Album
@@ -2679,30 +2212,9 @@ File size
 File path
 Artist
 Album
-Stop after
 Zůstat v seznamu
 Po výběru skladby zůstane aktuální seznam otevřený; vypnuto se vrátí do přehrávače");
-        Add(packs, "sk", @"Skeuo Player — Walkman
-Neznámy interpret
-Jazyk: slovenčina (zmeniť)
-Otvoriť priečinok s hudbou
-Získať farbu motívu z obrázka
-Farba zvýraznenia z obalu
-Prepnúť tmavý / svetlý motív
-Režim kazety (animácia cievok)
-Zobraziť alebo skryť front
-FRONT PREHRÁVANIA
-Pridať alebo odobrať z obľúbených
-Hlasitosť
-Vyberte priečinok s hudobnými súbormi (MP3 / FLAC / WAV / M4A / AAC)
-Skenovanie priečinka...
-Chyba
-Nenašli sa podporované zvukové súbory
-V tomto priečinku nie sú podporované zvukové súbory.
-Oznámenie
-Vyberte obrázok na získanie farby
-Obrázky|*.jpg;*.jpeg;*.png;*.bmp;*.gif|Všetky súbory|*.*
-Klepnite na priečinok vľavo hore na načítanie skladieb
+        Add(packs, "sk", @"Neznámy interpret
 Nastavenia
 Knižnica
 Vzhľad
@@ -2725,11 +2237,6 @@ Motív
 Systémový
 Svetlý
 Tmavý
-Režim prehrávania
-Opakovať všetko
-Opakovať skladbu
-Náhodne
-Jazyk
 Zavrieť
 Adresa projektu
 O tejto aplikácii
@@ -2757,7 +2264,6 @@ Prehrať
 Pozastaviť
 Zastaviť
 Playlisty
-Albumy
 Pridať skladby
 Playlist s týmto názvom už existuje
 Vytvorené
@@ -2766,13 +2272,11 @@ Nový playlist
 Premenovať
 Odstrániť
 Pridať do playlistu
-Názov playlistu
 Zatiaľ žiadne playlisty\nVytvorte ho z celej hudby
 V tomto playliste nie sú skladby\nPridajte z celej hudby
 Nenašli sa žiadne albumy
 Neznámy album
 Odstrániť tento playlist?
-Odobrať
 Všetko
 Zatiaľ žiadne skladby\nVyberte priečinok s hudbou v nastaveniach
 Prehrávanie na pozadí
@@ -2789,7 +2293,6 @@ Pridať priečinok
 Odobrať
 Zatiaľ nie sú pripojené žiadne priečinky
 Časovač spánku
-Pozastaviť prehrávanie po zvolenom čase
 15 min
 30 min
 Vlastné
@@ -2797,7 +2300,6 @@ Vyp.
 Zrušiť
 Vyp.
 Vlastné minúty
-1 – 600 minút
 Zadajte číslo od 1 do 600
 Zvukové efekty
 Otvoriť systémové nastavenia zvukových efektov
@@ -2861,15 +2363,10 @@ Otvoriť všetku hudbu
 Otvoriť playlisty
 Otvoriť albumy
 Otvoriť nastavenia
-Playing queue
-Play next
-Add to queue
-Remove from queue
 Move up
 Move down
 Artists
 No artists found
-Queue is empty
 Track details
 Artist
 Album
@@ -2885,30 +2382,9 @@ File size
 File path
 Artist
 Album
-Stop after
 Zostať v zozname
 Po výbere skladby zostane aktuálny zoznam otvorený; vypnuté sa vráti do prehrávača");
-        Add(packs, "sl", @"Skeuo Player — Walkman
-Neznan izvajalec
-Jezik: slovenščina (spremeni)
-Odpri mapo z glasbo
-Pridobi barvo teme iz slike
-Barva poudarka iz ovitka
-Preklopi temno / svetlo temo
-Način kasete (animacija kolutov)
-Prikaži ali skrij čakalno vrsto
-ČAKALNA VRSTA PREDVAJANJA
-Dodaj ali odstrani iz priljubljenih
-Glasnost
-Izberite mapo z glasbenimi datotekami (MP3 / FLAC / WAV / M4A / AAC)
-Pregledovanje mape...
-Napaka
-Ni podprtih zvočnih datotek
-V tej mapi ni podprtih zvočnih datotek.
-Obvestilo
-Izberite sliko za pridobitev barve
-Slike|*.jpg;*.jpeg;*.png;*.bmp;*.gif|Vse datoteke|*.*
-Dotaknite se mape v zgornjem levem kotu za nalaganje skladb
+        Add(packs, "sl", @"Neznan izvajalec
 Nastavitve
 Knjižnica
 Videz
@@ -2931,11 +2407,6 @@ Tema
 Sistemska
 Svetla
 Temna
-Način predvajanja
-Ponavljaj vse
-Ponavljaj skladbo
-Naključno
-Jezik
 Zapri
 Naslov projekta
 O tej aplikaciji
@@ -2963,7 +2434,6 @@ Predvajaj
 Premor
 Ustavi
 Seznami predvajanja
-Albumi
 Dodaj skladbe
 Seznam s tem imenom že obstaja
 Ustvarjeno
@@ -2972,13 +2442,11 @@ Nov seznam
 Preimenuj
 Izbriši
 Dodaj na seznam
-Ime seznama
 Ni še seznamov\nUstvari iz vse glasbe
 Na tem seznamu ni skladb\nDodaj iz vse glasbe
 Ni najdenih albumov
 Neznan album
 Izbrišem ta seznam?
-Odstrani
 Vse
 Ni še skladb\nIzberite mapo z glasbo v nastavitvah
 Predvajanje v ozadju
@@ -2995,7 +2463,6 @@ Dodaj mapo
 Odstrani
 Ni priklopljenih map
 Časovnik spanja
-Premor po izbranem času
 15 min
 30 min
 Po meri
@@ -3003,7 +2470,6 @@ Izklop
 Prekliči
 Izklop
 Minute po meri
-1 – 600 minut
 Vnesite število od 1 do 600
 Zvočni učinki
 Odpri sistemske nastavitve zvočnih učinkov
@@ -3067,15 +2533,10 @@ Odpri vso glasbo
 Odpri sezname
 Odpri albume
 Odpri nastavitve
-Playing queue
-Play next
-Add to queue
-Remove from queue
 Move up
 Move down
 Artists
 No artists found
-Queue is empty
 Track details
 Artist
 Album
@@ -3091,30 +2552,9 @@ File size
 File path
 Artist
 Album
-Stop after
 Ostani na seznamu
 Po izbiri skladbe trenutni seznam ostane odprt; izklopljeno se vrne v predvajalnik");
-        Add(packs, "hr", @"Skeuo Player — Walkman
-Nepoznati izvođač
-Jezik: hrvatski (promijeni)
-Otvori mapu s glazbom
-Izvuci boju teme iz slike
-Boja naglaska iz omota
-Prebaci tamnu / svijetlu temu
-Način kasete (animacija kolutova)
-Prikaži ili sakrij red čekanja
-RED ČEKANJA REPRODUKCIJE
-Dodaj ili ukloni iz omiljenih
-Glasnoća
-Odaberite mapu s glazbenim datotekama (MP3 / FLAC / WAV / M4A / AAC)
-Skeniranje mape...
-Pogreška
-Nema podržanih zvučnih datoteka
-U ovoj mapi nema podržanih zvučnih datoteka.
-Obavijest
-Odaberite sliku za izvlačenje boje
-Slike|*.jpg;*.jpeg;*.png;*.bmp;*.gif|Sve datoteke|*.*
-Dodirnite mapu u gornjem lijevom kutu za učitavanje pjesama
+        Add(packs, "hr", @"Nepoznati izvođač
 Postavke
 Biblioteka
 Izgled
@@ -3137,11 +2577,6 @@ Tema
 Sustavna
 Svijetla
 Tamna
-Način reprodukcije
-Ponavljaj sve
-Ponavljaj pjesmu
-Nasumično
-Jezik
 Zatvori
 Adresa projekta
 O ovoj aplikaciji
@@ -3169,7 +2604,6 @@ Reproduciraj
 Pauza
 Zaustavi
 Popisi za reprodukciju
-Albumi
 Dodaj pjesme
 Popis s tim nazivom već postoji
 Stvoreno
@@ -3178,13 +2612,11 @@ Novi popis
 Preimenuj
 Izbriši
 Dodaj na popis
-Naziv popisa
 Još nema popisa\nStvorite ga iz sve glazbe
 Na ovom popisu nema pjesama\nDodajte iz sve glazbe
 Nema pronađenih albuma
 Nepoznati album
 Izbrisati ovaj popis?
-Ukloni
 Sve
 Još nema pjesama\nOdaberite mapu s glazbom u postavkama
 Reprodukcija u pozadini
@@ -3201,7 +2633,6 @@ Dodaj mapu
 Ukloni
 Nema montiranih mapa
 Časovnik spavanja
-Pauziraj reprodukciju nakon odabranog vremena
 15 min
 30 min
 Prilagođeno
@@ -3209,7 +2640,6 @@ Isključeno
 Odustani
 Isključeno
 Prilagođene minute
-1 – 600 minuta
 Unesite broj od 1 do 600
 Zvučni efekti
 Otvori sustavne postavke zvučnih efekata
@@ -3273,15 +2703,10 @@ Otvori svu glazbu
 Otvori popise
 Otvori albume
 Otvori postavke
-Playing queue
-Play next
-Add to queue
-Remove from queue
 Move up
 Move down
 Artists
 No artists found
-Queue is empty
 Track details
 Artist
 Album
@@ -3297,30 +2722,9 @@ File size
 File path
 Artist
 Album
-Stop after
 Ostani na popisu
 Nakon odabira skladbe trenutni popis ostaje otvoren; isključeno vraća se u reproduktor");
-        Add(packs, "bg", @"Skeuo Player — Walkman
-Неизвестен изпълнител
-Език: български (промяна)
-Отвори папката с музика
-Извлечи цвят на темата от изображение
-Цвят на акцента от обложката
-Превключи тъмна / светла тема
-Режим касета (анимация на макарите)
-Покажи или скрий опашката
-ОПАШКА ЗА ВЪЗПРОИЗВЕЖДАНЕ
-Добави или премахни от любими
-Сила на звука
-Изберете папка с музикални файлове (MP3 / FLAC / WAV / M4A / AAC)
-Сканиране на папката...
-Грешка
-Не са намерени поддържани аудио файлове
-В тази папка няма поддържани аудио файлове.
-Известие
-Изберете изображение за извличане на цвят
-Изображения|*.jpg;*.jpeg;*.png;*.bmp;*.gif|Всички файлове|*.*
-Докоснете папката горе вляво, за да заредите песни
+        Add(packs, "bg", @"Неизвестен изпълнител
 Настройки
 Библиотека
 Изглед
@@ -3343,11 +2747,6 @@ Nakon odabira skladbe trenutni popis ostaje otvoren; isključeno vraća se u rep
 Системна
 Светла
 Тъмна
-Режим на възпроизвеждане
-Повтаряй всичко
-Повтаряй песен
-Разбъркано
-Език
 Затвори
 Адрес на проекта
 Относно приложението
@@ -3375,7 +2774,6 @@ Hi-Res
 Пауза
 Спри
 Плейлисти
-Албуми
 Добави песни
 Вече има плейлист с това име
 Създаден
@@ -3384,13 +2782,11 @@ Hi-Res
 Преименувай
 Изтрий
 Добави към плейлист
-Име на плейлиста
 Все още няма плейлисти\nСъздайте от цялата музика
 В този плейлист няма песни\nДобавете от цялата музика
 Не са намерени албуми
 Неизвестен албум
 Да се изтрие ли този плейлист?
-Премахни
 Всички
 Все още няма песни\nИзберете папка с музика в настройките
 Фоново възпроизвеждане
@@ -3407,7 +2803,6 @@ Hi-Res
 Премахни
 Все още няма монтирани папки
 Таймер за заспиване
-Пауза след избраното време
 15 мин
 30 мин
 Собствено
@@ -3415,7 +2810,6 @@ Hi-Res
 Отказ
 Изкл.
 Собствени минути
-1 – 600 минути
 Въведете число от 1 до 600
 Звукови ефекти
 Отвори системните настройки за звукови ефекти
@@ -3479,15 +2873,10 @@ Hi-Res
 Отвори плейлистите
 Отвори албумите
 Отвори настройките
-Playing queue
-Play next
-Add to queue
-Remove from queue
 Move up
 Move down
 Artists
 No artists found
-Queue is empty
 Track details
 Artist
 Album
@@ -3503,30 +2892,9 @@ File size
 File path
 Artist
 Album
-Stop after
 Оставане в списъка
 След избор на песен текущият списък остава отворен; изключено се връща към плейъра");
-        Add(packs, "el", @"Skeuo Player — Walkman
-Άγνωστος καλλιτέχνης
-Γλώσσα: ελληνικά (αλλαγή)
-Άνοιγμα φακέλου μουσικής
-Εξαγωγή χρώματος θέματος από εικόνα
-Χρώμα έμφασης από το εξώφυλλο
-Εναλλαγή σκοτεινού / φωτεινού θέματος
-Λειτουργία κασέτας (κίνηση καρουλιών)
-Εμφάνιση ή απόκρυψη σειράς αναπαραγωγής
-ΣΕΙΡΑ ΑΝΑΠΑΡΑΓΩΓΗΣ
-Προσθήκη ή αφαίρεση από αγαπημένα
-Ένταση
-Επιλέξτε φάκελο με αρχεία μουσικής (MP3 / FLAC / WAV / M4A / AAC)
-Σάρωση φακέλου...
-Σφάλμα
-Δεν βρέθηκαν υποστηριζόμενα αρχεία ήχου
-Δεν υπάρχουν υποστηριζόμενα αρχεία ήχου σε αυτόν τον φάκελο.
-Ειδοποίηση
-Επιλέξτε εικόνα για εξαγωγή χρώματος
-Εικόνες|*.jpg;*.jpeg;*.png;*.bmp;*.gif|Όλα τα αρχεία|*.*
-Πατήστε τον φάκελο πάνω αριστερά για φόρτωση κομματιών
+        Add(packs, "el", @"Άγνωστος καλλιτέχνης
 Ρυθμίσεις
 Βιβλιοθήκη
 Εμφάνιση
@@ -3549,11 +2917,6 @@ Stop after
 Σύστημα
 Φωτεινό
 Σκοτεινό
-Λειτουργία αναπαραγωγής
-Επανάληψη όλων
-Επανάληψη κομματιού
-Τυχαία σειρά
-Γλώσσα
 Κλείσιμο
 Διεύθυνση έργου
 Σχετικά με την εφαρμογή
@@ -3581,7 +2944,6 @@ Hi-Res
 Παύση
 Διακοπή
 Λίστες αναπαραγωγής
-Άλμπουμ
 Προσθήκη κομματιών
 Υπάρχει ήδη λίστα με αυτό το όνομα
 Δημιουργήθηκε
@@ -3590,13 +2952,11 @@ Hi-Res
 Μετονομασία
 Διαγραφή
 Προσθήκη σε λίστα
-Όνομα λίστας
 Δεν υπάρχουν λίστες\nΔημιουργήστε από όλη τη μουσική
 Δεν υπάρχουν κομμάτια σε αυτή τη λίστα\nΠροσθέστε από όλη τη μουσική
 Δεν βρέθηκαν άλμπουμ
 Άγνωστο άλμπουμ
 Διαγραφή αυτής της λίστας;
-Αφαίρεση
 Όλα
 Δεν υπάρχουν κομμάτια\nΕπιλέξτε φάκελο μουσικής στις ρυθμίσεις
 Αναπαραγωγή στο παρασκήνιο
@@ -3613,7 +2973,6 @@ Hi-Res
 Αφαίρεση
 Δεν υπάρχουν προσαρτημένοι φάκελοι
 Χρονοδιακόπτης ύπνου
-Παύση μετά τον επιλεγμένο χρόνο
 15 λεπτά
 30 λεπτά
 Προσαρμοσμένο
@@ -3621,7 +2980,6 @@ Hi-Res
 Ακύρωση
 Ανενεργό
 Προσαρμοσμένα λεπτά
-1 – 600 λεπτά
 Εισαγάγετε αριθμό από 1 έως 600
 Ηχητικά εφέ
 Άνοιγμα ρυθμίσεων ηχητικών εφέ συστήματος
@@ -3685,15 +3043,10 @@ Hi-Res
 Άνοιγμα λιστών
 Άνοιγμα άλμπουμ
 Άνοιγμα ρυθμίσεων
-Playing queue
-Play next
-Add to queue
-Remove from queue
 Move up
 Move down
 Artists
 No artists found
-Queue is empty
 Track details
 Artist
 Album
@@ -3709,30 +3062,9 @@ File size
 File path
 Artist
 Album
-Stop after
 Παραμονή στη λίστα
 Διατηρεί ανοιχτή την τρέχουσα λίστα μετά την επιλογή τραγουδιού· όταν είναι ανενεργό επιστρέφει στο πρόγραμμα αναπαραγωγής");
-        Add(packs, "ro", @"Skeuo Player — Walkman
-Artist necunoscut
-Limbă: română (schimbă)
-Deschide folderul de muzică
-Extrage culoarea temei dintr-o imagine
-Culoare de accent din copertă
-Comută tema întunecată / luminoasă
-Mod casetă (animație bobine)
-Afișează sau ascunde coada
-COADA DE REDARE
-Adaugă sau elimină din favorite
-Volum
-Alege un folder cu fișiere muzicale (MP3 / FLAC / WAV / M4A / AAC)
-Se scanează folderul...
-Eroare
-Nu s-au găsit fișiere audio acceptate
-În acest folder nu există fișiere audio acceptate.
-Notificare
-Alege o imagine pentru a extrage culoarea
-Imagini|*.jpg;*.jpeg;*.png;*.bmp;*.gif|Toate fișierele|*.*
-Atinge folderul din stânga sus pentru a încărca piese
+        Add(packs, "ro", @"Artist necunoscut
 Setări
 Bibliotecă
 Aspect
@@ -3755,11 +3087,6 @@ Temă
 Sistem
 Luminoasă
 Întunecată
-Mod de redare
-Repetă tot
-Repetă piesa
-Aleatoriu
-Limbă
 Închide
 Adresa proiectului
 Despre aplicație
@@ -3787,7 +3114,6 @@ Redă
 Pauză
 Oprește
 Liste de redare
-Albume
 Adaugă piese
 Există deja o listă cu acest nume
 Creat
@@ -3796,13 +3122,11 @@ Listă nouă
 Redenumește
 Șterge
 Adaugă în listă
-Numele listei
 Încă nu există liste\nCreează una din toată muzica
 Nu există piese în această listă\nAdaugă din toată muzica
 Nu s-au găsit albume
 Album necunoscut
 Ștergi această listă?
-Elimină
 Toate
 Încă nu există piese\nAlege un folder de muzică în setări
 Redare în fundal
@@ -3819,7 +3143,6 @@ Adaugă folder
 Elimină
 Încă nu există foldere montate
 Temporizator de somn
-Pauzează redarea după timpul ales
 15 min
 30 min
 Personalizat
@@ -3827,7 +3150,6 @@ Oprit
 Anulează
 Oprit
 Minute personalizate
-1 – 600 minute
 Introdu un număr între 1 și 600
 Efecte sonore
 Deschide setările de efecte sonore ale sistemului
@@ -3891,15 +3213,10 @@ Deschide toată muzica
 Deschide listele
 Deschide albumele
 Deschide setările
-Playing queue
-Play next
-Add to queue
-Remove from queue
 Move up
 Move down
 Artists
 No artists found
-Queue is empty
 Track details
 Artist
 Album
@@ -3915,30 +3232,9 @@ File size
 File path
 Artist
 Album
-Stop after
 Rămâi în listă
 Menține lista curentă deschisă după selectarea unei piese; dezactivat revine la player");
-        Add(packs, "hu", @"Skeuo Player — Walkman
-Ismeretlen előadó
-Nyelv: magyar (módosítás)
-Zenemappa megnyitása
-Témaszín kinyerése képből
-Kiemelőszín a borítóról
-Sötét / világos téma váltása
-Kazetta mód (orsó animáció)
-Sor megjelenítése vagy elrejtése
-LEJÁTSZÁSI SOR
-Hozzáadás vagy eltávolítás a kedvencekből
-Hangerő
-Válasszon mappát zenefájlokkal (MP3 / FLAC / WAV / M4A / AAC)
-Mappa vizsgálata...
-Hiba
-Nem találhatók támogatott hangfájlok
-Ebben a mappában nincsenek támogatott hangfájlok.
-Értesítés
-Válasszon képet a szín kinyeréséhez
-Képek|*.jpg;*.jpeg;*.png;*.bmp;*.gif|Minden fájl|*.*
-Koppintson a bal felső mappára a számok betöltéséhez
+        Add(packs, "hu", @"Ismeretlen előadó
 Beállítások
 Könyvtár
 Megjelenés
@@ -3961,11 +3257,6 @@ Téma
 Rendszer
 Világos
 Sötét
-Lejátszási mód
-Összes ismétlése
-Szám ismétlése
-Keverés
-Nyelv
 Bezárás
 Projekt címe
 Az alkalmazásról
@@ -3993,7 +3284,6 @@ Lejátszás
 Szünet
 Leállítás
 Lejátszási listák
-Albumok
 Számok hozzáadása
 Már létezik ilyen nevű lista
 Létrehozva
@@ -4002,13 +3292,11 @@ Számok
 Átnevezés
 Törlés
 Hozzáadás listához
-Lista neve
 Még nincsenek listák\nHozzon létre egyet az összes zenéből
 Ebben a listában nincsenek számok\nAdjon hozzá az összes zenéből
 Nem találhatók albumok
 Ismeretlen album
 Törli ezt a listát?
-Eltávolítás
 Mind
 Még nincsenek számok\nVálasszon zenemappát a beállításokban
 Háttérlejátszás
@@ -4025,7 +3313,6 @@ Mappa hozzáadása
 Eltávolítás
 Még nincsenek csatolt mappák
 Elalvási időzítő
-Szüneteltetés a kiválasztott idő után
 15 perc
 30 perc
 Egyéni
@@ -4033,7 +3320,6 @@ Ki
 Mégse
 Ki
 Egyéni perc
-1 – 600 perc
 Adjon meg egy számot 1 és 600 között
 Hangeffektusok
 A rendszer hangeffektus-beállításainak megnyitása
@@ -4097,15 +3383,10 @@ Szünet / Folytatás
 Listák megnyitása
 Albumok megnyitása
 Beállítások megnyitása
-Playing queue
-Play next
-Add to queue
-Remove from queue
 Move up
 Move down
 Artists
 No artists found
-Queue is empty
 Track details
 Artist
 Album
@@ -4121,30 +3402,9 @@ File size
 File path
 Artist
 Album
-Stop after
 Maradás a listában
 A dal kiválasztása után a lista nyitva marad; kikapcsolva visszatér a lejátszóhoz");
-        Add(packs, "fi", @"Skeuo Player — Walkman
-Tuntematon esittäjä
-Kieli: suomi (vaihda)
-Avaa musiikkikansio
-Poimi teeman väri kuvasta
-Korostusväri kannesta
-Vaihda tumma / vaalea teema
-Kasettitila (kelojen animaatio)
-Näytä tai piilota soittojono
-SOITTOJONO
-Lisää tai poista suosikeista
-Äänenvoimakkuus
-Valitse kansio, jossa on musiikkitiedostoja (MP3 / FLAC / WAV / M4A / AAC)
-Kansiota skannataan...
-Virhe
-Tuettuja äänitiedostoja ei löytynyt
-Tässä kansiossa ei ole tuettuja äänitiedostoja.
-Ilmoitus
-Valitse kuva värin poimintaa varten
-Kuvat|*.jpg;*.jpeg;*.png;*.bmp;*.gif|Kaikki tiedostot|*.*
-Napauta vasemman yläkulman kansiota ladataksesi kappaleet
+        Add(packs, "fi", @"Tuntematon esittäjä
 Asetukset
 Kirjasto
 Ulkoasu
@@ -4167,11 +3427,6 @@ Teema
 Järjestelmä
 Vaalea
 Tumma
-Toistotila
-Toista kaikki
-Toista kappale
-Satunnainen
-Kieli
 Sulje
 Projektin osoite
 Tietoja sovelluksesta
@@ -4199,7 +3454,6 @@ Toista
 Keskeytä
 Pysäytä
 Soittolistat
-Albumit
 Lisää kappaleita
 Samanniminen lista on jo olemassa
 Luotu
@@ -4208,13 +3462,11 @@ Uusi lista
 Nimeä uudelleen
 Poista
 Lisää listaan
-Listan nimi
 Ei vielä listoja\nLuo kaikesta musiikista
 Tässä listassa ei ole kappaleita\nLisää kaikesta musiikista
 Albumeita ei löytynyt
 Tuntematon albumi
 Poistetaanko tämä lista?
-Poista
 Kaikki
 Ei vielä kappaleita\nValitse musiikkikansio asetuksista
 Taustatoisto
@@ -4231,7 +3483,6 @@ Lisää kansio
 Poista
 Ei liitettyjä kansioita
 Uniajastin
-Keskeytä toisto valitun ajan jälkeen
 15 min
 30 min
 Mukautettu
@@ -4239,7 +3490,6 @@ Pois
 Peruuta
 Pois
 Mukautetut minuutit
-1 – 600 minuuttia
 Anna luku väliltä 1–600
 Äänitehosteet
 Avaa järjestelmän äänitehosteasetukset
@@ -4303,15 +3553,10 @@ Avaa kaikki musiikki
 Avaa soittolistat
 Avaa albumit
 Avaa asetukset
-Playing queue
-Play next
-Add to queue
-Remove from queue
 Move up
 Move down
 Artists
 No artists found
-Queue is empty
 Track details
 Artist
 Album
@@ -4327,30 +3572,9 @@ File size
 File path
 Artist
 Album
-Stop after
 Pysy listassa
 Pitää nykyisen listan auki kappaleen valinnan jälkeen; pois päältä palaa soittimeen");
-        Add(packs, "sv", @"Skeuo Player — Walkman
-Okänd artist
-Språk: svenska (ändra)
-Öppna musikmappen
-Hämta temafärg från bild
-Accentfärg från omslaget
-Växla mörkt / ljust tema
-Kassettläge (spolarnas animering)
-Visa eller dölj kön
-SPELKÖ
-Lägg till eller ta bort favorit
-Volym
-Välj en mapp med musikfiler (MP3 / FLAC / WAV / M4A / AAC)
-Skannar mappen...
-Fel
-Inga ljudfiler som stöds hittades
-Den här mappen har inga ljudfiler som stöds.
-Avisering
-Välj en bild att hämta färgen från
-Bilder|*.jpg;*.jpeg;*.png;*.bmp;*.gif|Alla filer|*.*
-Tryck på mappen uppe till vänster för att läsa in låtar
+        Add(packs, "sv", @"Okänd artist
 Inställningar
 Bibliotek
 Utseende
@@ -4373,11 +3597,6 @@ Tema
 System
 Ljust
 Mörkt
-Uppspelningsläge
-Upprepa alla
-Upprepa låt
-Blanda
-Språk
 Stäng
 Projektadress
 Om appen
@@ -4405,7 +3624,6 @@ Spela
 Pausa
 Stoppa
 Spellistor
-Album
 Lägg till låtar
 Det finns redan en lista med det namnet
 Skapad
@@ -4414,13 +3632,11 @@ Ny lista
 Byt namn
 Ta bort
 Lägg till i spellista
-Listans namn
 Inga spellistor än\nSkapa en av all musik
 Inga låtar i listan\nLägg till från all musik
 Inga album hittades
 Okänt album
 Ta bort denna spellista?
-Ta bort
 Alla
 Inga låtar än\nVälj en musikmapp i inställningarna
 Bakgrundsuppspelning
@@ -4437,7 +3653,6 @@ Lägg till mapp
 Ta bort
 Inga mappar monterade än
 Insomningstimer
-Pausa efter vald tid
 15 min
 30 min
 Anpassad
@@ -4445,7 +3660,6 @@ Av
 Avbryt
 Av
 Anpassade minuter
-1 – 600 minuter
 Ange ett tal mellan 1 och 600
 Ljudeffekter
 Öppna systemets ljudeffektinställningar
@@ -4509,15 +3723,10 @@ Pausa / Fortsätt
 Öppna spellistor
 Öppna album
 Öppna inställningar
-Playing queue
-Play next
-Add to queue
-Remove from queue
 Move up
 Move down
 Artists
 No artists found
-Queue is empty
 Track details
 Artist
 Album
@@ -4533,30 +3742,9 @@ File size
 File path
 Artist
 Album
-Stop after
 Stanna i listan
 Håller aktuell lista öppen efter att en låt valts; avstängt återgår till spelaren");
-        Add(packs, "da", @"Skeuo Player — Walkman
-Ukendt kunstner
-Sprog: dansk (skift)
-Åbn musikmappen
-Hent temafarve fra billede
-Accentfarve fra coveret
-Skift mørkt / lyst tema
-Kassetttilstand (spolers animation)
-Vis eller skjul køen
-AFSPILNINGSKØ
-Tilføj eller fjern fra favoritter
-Lydstyrke
-Vælg en mappe med musikfiler (MP3 / FLAC / WAV / M4A / AAC)
-Skanner mappen...
-Fejl
-Ingen understøttede lydfiler fundet
-Denne mappe har ingen understøttede lydfiler.
-Meddelelse
-Vælg et billede at hente farven fra
-Billeder|*.jpg;*.jpeg;*.png;*.bmp;*.gif|Alle filer|*.*
-Tryk på mappen øverst til venstre for at indlæse numre
+        Add(packs, "da", @"Ukendt kunstner
 Indstillinger
 Bibliotek
 Udseende
@@ -4579,11 +3767,6 @@ Tema
 System
 Lyst
 Mørkt
-Afspilningstilstand
-Gentag alle
-Gentag nummer
-Bland
-Sprog
 Luk
 Projektadresse
 Om appen
@@ -4611,7 +3794,6 @@ Afspil
 Pause
 Stop
 Spillelister
-Album
 Tilføj numre
 Der findes allerede en liste med det navn
 Oprettet
@@ -4620,13 +3802,11 @@ Ny liste
 Omdøb
 Slet
 Føj til spilleliste
-Spillelistens navn
 Ingen spillelister endnu\nOpret en af al musik
 Ingen numre på listen\nTilføj fra al musik
 Ingen album fundet
 Ukendt album
 Slet denne spilleliste?
-Fjern
 Alle
 Ingen numre endnu\nVælg en musikmappe i indstillingerne
 Baggrundsafspilning
@@ -4643,7 +3823,6 @@ Tilføj mappe
 Fjern
 Ingen mapper monteret endnu
 Sleep-timer
-Pause efter den valgte tid
 15 min
 30 min
 Tilpasset
@@ -4651,7 +3830,6 @@ Fra
 Annuller
 Fra
 Tilpassede minutter
-1 – 600 minutter
 Indtast et tal mellem 1 og 600
 Lydeffekter
 Åbn systemets lydeffektindstillinger
@@ -4715,15 +3893,10 @@ Pause / Fortsæt
 Åbn spillelister
 Åbn album
 Åbn indstillinger
-Playing queue
-Play next
-Add to queue
-Remove from queue
 Move up
 Move down
 Artists
 No artists found
-Queue is empty
 Track details
 Artist
 Album
@@ -4739,30 +3912,9 @@ File size
 File path
 Artist
 Album
-Stop after
 Bliv i listen
 Holder den aktuelle liste åben efter valg af et nummer; slået fra vender tilbage til afspilleren");
-        Add(packs, "no", @"Skeuo Player — Walkman
-Ukjent artist
-Språk: norsk (endres)
-Åpne musikkmappen
-Hent temafarge fra bilde
-Aksentfarge fra omslaget
-Bytt mørkt / lyst tema
-Kassettmodus (spolenes animasjon)
-Vis eller skjul køen
-SPILLEKØ
-Legg til eller fjern favoritt
-Volum
-Velg en mappe med musikkfiler (MP3 / FLAC / WAV / M4A / AAC)
-Skanner mappen...
-Feil
-Fant ingen støttede lydfiler
-Denne mappen har ingen støttede lydfiler.
-Varsel
-Velg et bilde å hente fargen fra
-Bilder|*.jpg;*.jpeg;*.png;*.bmp;*.gif|Alle filer|*.*
-Trykk på mappen øverst til venstre for å laste inn låter
+        Add(packs, "no", @"Ukjent artist
 Innstillinger
 Bibliotek
 Utseende
@@ -4785,11 +3937,6 @@ Tema
 System
 Lyst
 Mørkt
-Avspillingsmodus
-Gjenta alle
-Gjenta låt
-Stokke
-Språk
 Lukk
 Prosjektadresse
 Om appen
@@ -4817,7 +3964,6 @@ Spill av
 Pause
 Stopp
 Spillelister
-Album
 Legg til låter
 Det finnes allerede en liste med dette navnet
 Opprettet
@@ -4826,13 +3972,11 @@ Ny liste
 Gi nytt navn
 Slett
 Legg til i spilleliste
-Spillelistens navn
 Ingen spillelister ennå\nLag en av all musikken
 Ingen låter i denne listen\nLegg til fra all musikken
 Fant ingen album
 Ukjent album
 Slette denne spillelisten?
-Fjern
 Alle
 Ingen låter ennå\nVelg en musikkmappe i innstillingene
 Bakgrunnsavspilling
@@ -4849,7 +3993,6 @@ Legg til mappe
 Fjern
 Ingen mapper montert ennå
 Innsovningstimer
-Pause etter valgt tid
 15 min
 30 min
 Tilpasset
@@ -4857,7 +4000,6 @@ Av
 Avbryt
 Av
 Tilpassede minutter
-1 – 600 minutter
 Skriv inn et tall mellom 1 og 600
 Lydeffekter
 Åpne systemets lydeffektinnstillinger
@@ -4921,15 +4063,10 @@ Pause / Fortsett
 Åpne spillelister
 Åpne album
 Åpne innstillinger
-Playing queue
-Play next
-Add to queue
-Remove from queue
 Move up
 Move down
 Artists
 No artists found
-Queue is empty
 Track details
 Artist
 Album
@@ -4945,30 +4082,9 @@ File size
 File path
 Artist
 Album
-Stop after
 Bli i listen
 Holder den gjeldende listen åpen etter at en sang er valgt; avslått går tilbake til spilleren");
-        Add(packs, "et", @"Skeuo Player — Walkman
-Tundmatu esitaja
-Keel: eesti (muuda)
-Ava muusikakaust
-Hangi teemavärv pildilt
-Aktsentvärv kaanelt
-Vaheta tume / hele teema
-Kassetirežiim (poolide animatsioon)
-Näita või peida järjekord
-ESITUSJÄRJEKORD
-Lisa või eemalda lemmikutest
-Helitugevus
-Vali kaust muusikafailidega (MP3 / FLAC / WAV / M4A / AAC)
-Kausta skannimine...
-Viga
-Toetatud helifaile ei leitud
-Selles kaustas pole toetatud helifaile.
-Teade
-Vali pilt värvi eraldamiseks
-Pildid|*.jpg;*.jpeg;*.png;*.bmp;*.gif|Kõik failid|*.*
-Puuduta lugude laadimiseks vasakul ülal olevat kausta
+        Add(packs, "et", @"Tundmatu esitaja
 Seaded
 Teek
 Välimus
@@ -4991,11 +4107,6 @@ Teema
 Süsteem
 Hele
 Tume
-Esitusrežiim
-Korda kõiki
-Korda lugu
-Juhuslik
-Keel
 Sulge
 Projekti aadress
 Rakenduse teave
@@ -5023,7 +4134,6 @@ Esita
 Paus
 Peata
 Esitusloendid
-Albumid
 Lisa lood
 Selle nimega loend on juba olemas
 Loodud
@@ -5032,13 +4142,11 @@ Uus loend
 Nimeta ümber
 Kustuta
 Lisa loendisse
-Loendi nimi
 Loendeid veel pole\nLoo kogu muusikast
 Selles loendis pole lugusid\nLisa kogu muusikast
 Albumeid ei leitud
 Tundmatu album
 Kustutada see loend?
-Eemalda
 Kõik
 Lugusid veel pole\nVali seadetes muusikakaust
 Taustal esitamine
@@ -5055,7 +4163,6 @@ Lisa kaust
 Eemalda
 Ühendatud kaustu pole
 Unetaimer
-Peata valitud aja järel
 15 min
 30 min
 Kohandatud
@@ -5063,7 +4170,6 @@ Väljas
 Tühista
 Väljas
 Kohandatud minutid
-1 – 600 minutit
 Sisesta arv vahemikus 1–600
 Heliefektid
 Ava süsteemi heliefektide seaded
@@ -5127,15 +4233,10 @@ Ava kogu muusika
 Ava esitusloendid
 Ava albumid
 Ava seaded
-Playing queue
-Play next
-Add to queue
-Remove from queue
 Move up
 Move down
 Artists
 No artists found
-Queue is empty
 Track details
 Artist
 Album
@@ -5151,30 +4252,9 @@ File size
 File path
 Artist
 Album
-Stop after
 Jää nimekirja
 Pärast loo valimist jääb praegune nimekiri avatuks; väljalülitamisel naaseb mängijasse");
-        Add(packs, "lv", @"Skeuo Player — Walkman
-Nezināms izpildītājs
-Valoda: latviešu (mainīt)
-Atvērt mūzikas mapi
-Iegūt tēmas krāsu no attēla
-Akcenta krāsa no vāka
-Pārslēgt tumšo / gaišo tēmu
-Kasetes režīms (ruļļu animācija)
-Rādīt vai slēpt rindu
-ATSKAŅOŠANAS RINDA
-Pievienot vai noņemt no izlases
-Skaļums
-Izvēlieties mapi ar mūzikas failiem (MP3 / FLAC / WAV / M4A / AAC)
-Notiek mapes skenēšana...
-Kļūda
-Nav atrasti atbalstīti audio faili
-Šajā mapē nav atbalstītu audio failu.
-Paziņojums
-Izvēlieties attēlu krāsas iegūšanai
-Attēli|*.jpg;*.jpeg;*.png;*.bmp;*.gif|Visi faili|*.*
-Pieskarieties mapei augšējā kreisajā stūrī, lai ielādētu dziesmas
+        Add(packs, "lv", @"Nezināms izpildītājs
 Iestatījumi
 Bibliotēka
 Izskats
@@ -5197,11 +4277,6 @@ Tēma
 Sistēmas
 Gaiša
 Tumša
-Atskaņošanas režīms
-Atkārtot visu
-Atkārtot dziesmu
-Jaukt
-Valoda
 Aizvērt
 Projekta adrese
 Par lietotni
@@ -5229,7 +4304,6 @@ Atskaņot
 Pauzēt
 Apturēt
 Atskaņošanas saraksti
-Albumi
 Pievienot dziesmas
 Saraksts ar šo nosaukumu jau pastāv
 Izveidots
@@ -5238,13 +4312,11 @@ Jauns saraksts
 Pārdēvēt
 Dzēst
 Pievienot sarakstam
-Saraksta nosaukums
 Vēl nav sarakstu\nIzveidojiet no visas mūzikas
 Šajā sarakstā nav dziesmu\nPievienojiet no visas mūzikas
 Nav atrasti albumi
 Nezināms albums
 Dzēst šo sarakstu?
-Noņemt
 Visi
 Vēl nav dziesmu\nIestatījumos izvēlieties mūzikas mapi
 Fona atskaņošana
@@ -5261,7 +4333,6 @@ Pievienot mapi
 Noņemt
 Nav piesaistītu mapju
 Miega taimeris
-Pauzēt pēc izvēlētā laika
 15 min
 30 min
 Pielāgots
@@ -5269,7 +4340,6 @@ Izslēgts
 Atcelt
 Izslēgts
 Pielāgotas minūtes
-1 – 600 minūtes
 Ievadiet skaitli no 1 līdz 600
 Skaņas efekti
 Atvērt sistēmas skaņas efektu iestatījumus
@@ -5333,15 +4403,10 @@ Atvērt visu mūziku
 Atvērt sarakstus
 Atvērt albumus
 Atvērt iestatījumus
-Playing queue
-Play next
-Add to queue
-Remove from queue
 Move up
 Move down
 Artists
 No artists found
-Queue is empty
 Track details
 Artist
 Album
@@ -5357,30 +4422,9 @@ File size
 File path
 Artist
 Album
-Stop after
 Palikt sarakstā
 Pēc dziesmas izvēles pašreizējais saraksts paliek atvērts; izslēdzot atgriežas atskaņotājā");
-        Add(packs, "lt", @"Skeuo Player — Walkman
-Nežinomas atlikėjas
-Kalba: lietuvių (keisti)
-Atidaryti muzikos aplanką
-Gauti temos spalvą iš paveikslėlio
-Akcento spalva iš viršelio
-Perjungti tamsią / šiesią temą
-Kasetės režimas (ritelių animacija)
-Rodyti arba slėpti eilę
-ATKŪRIMO EILĖ
-Pridėti arba pašalinti iš mėgstamų
-Garsumas
-Pasirinkite aplanką su muzikos failais (MP3 / FLAC / WAV / M4A / AAC)
-Nuskaitomas aplankas...
-Klaida
-Nerasta palaikomų garso failų
-Šiame aplanke nėra palaikomų garso failų.
-Pranešimas
-Pasirinkite paveikslėlį spalvai gauti
-Paveikslėliai|*.jpg;*.jpeg;*.png;*.bmp;*.gif|Visi failai|*.*
-Bakstelėkite aplanką viršutiniame kairiajame kampe, kad įkeltumėte kūrinius
+        Add(packs, "lt", @"Nežinomas atlikėjas
 Nustatymai
 Biblioteka
 Išvaizda
@@ -5403,11 +4447,6 @@ Tema
 Sistema
 Šviesi
 Tamsi
-Atkūrimo režimas
-Kartoti viską
-Kartoti kūrinį
-Maišyti
-Kalba
 Uždaryti
 Projekto adresas
 Apie programą
@@ -5435,7 +4474,6 @@ Groti
 Pristabdyti
 Stabdyti
 Grojaraščiai
-Albumai
 Pridėti kūrinių
 Grojaraštis tokiu pavadinimu jau yra
 Sukurta
@@ -5444,13 +4482,11 @@ Naujas grojaraštis
 Pervadinti
 Ištrinti
 Pridėti į grojaraštį
-Grojaraščio pavadinimas
 Dar nėra grojaraščių\nSukurkite iš visos muzikos
 Šiame grojaraštyje nėra kūrinių\nPridėkite iš visos muzikos
 Albumų nerasta
 Nežinomas albumas
 Ištrinti šį grojaraštį?
-Pašalinti
 Visi
 Dar nėra kūrinių\nNustatymuose pasirinkite muzikos aplanką
 Atkūrimas fone
@@ -5467,7 +4503,6 @@ Pridėti aplanką
 Pašalinti
 Nėra prijungtų aplankų
 Miego laikmatis
-Pristabdyti po pasirinkto laiko
 15 min
 30 min
 Pasirinktinis
@@ -5475,7 +4510,6 @@ Išjungta
 Atšaukti
 Išjungta
 Pasirinktinės minutės
-1 – 600 minučių
 Įveskite skaičių nuo 1 iki 600
 Garso efektai
 Atidaryti sistemos garso efektų nustatymus
@@ -5539,15 +4573,10 @@ Atidaryti visą muziką
 Atidaryti grojaraščius
 Atidaryti albumus
 Atidaryti nustatymus
-Playing queue
-Play next
-Add to queue
-Remove from queue
 Move up
 Move down
 Artists
 No artists found
-Queue is empty
 Track details
 Artist
 Album
@@ -5563,30 +4592,9 @@ File size
 File path
 Artist
 Album
-Stop after
 Likti sąraše
 Pasirinkus dainą, dabartinis sąrašas lieka atidarytas; išjungus grįžta į grotuvą");
-        Add(packs, "ms", @"Skeuo Player — Walkman
-Artis tidak diketahui
-Bahasa: Melayu (tukar)
-Buka folder muzik
-Ambil warna tema daripada imej
-Warna aksen daripada kulit
-Tukar tema gelap / cerah
-Mod kaset (animasi gelendong)
-Tunjuk atau sembunyi baris gilir
-BARIS GILIR MAIN
-Tambah atau buang daripada kegemaran
-Kelantangan
-Pilih folder dengan fail muzik (MP3 / FLAC / WAV / M4A / AAC)
-Mengimbas folder...
-Ralat
-Tiada fail audio yang disokong ditemui
-Folder ini tiada fail audio yang disokong.
-Pemberitahuan
-Pilih imej untuk mengambil warna
-Imej|*.jpg;*.jpeg;*.png;*.bmp;*.gif|Semua fail|*.*
-Ketik folder di penjuru kiri atas untuk memuatkan lagu
+        Add(packs, "ms", @"Artis tidak diketahui
 Tetapan
 Pustaka
 Penampilan
@@ -5609,11 +4617,6 @@ Tema
 Sistem
 Cerah
 Gelap
-Mod main
-Ulang semua
-Ulang lagu
-Rawak
-Bahasa
 Tutup
 Alamat projek
 Perihal aplikasi
@@ -5641,7 +4644,6 @@ Main
 Jeda
 Henti
 Senarai main
-Album
 Tambah lagu
 Senarai dengan nama itu sudah wujud
 Dicipta
@@ -5650,13 +4652,11 @@ Senarai baharu
 Namakan semula
 Padam
 Tambah ke senarai main
-Nama senarai main
 Belum ada senarai main\nCipta daripada semua muzik
 Tiada lagu dalam senarai ini\nTambah daripada semua muzik
 Tiada album ditemui
 Album tidak diketahui
 Padam senarai main ini?
-Buang
 Semua
 Belum ada lagu\nPilih folder muzik dalam tetapan
 Mainan latar belakang
@@ -5673,7 +4673,6 @@ Tambah folder
 Buang
 Belum ada folder dilekap
 Pemasa tidur
-Jeda selepas masa yang dipilih
 15 min
 30 min
 Tersuai
@@ -5681,7 +4680,6 @@ Mati
 Batal
 Mati
 Minit tersuai
-1 – 600 minit
 Masukkan nombor antara 1 dan 600
 Kesan bunyi
 Buka tetapan kesan audio sistem
@@ -5745,15 +4743,10 @@ Buka semua muzik
 Buka senarai main
 Buka album
 Buka tetapan
-Playing queue
-Play next
-Add to queue
-Remove from queue
 Move up
 Move down
 Artists
 No artists found
-Queue is empty
 Track details
 Artist
 Album
@@ -5769,30 +4762,9 @@ File size
 File path
 Artist
 Album
-Stop after
 Kekal dalam senarai
 Mengekalkan senarai semasa terbuka selepas memilih lagu; dimatikan kembali kepada pemain");
-        Add(packs, "kk", @"Skeuo Player — Walkman
-Белгісіз орындаушы
-Тіл: қазақша (өзгерту)
-Музыка қалтасын ашу
-Суреттен тақырып түсін алу
-Мұқабадан екпін түсі
-Қараңғы / ашық тақырыпты ауыстыру
-Кассета режимі (шарғылар анимациясы)
-Кезекті көрсету немесе жасыру
-ОЙНАТУ КЕЗЕГІ
-Таңдаулыларға қосу немесе өшіру
-Дыбыс деңгейі
-Музыка файлдары бар қалтаны таңдаңыз (MP3 / FLAC / WAV / M4A / AAC)
-Қалта сканерленуде...
-Қате
-Қолдау көрсетілетін аудио файлдар табылмады
-Бұл қалтада қолдау көрсетілетін аудио файлдар жоқ.
-Хабарлама
-Түсті алу үшін сурет таңдаңыз
-Суреттер|*.jpg;*.jpeg;*.png;*.bmp;*.gif|Барлық файлдар|*.*
-Әндерді жүктеу үшін жоғарғы сол жақтағы қалтаны түртіңіз
+        Add(packs, "kk", @"Белгісіз орындаушы
 Параметрлер
 Кітапхана
 Көрініс
@@ -5815,11 +4787,6 @@ Mengekalkan senarai semasa terbuka selepas memilih lagu; dimatikan kembali kepad
 Жүйелік
 Ашық
 Қараңғы
-Ойнату режимі
-Барлығын қайталау
-Әнді қайталау
-Араластыру
-Тіл
 Жабу
 Жоба мекенжайы
 Бағдарлама туралы
@@ -5847,7 +4814,6 @@ Hi-Res әндер табылмады\n(88,2 kHz немесе 24 биттен б�
 Кідірту
 Тоқтату
 Ойнату тізімдері
-Альбомдар
 Ән қосу
 Бұл атпен тізім бұрыннан бар
 Құрылды
@@ -5856,13 +4822,11 @@ Hi-Res әндер табылмады\n(88,2 kHz немесе 24 биттен б�
 Атын өзгерту
 Жою
 Тізімге қосу
-Тізім аты
 Әзірге тізімдер жоқ\nБарлық музыкадан жасаңыз
 Бұл тізімде ән жоқ\nБарлық музыкадан қосыңыз
 Альбомдар табылмады
 Белгісіз альбом
 Бұл тізімді жою керек пе?
-Алу
 Барлығы
 Әзірге әндер жоқ\nПараметрлерде музыка қалтасын таңдаңыз
 Фондық ойнату
@@ -5879,7 +4843,6 @@ Hi-Res әндер табылмады\n(88,2 kHz немесе 24 биттен б�
 Алу
 Әзірге қалталар тіркелмеген
 Ұйқы таймері
-Таңдалған уақыттан кейін кідірту
 15 мин
 30 мин
 Жеке
@@ -5887,7 +4850,6 @@ Hi-Res әндер табылмады\n(88,2 kHz немесе 24 биттен б�
 Болдырмау
 Өшірулі
 Жеке минуттар
-1 – 600 минут
 1 мен 600 арасындағы санды енгізіңіз
 Дыбыс әсерлері
 Жүйелік дыбыс әсерлерінің параметрлерін ашу
@@ -5951,15 +4913,10 @@ Hi-Res әндер табылмады\n(88,2 kHz немесе 24 биттен б�
 Тізімдерді ашу
 Альбомдарды ашу
 Параметрлерді ашу
-Playing queue
-Play next
-Add to queue
-Remove from queue
 Move up
 Move down
 Artists
 No artists found
-Queue is empty
 Track details
 Artist
 Album
@@ -5975,7 +4932,6 @@ File size
 File path
 Artist
 Album
-Stop after
 Тізімде қалу
 Ән таңдалғаннан кейін ағымдағы тізім ашық қалады; өшірілсе ойнатқышқа оралады");
     }

@@ -3,7 +3,6 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
 using System.Text;
-using SkeuoPlayer.Core.AudioEffect;
 using SkeuoPlayer.Core.Theme;
 namespace SkeuoPlayer.Core.Model;
 public sealed class AppSettings
@@ -14,12 +13,12 @@ public sealed class AppSettings
     public bool AutoCoverAccent { get; set; } = false;
     public float Volume { get; set; } = 0.85f;
     public PlayMode Mode { get; set; } = PlayMode.RepeatAll;
-    public bool CassetteMode { get; set; } = false;
     public string ThemeMode { get; set; } = "Default";
     public bool GlassEnabled { get; set; } = false;
-    public AudioEffectMode EffectMode { get; set; } = AudioEffectMode.None;
     public string LastFolder { get; set; } = string.Empty;
     public bool FolderModeOnly { get; set; } = false;
+    public bool RememberSortOrder { get; set; } = false;
+    public bool LibrarySortDescending { get; set; } = false;
     public string Language { get; set; } = LanguageRegistry.SystemCode;
     public string LastTrackPath { get; set; } = string.Empty;
     public long LastPositionMs { get; set; }
@@ -37,6 +36,7 @@ public sealed class AppSettings
     public string CustomFontName { get; set; } = string.Empty;
     public bool GestureSwitchEnabled { get; set; } = true;
     public bool StayInList { get; set; } = false;
+    public bool DeleteNeedsCode { get; set; } = false;
     public PlayerGestureAction SwipeUpAction { get; set; } = PlayerGestureAction.None;
     public PlayerGestureAction SwipeDownAction { get; set; } = PlayerGestureAction.None;
     public PlayerGestureAction SwipeLeftAction { get; set; } = PlayerGestureAction.None;
@@ -131,23 +131,23 @@ public sealed class AppSettings
                         case "Mode":
                             if (Enum.TryParse(val, true, out PlayMode pm)) s.Mode = pm;
                             break;
-                        case "CassetteMode":
-                            if (bool.TryParse(val, out bool bCass)) s.CassetteMode = bCass;
-                            break;
                         case "ThemeMode":
                             if (Enum.TryParse(val, true, out PlayerThemeMode tm)) s.ThemeMode = tm.ToString();
                             break;
                         case "GlassEnabled":
                             if (bool.TryParse(val, out bool bGlass)) s.GlassEnabled = bGlass;
                             break;
-                        case "EffectMode":
-                            if (Enum.TryParse(val, true, out AudioEffectMode em)) s.EffectMode = em;
-                            break;
                         case "LastFolder":
                             s.LastFolder = val;
                             break;
                         case "FolderModeOnly":
                             if (bool.TryParse(val, out bool fmo)) s.FolderModeOnly = fmo;
+                            break;
+                        case "RememberSortOrder":
+                            if (bool.TryParse(val, out bool rso)) s.RememberSortOrder = rso;
+                            break;
+                        case "LibrarySortDescending":
+                            if (bool.TryParse(val, out bool lsd)) s.LibrarySortDescending = lsd;
                             break;
                         case "Language":
                             var savedLang = string.IsNullOrWhiteSpace(val) ? LanguageRegistry.SystemCode : val;
@@ -202,6 +202,9 @@ public sealed class AppSettings
                         case "StayInList":
                             if (bool.TryParse(val, out bool stay)) s.StayInList = stay;
                             break;
+                        case "DeleteNeedsCode":
+                            if (bool.TryParse(val, out bool dnc)) s.DeleteNeedsCode = dnc;
+                            break;
                         case "SwipeUpAction":
                             s.SwipeUpAction = ParseGestureAction(val);
                             break;
@@ -233,6 +236,7 @@ public sealed class AppSettings
                 if (s.MountedFolders.Count == 0 && !string.IsNullOrWhiteSpace(s.LastFolder))
                     s.MountedFolders.Add(s.LastFolder.Trim());
                 s.RecentLimit = Math.Max(MinListLimit, Math.Min(MaxListLimit, s.RecentLimit));
+                if (!s.RememberSortOrder) s.LibrarySortDescending = false;
                 s.GuessLimit = Math.Max(MinListLimit, Math.Min(MaxListLimit, s.GuessLimit));
             }
             catch { }
@@ -255,12 +259,12 @@ public sealed class AppSettings
                 sb.Append("AutoCoverAccent=").Append(AutoCoverAccent ? "true" : "false").Append('\n');
                 sb.Append("Volume=").Append(Volume.ToString("0.####", CultureInfo.InvariantCulture)).Append('\n');
                 sb.Append("Mode=").Append(Mode.ToString()).Append('\n');
-                sb.Append("CassetteMode=").Append(CassetteMode ? "true" : "false").Append('\n');
                 sb.Append("ThemeMode=").Append(ThemeMode ?? "Default").Append('\n');
                 sb.Append("GlassEnabled=").Append(GlassEnabled ? "true" : "false").Append('\n');
-                sb.Append("EffectMode=").Append(EffectMode.ToString()).Append('\n');
                 sb.Append("LastFolder=").Append(LastFolder ?? string.Empty).Append('\n');
                 sb.Append("FolderModeOnly=").Append(FolderModeOnly ? "true" : "false").Append('\n');
+                sb.Append("RememberSortOrder=").Append(RememberSortOrder ? "true" : "false").Append('\n');
+                sb.Append("LibrarySortDescending=").Append(LibrarySortDescending ? "true" : "false").Append('\n');
                 sb.Append("Language=").Append(Language).Append('\n');
                 sb.Append("LastTrack=").Append(LastTrackPath ?? string.Empty).Append('\n');
                 sb.Append("LastPositionMs=").Append(LastPositionMs.ToString(CultureInfo.InvariantCulture)).Append('\n');
@@ -275,6 +279,7 @@ public sealed class AppSettings
                 sb.Append("CustomFontName=").Append((CustomFontName ?? string.Empty).Replace('\n', ' ').Replace('\r', ' ')).Append('\n');
                 sb.Append("GestureSwitchEnabled=").Append(GestureSwitchEnabled ? "true" : "false").Append('\n');
                 sb.Append("StayInList=").Append(StayInList ? "true" : "false").Append('\n');
+                sb.Append("DeleteNeedsCode=").Append(DeleteNeedsCode ? "true" : "false").Append('\n');
                 sb.Append("SwipeUpAction=").Append(SwipeUpAction.ToString()).Append('\n');
                 sb.Append("SwipeDownAction=").Append(SwipeDownAction.ToString()).Append('\n');
                 sb.Append("SwipeLeftAction=").Append(SwipeLeftAction.ToString()).Append('\n');
@@ -291,7 +296,8 @@ public sealed class AppSettings
                 foreach (string f in Favorites)
                 {
                     if (string.IsNullOrWhiteSpace(f)) continue;
-                    string trimmed = f.Trim();
+                    string trimmed = f.Trim().Replace('\n', ' ').Replace('\r', ' ');
+                    if (string.IsNullOrWhiteSpace(trimmed)) continue;
                     if (seen.Add(trimmed))
                         sb.Append("Favorite=").Append(trimmed).Append('\n');
                 }
@@ -302,18 +308,30 @@ public sealed class AppSettings
                 }
                 var utf8Bom = new UTF8Encoding(encoderShouldEmitUTF8Identifier: true);
                 string tmp = path + ".tmp";
-                File.WriteAllText(tmp, sb.ToString(), utf8Bom);
+                WriteFileSync(tmp, sb.ToString(), utf8Bom);
                 try
                 {
                     File.Move(tmp, path, true);
                 }
                 catch
                 {
-                    File.WriteAllText(path, sb.ToString(), utf8Bom);
+                    WriteFileSync(path, sb.ToString(), utf8Bom);
                     try { if (File.Exists(tmp)) File.Delete(tmp); } catch { }
                 }
             }
             catch { }
         }
+    }
+
+                                                                                 
+    private static void WriteFileSync(string path, string content, Encoding encoding)
+    {
+#pragma warning disable CA2007
+        using var fs = new FileStream(path, FileMode.Create, FileAccess.Write, FileShare.None);
+        using var sw = new StreamWriter(fs, encoding);
+        sw.Write(content);
+        sw.Flush();
+        fs.Flush(true);
+#pragma warning restore CA2007
     }
 }

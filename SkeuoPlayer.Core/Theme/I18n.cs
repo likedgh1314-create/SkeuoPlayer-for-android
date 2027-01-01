@@ -1,11 +1,10 @@
 using System;
 using System.Collections.Generic;
 using System.Text;
-using SkeuoPlayer.Core.AudioEffect;
 using SkeuoPlayer.Core.Model;
 namespace SkeuoPlayer.Core.Theme
 {
-    public static class I18n
+    public static partial class I18n
     {
         public static string CurrentCode { get; set; } = LanguageRegistry.SystemCode;
     public static AppLanguage Current { get; set; } = AppLanguage.ZhCn;
@@ -14,25 +13,6 @@ namespace SkeuoPlayer.Core.Theme
         CurrentCode = string.IsNullOrWhiteSpace(code) ? LanguageRegistry.SystemCode : code;
         Current = LanguageRegistry.FallbackOf(CurrentCode);
     }
-        public static string CycleLanguageLabel()
-        {
-            switch (Current)
-            {
-                case AppLanguage.ZhCn: return "中";
-                case AppLanguage.EnUs: return "EN";
-                default: return "JA";
-            }
-        }
-        public static string AppTitle()
-        {
-            { var __p = LangPack.T(CurrentCode, "AppTitle"); if (__p != null) return __p; }
-            switch (Current)
-            {
-                case AppLanguage.EnUs: return "Skeuo Player — Walkman";
-                case AppLanguage.JaJp: return "Skeuo Player — Walkman";
-                default: return "Skeuo Player — Walkman";
-            }
-        }
         public static string UnknownArtist()
         {
             { var __p = LangPack.T(CurrentCode, "UnknownArtist"); if (__p != null) return __p; }
@@ -41,66 +21,6 @@ namespace SkeuoPlayer.Core.Theme
                 case AppLanguage.EnUs: return "Unknown Artist";
                 case AppLanguage.JaJp: return "不明なアーティスト";
                 default: return "未知艺术家";
-            }
-        }
-        public static string LanguageTooltip()
-        {
-            { var __p = LangPack.T(CurrentCode, "LanguageTooltip"); if (__p != null) return __p; }
-            switch (Current)
-            {
-                case AppLanguage.EnUs: return "Language: English (Switch)";
-                case AppLanguage.JaJp: return "言語: 日本語（切替）";
-                default: return "语言：简体中文（切换）";
-            }
-        }
-        public static string OpenFolderTooltip()
-        {
-            { var __p = LangPack.T(CurrentCode, "OpenFolderTooltip"); if (__p != null) return __p; }
-            switch (Current)
-            {
-                case AppLanguage.EnUs: return "Open Music Folder";
-                case AppLanguage.JaJp: return "音楽フォルダを開く";
-                default: return "打开音乐文件夹";
-            }
-        }
-        public static string PickImageTooltip()
-        {
-            { var __p = LangPack.T(CurrentCode, "PickImageTooltip"); if (__p != null) return __p; }
-            switch (Current)
-            {
-                case AppLanguage.EnUs: return "Extract Theme Color from Image";
-                case AppLanguage.JaJp: return "画像からテーマカラーを抽出";
-                default: return "从图片提取主题色";
-            }
-        }
-        public static string AutoColorTooltip()
-        {
-            { var __p = LangPack.T(CurrentCode, "AutoColorTooltip"); if (__p != null) return __p; }
-            switch (Current)
-            {
-                case AppLanguage.EnUs: return "Auto Accent from Cover Art";
-                case AppLanguage.JaJp: return "ジャケットから自動配色";
-                default: return "自动跟随专辑封面取色（开/关）";
-            }
-        }
-        public static string ThemeTooltip()
-        {
-            { var __p = LangPack.T(CurrentCode, "ThemeTooltip"); if (__p != null) return __p; }
-            switch (Current)
-            {
-                case AppLanguage.EnUs: return "Toggle Dark / Light Theme";
-                case AppLanguage.JaJp: return "ダーク / ライトテーマ切替";
-                default: return "切换深色 / 浅色主题";
-            }
-        }
-        public static string CassetteModeTooltip()
-        {
-            { var __p = LangPack.T(CurrentCode, "CassetteModeTooltip"); if (__p != null) return __p; }
-            switch (Current)
-            {
-                case AppLanguage.EnUs: return "Cassette Reel Mode";
-                case AppLanguage.JaJp: return "カセットリールモード";
-                default: return "磁带模式（双滚轮旋转动画）";
             }
         }
         public static string ThemeModeName(PlayerThemeMode mode)
@@ -121,250 +41,6 @@ namespace SkeuoPlayer.Core.Theme
                          : Current == AppLanguage.JaJp  ? "デフォルト" : "默认播放器";
             }
         }
-        public static string ThemeModeTooltip(PlayerThemeMode mode)
-        {
-            string suffix = Current == AppLanguage.EnUs ? " (click to switch)"
-                          : Current == AppLanguage.JaJp  ? "（クリックで切替）" : "（点击切换舞台）";
-            return ThemeModeName(mode) + suffix;
-        }
-        public static string PlaylistDrawerTooltip()
-        {
-            { var __p = LangPack.T(CurrentCode, "PlaylistDrawerTooltip"); if (__p != null) return __p; }
-            switch (Current)
-            {
-                case AppLanguage.EnUs: return "Toggle Queue Drawer";
-                case AppLanguage.JaJp: return "再生キューを開閉";
-                default: return "展开 / 收起播放队列";
-            }
-        }
-        public static string DrawerTitle()
-        {
-            { var __p = LangPack.T(CurrentCode, "DrawerTitle"); if (__p != null) return __p; }
-            switch (Current)
-            {
-                case AppLanguage.EnUs: return "PLAYLIST QUEUE";
-                case AppLanguage.JaJp: return "再生キュー";
-                default: return "播放队列";
-            }
-        }
-        public static string ModeTooltip(PlayMode mode)
-        {
-            switch (Current)
-            {
-                case AppLanguage.EnUs:
-                    return mode == PlayMode.RepeatOne ? "Mode: Repeat One"
-                         : mode == PlayMode.Shuffle   ? "Mode: Shuffle"
-                         : "Mode: Repeat All";
-                case AppLanguage.JaJp:
-                    return mode == PlayMode.RepeatOne ? "再生モード：1曲リピート"
-                         : mode == PlayMode.Shuffle   ? "再生モード：シャッフル"
-                         : "再生モード：全曲リピート";
-                default:
-                    return mode == PlayMode.RepeatOne ? "播放模式：单曲循环"
-                         : mode == PlayMode.Shuffle   ? "播放模式：随机播放"
-                         : "播放模式：列表循环";
-            }
-        }
-        public static string FavTooltip()
-        {
-            { var __p = LangPack.T(CurrentCode, "FavTooltip"); if (__p != null) return __p; }
-            switch (Current)
-            {
-                case AppLanguage.EnUs: return "Favorite / Unfavorite Track";
-                case AppLanguage.JaJp: return "お気に入り登録 / 解除";
-                default: return "收藏 / 取消收藏当前曲目";
-            }
-        }
-        public static string VolumeTooltip()
-        {
-            { var __p = LangPack.T(CurrentCode, "VolumeTooltip"); if (__p != null) return __p; }
-            switch (Current)
-            {
-                case AppLanguage.EnUs: return "Volume";
-                case AppLanguage.JaJp: return "音量";
-                default: return "音量调节";
-            }
-        }
-        public static string VinylEffectTooltip(bool enabled)
-        {
-            switch (Current)
-            {
-                case AppLanguage.EnUs: return enabled ? "Vinyl Effect: ON (Mutually Exclusive)" : "Vinyl Effect: OFF";
-                case AppLanguage.JaJp: return enabled ? "レコード効果：オン（排他）" : "レコード効果：オフ";
-                default: return enabled ? "黑胶音效：已开启（与无损还原互斥）" : "黑胶音效：已关闭";
-            }
-        }
-        public static string LosslessRestoreTooltip(bool enabled)
-        {
-            switch (Current)
-            {
-                case AppLanguage.EnUs: return enabled ? "Lossless Restore: ON (Mutually Exclusive)" : "Lossless Restore: OFF";
-                case AppLanguage.JaJp: return enabled ? "ロスレス復元：オン（排他）" : "ロスレス復元：オフ";
-                default: return enabled ? "无损还原：已开启（与黑胶音效互斥）" : "无损还原：已关闭";
-            }
-        }
-        public static string GlassTooltip(bool enabled)
-        {
-            switch (Current)
-            {
-                case AppLanguage.EnUs: return enabled ? "Liquid Glass: ON" : "Liquid Glass: OFF";
-                case AppLanguage.JaJp: return enabled ? "リキッドガラス：オン" : "リキッドガラス：オフ";
-                default: return enabled ? "液态玻璃：已开启" : "液态玻璃：已关闭";
-            }
-        }
-        public static string EffectChangedStatus(AudioEffectMode mode)
-        {
-            switch (Current)
-            {
-                case AppLanguage.EnUs:
-                    return mode == AudioEffectMode.Vinyl ? "Switched to Vinyl Effect"
-                         : mode == AudioEffectMode.LosslessRestore ? "Switched to Lossless Restore"
-                         : "Audio effects bypassed";
-                case AppLanguage.JaJp:
-                    return mode == AudioEffectMode.Vinyl ? "レコード効果に切替えました"
-                         : mode == AudioEffectMode.LosslessRestore ? "ロスレス復元に切替えました"
-                         : "エフェクトをオフにしました";
-                default:
-                    return mode == AudioEffectMode.Vinyl ? "已切换至黑胶音效"
-                         : mode == AudioEffectMode.LosslessRestore ? "已切换至无损还原"
-                         : "已关闭音效处理（直通）";
-            }
-        }
-        public static string FolderDialogDescription()
-        {
-            { var __p = LangPack.T(CurrentCode, "FolderDialogDescription"); if (__p != null) return __p; }
-            switch (Current)
-            {
-                case AppLanguage.EnUs: return "Select a folder with music files (MP3 / FLAC / WAV / M4A / AAC)";
-                case AppLanguage.JaJp: return "音楽フォルダを選択してください（MP3 / FLAC / WAV / M4A / AAC）";
-                default: return "选择包含音乐文件的目录（支持 MP3 / FLAC / WAV / M4A / AAC）";
-            }
-        }
-        public static string ScanningStatus()
-        {
-            { var __p = LangPack.T(CurrentCode, "ScanningStatus"); if (__p != null) return __p; }
-            switch (Current)
-            {
-                case AppLanguage.EnUs: return "Scanning folder...";
-                case AppLanguage.JaJp: return "フォルダをスキャン中...";
-                default: return "正在扫描目录...";
-            }
-        }
-        public static string ScanningWindowTitle(int count)
-        {
-            switch (Current)
-            {
-                case AppLanguage.EnUs: return $"Skeuo Player — Scanned {count} tracks...";
-                case AppLanguage.JaJp: return $"Skeuo Player — {count} 曲をスキャン済み...";
-                default: return $"Skeuo Player — 已扫描 {count} 首曲目...";
-            }
-        }
-        public static string ScanningProgressStatus(int count)
-        {
-            switch (Current)
-            {
-                case AppLanguage.EnUs: return $"Scanning folder... {count} tracks found";
-                case AppLanguage.JaJp: return $"フォルダをスキャン中... {count} 曲検出";
-                default: return $"正在扫描目录... 已发现 {count} 首曲目";
-            }
-        }
-        public static string ScanFailedTitle()
-        {
-            { var __p = LangPack.T(CurrentCode, "ScanFailedTitle"); if (__p != null) return __p; }
-            switch (Current)
-            {
-                case AppLanguage.EnUs: return "Error";
-                case AppLanguage.JaJp: return "エラー";
-                default: return "错误";
-            }
-        }
-        public static string ScanFailedMsg(string detail)
-        {
-            switch (Current)
-            {
-                case AppLanguage.EnUs: return "Scan failed: " + detail;
-                case AppLanguage.JaJp: return "スキャンに失敗しました: " + detail;
-                default: return "扫描失败：" + detail;
-            }
-        }
-        public static string NoSupportedFilesStatus()
-        {
-            { var __p = LangPack.T(CurrentCode, "NoSupportedFilesStatus"); if (__p != null) return __p; }
-            switch (Current)
-            {
-                case AppLanguage.EnUs: return "No supported audio files found";
-                case AppLanguage.JaJp: return "対応する音声ファイルが見つかりません";
-                default: return "未找到受支持的音频文件";
-            }
-        }
-        public static string NoSupportedFilesMsg()
-        {
-            { var __p = LangPack.T(CurrentCode, "NoSupportedFilesMsg"); if (__p != null) return __p; }
-            switch (Current)
-            {
-                case AppLanguage.EnUs: return "No supported audio files found in this folder.";
-                case AppLanguage.JaJp: return "このフォルダには対応する音声ファイルがありません。";
-                default: return "该目录下没有找到受支持的音频文件。";
-            }
-        }
-        public static string InfoTitle()
-        {
-            { var __p = LangPack.T(CurrentCode, "InfoTitle"); if (__p != null) return __p; }
-            switch (Current)
-            {
-                case AppLanguage.EnUs: return "Info";
-                case AppLanguage.JaJp: return "案内";
-                default: return "提示";
-            }
-        }
-        public static string LoadedTracksStatus(int count)
-        {
-            switch (Current)
-            {
-                case AppLanguage.EnUs: return $"Loaded {count} tracks · Double-click to play";
-                case AppLanguage.JaJp: return $"{count} 曲を読み込みました · ダブルクリックで再生";
-                default: return $"已加载 {count} 首曲目 · 双击播放";
-            }
-        }
-        public static string PickImageTitle()
-        {
-            { var __p = LangPack.T(CurrentCode, "PickImageTitle"); if (__p != null) return __p; }
-            switch (Current)
-            {
-                case AppLanguage.EnUs: return "Select an image to extract theme color";
-                case AppLanguage.JaJp: return "テーマカラー抽出用の画像を選択";
-                default: return "选择用于提取主题色的图片";
-            }
-        }
-        public static string ImageFilter()
-        {
-            { var __p = LangPack.T(CurrentCode, "ImageFilter"); if (__p != null) return __p; }
-            switch (Current)
-            {
-                case AppLanguage.EnUs: return "Images|*.jpg;*.jpeg;*.png;*.bmp;*.gif|All Files|*.*";
-                case AppLanguage.JaJp: return "画像ファイル|*.jpg;*.jpeg;*.png;*.bmp;*.gif|すべてのファイル|*.*";
-                default: return "图片文件|*.jpg;*.jpeg;*.png;*.bmp;*.gif|所有文件|*.*";
-            }
-        }
-        public static string ImageLoadFailedMsg(string detail)
-        {
-            switch (Current)
-            {
-                case AppLanguage.EnUs: return "Failed to load image: " + detail;
-                case AppLanguage.JaJp: return "画像の読み込みに失敗しました: " + detail;
-                default: return "图片加载失败：" + detail;
-            }
-        }
-        public static string EmptyStageHint()
-        {
-            { var __p = LangPack.T(CurrentCode, "EmptyStageHint"); if (__p != null) return __p; }
-            switch (Current)
-            {
-                case AppLanguage.EnUs: return "Click top-left folder to load tracks";
-                case AppLanguage.JaJp: return "左上のフォルダから曲を読み込み";
-                default: return "点击左上角文件夹加载曲目";
-            }
-        }
         public static string DecodingStatus(string title)
         {
             switch (Current)
@@ -374,16 +50,16 @@ namespace SkeuoPlayer.Core.Theme
                 default: return "正在解码并分析响度：" + title + " ...";
             }
         }
-        public static string PlayingStatus(string title, string ext, int rate, int bits, int ch, float gain, bool hiRes)
+        public static string PlayingStatus(string title, string ext, int rate, int bits, int ch, bool hiRes)
         {
             switch (Current)
             {
                 case AppLanguage.EnUs:
-                    return $"Playing: {title}  [{ext} | {rate}Hz {bits}bit {ch}ch | Gain {gain:F2}x]{(hiRes ? " [Sony Hi-Res]" : string.Empty)}";
+                    return $"Playing: {title}  [{ext} | {rate}Hz {bits}bit {ch}ch]{(hiRes ? " [Sony Hi-Res]" : string.Empty)}";
                 case AppLanguage.JaJp:
-                    return $"再生中: {title}  [{ext} | {rate}Hz {bits}bit {ch}ch | ゲイン {gain:F2}x]{(hiRes ? " [Sony Hi-Res]" : string.Empty)}";
+                    return $"再生中: {title}  [{ext} | {rate}Hz {bits}bit {ch}ch]{(hiRes ? " [Sony Hi-Res]" : string.Empty)}";
                 default:
-                    return $"正在播放：{title}  [{ext} | {rate}Hz {bits}bit {ch}ch | 增益 {gain:F2}x]{(hiRes ? " [Sony Hi-Res 小金标]" : string.Empty)}";
+                    return $"正在播放：{title}  [{ext} | {rate}Hz {bits}bit {ch}ch]{(hiRes ? " [Sony Hi-Res 小金标]" : string.Empty)}";
             }
         }
         public static string PlayFailed(string detail)
@@ -640,56 +316,6 @@ namespace SkeuoPlayer.Core.Theme
                 case AppLanguage.EnUs: return "Dark";
                 case AppLanguage.JaJp: return "ダーク";
                 default: return "深色";
-            }
-        }
-        public static string PlayModeRow()
-        {
-            { var __p = LangPack.T(CurrentCode, "PlayModeRow"); if (__p != null) return __p; }
-            switch (Current)
-            {
-                case AppLanguage.EnUs: return "Play mode";
-                case AppLanguage.JaJp: return "再生モード";
-                default: return "播放模式";
-            }
-        }
-        public static string ModeRepeatAll()
-        {
-            { var __p = LangPack.T(CurrentCode, "ModeRepeatAll"); if (__p != null) return __p; }
-            switch (Current)
-            {
-                case AppLanguage.EnUs: return "Repeat all";
-                case AppLanguage.JaJp: return "リピート";
-                default: return "顺序循环";
-            }
-        }
-        public static string ModeRepeatOne()
-        {
-            { var __p = LangPack.T(CurrentCode, "ModeRepeatOne"); if (__p != null) return __p; }
-            switch (Current)
-            {
-                case AppLanguage.EnUs: return "Repeat one";
-                case AppLanguage.JaJp: return "1曲リピート";
-                default: return "单曲循环";
-            }
-        }
-        public static string ModeShuffle()
-        {
-            { var __p = LangPack.T(CurrentCode, "ModeShuffle"); if (__p != null) return __p; }
-            switch (Current)
-            {
-                case AppLanguage.EnUs: return "Shuffle";
-                case AppLanguage.JaJp: return "シャッフル";
-                default: return "随机播放";
-            }
-        }
-        public static string LanguageRow()
-        {
-            { var __p = LangPack.T(CurrentCode, "LanguageRow"); if (__p != null) return __p; }
-            switch (Current)
-            {
-                case AppLanguage.EnUs: return "Language";
-                case AppLanguage.JaJp: return "言語";
-                default: return "语言";
             }
         }
         public static string CloseButton()
@@ -958,6 +584,42 @@ namespace SkeuoPlayer.Core.Theme
             }
         }
         public static string SortAZ() => "A-Z";
+        public static string SortAscending()
+        {
+            switch (Current)
+            {
+                case AppLanguage.EnUs: return "Asc";
+                case AppLanguage.JaJp: return "昇順";
+                default: return "顺序";
+            }
+        }
+        public static string SortDescending()
+        {
+            switch (Current)
+            {
+                case AppLanguage.EnUs: return "Desc";
+                case AppLanguage.JaJp: return "逆順";
+                default: return "逆序";
+            }
+        }
+        public static string RememberSortRow()
+        {
+            switch (Current)
+            {
+                case AppLanguage.EnUs: return "Remember ascending/descending choice";
+                case AppLanguage.JaJp: return "昇順/逆順の選択を記憶";
+                default: return "记住顺序/逆序选择";
+            }
+        }
+        public static string RememberSortSub()
+        {
+            switch (Current)
+            {
+                case AppLanguage.EnUs: return "On: the descending order stays after you leave a list or restart the app. Off: descending only applies to the current list and resets to ascending when you leave. Applies to Library, Albums, Artists and Playlists.";
+                case AppLanguage.JaJp: return "オン：リストを離れても、アプリを再起動しても逆順を維持します。オフ：逆順は現在のリスト内だけで有効で、離れると昇順に戻ります。ライブラリ・アルバム・アーティスト・プレイリスト共通です。";
+                default: return "开启：点逆序图标后，离开列表或重启 App 仍保持逆序；关闭：逆序只在当前列表页临时生效，离开即恢复顺序。适用于曲库、专辑、艺术家、播放列表。";
+            }
+        }
         public static string SortDuration()
         {
             { var __p = LangPack.T(CurrentCode, "SortDuration"); if (__p != null) return __p; }
@@ -1117,16 +779,6 @@ namespace SkeuoPlayer.Core.Theme
                 default: return "歌单";
             }
         }
-        public static string AlbumsTitle()
-        {
-            { var __p = LangPack.T(CurrentCode, "AlbumsTitle"); if (__p != null) return __p; }
-            switch (Current)
-            {
-                case AppLanguage.EnUs: return "Albums";
-                case AppLanguage.JaJp: return "アルバム";
-                default: return "专辑";
-            }
-        }
         public static string PlaylistsTitleWithCount(int count)
         {
             switch (Current)
@@ -1225,16 +877,6 @@ namespace SkeuoPlayer.Core.Theme
                 default: return "加入歌单";
             }
         }
-        public static string PlaylistNameHint()
-        {
-            { var __p = LangPack.T(CurrentCode, "PlaylistNameHint"); if (__p != null) return __p; }
-            switch (Current)
-            {
-                case AppLanguage.EnUs: return "Playlist name";
-                case AppLanguage.JaJp: return "プレイリスト名";
-                default: return "歌单名称";
-            }
-        }
         public static string EmptyPlaylists()
         {
             { var __p = LangPack.T(CurrentCode, "EmptyPlaylists"); if (__p != null) return __p; }
@@ -1283,16 +925,6 @@ namespace SkeuoPlayer.Core.Theme
                 case AppLanguage.EnUs: return "Delete this playlist?";
                 case AppLanguage.JaJp: return "このプレイリストを削除しますか？";
                 default: return "确定删除这个歌单吗？";
-            }
-        }
-        public static string RemoveFromPlaylist()
-        {
-            { var __p = LangPack.T(CurrentCode, "RemoveFromPlaylist"); if (__p != null) return __p; }
-            switch (Current)
-            {
-                case AppLanguage.EnUs: return "Remove";
-                case AppLanguage.JaJp: return "削除";
-                default: return "移除";
             }
         }
         public static string AlbumInfo(int trackCount, int year)
@@ -1443,15 +1075,6 @@ namespace SkeuoPlayer.Core.Theme
                 default: return "播放模式";
             }
         }
-        public static string ModeName(PlayMode mode)
-        {
-            switch (mode)
-            {
-                case PlayMode.RepeatOne: return ModeRepeatOne();
-                case PlayMode.Shuffle: return ModeShuffle();
-                default: return ModeRepeatAll();
-            }
-        }
         public static string FolderOnlyRow()
         {
             { var __p = LangPack.T(CurrentCode, "FolderOnlyRow"); if (__p != null) return __p; }
@@ -1519,16 +1142,6 @@ namespace SkeuoPlayer.Core.Theme
                 case AppLanguage.EnUs: return "Sleep timer";
                 case AppLanguage.JaJp: return "スリープタイマー";
                 default: return "睡眠定时器";
-            }
-        }
-        public static string SleepSub()
-        {
-            { var __p = LangPack.T(CurrentCode, "SleepSub"); if (__p != null) return __p; }
-            switch (Current)
-            {
-                case AppLanguage.EnUs: return "Pause playback after the chosen duration";
-                case AppLanguage.JaJp: return "指定時間で再生を一時停止します";
-                default: return "到点后暂停当前播放";
             }
         }
         public static string Sleep15()
@@ -1612,16 +1225,6 @@ namespace SkeuoPlayer.Core.Theme
                 case AppLanguage.EnUs: return "Custom minutes";
                 case AppLanguage.JaJp: return "カスタム分数";
                 default: return "自定义分钟数";
-            }
-        }
-        public static string SleepCustomHint()
-        {
-            { var __p = LangPack.T(CurrentCode, "SleepCustomHint"); if (__p != null) return __p; }
-            switch (Current)
-            {
-                case AppLanguage.EnUs: return "1 – 600 minutes";
-                case AppLanguage.JaJp: return "1 – 600 分";
-                default: return "1 – 600 分钟";
             }
         }
         public static string SleepCustomBad()
@@ -2290,46 +1893,6 @@ namespace SkeuoPlayer.Core.Theme
                 default: return "打开设置";
             }
         }
-        public static string QueueTitle()
-        {
-            { var __p = LangPack.T(CurrentCode, "QueueTitle"); if (__p != null) return __p; }
-            switch (Current)
-            {
-                case AppLanguage.EnUs: return "Playing queue";
-                case AppLanguage.JaJp: return "再生キュー";
-                default: return "播放队列";
-            }
-        }
-        public static string PlayNext()
-        {
-            { var __p = LangPack.T(CurrentCode, "PlayNext"); if (__p != null) return __p; }
-            switch (Current)
-            {
-                case AppLanguage.EnUs: return "Play next";
-                case AppLanguage.JaJp: return "次に再生";
-                default: return "下一首播放";
-            }
-        }
-        public static string AddToQueue()
-        {
-            { var __p = LangPack.T(CurrentCode, "AddToQueue"); if (__p != null) return __p; }
-            switch (Current)
-            {
-                case AppLanguage.EnUs: return "Add to queue";
-                case AppLanguage.JaJp: return "キューに追加";
-                default: return "加入队列";
-            }
-        }
-        public static string RemoveFromQueue()
-        {
-            { var __p = LangPack.T(CurrentCode, "RemoveFromQueue"); if (__p != null) return __p; }
-            switch (Current)
-            {
-                case AppLanguage.EnUs: return "Remove from queue";
-                case AppLanguage.JaJp: return "キューから削除";
-                default: return "从队列移除";
-            }
-        }
         public static string MoveUp()
         {
             { var __p = LangPack.T(CurrentCode, "MoveUp"); if (__p != null) return __p; }
@@ -2368,16 +1931,6 @@ namespace SkeuoPlayer.Core.Theme
                 case AppLanguage.EnUs: return "No artists found";
                 case AppLanguage.JaJp: return "アーティストがいません";
                 default: return "暂无艺术家";
-            }
-        }
-        public static string EmptyQueue()
-        {
-            { var __p = LangPack.T(CurrentCode, "EmptyQueue"); if (__p != null) return __p; }
-            switch (Current)
-            {
-                case AppLanguage.EnUs: return "Queue is empty";
-                case AppLanguage.JaJp: return "キューは空です";
-                default: return "队列为空";
             }
         }
         public static string TrackDetails()
@@ -2528,16 +2081,6 @@ namespace SkeuoPlayer.Core.Theme
                 case AppLanguage.EnUs: return "Album";
                 case AppLanguage.JaJp: return "アルバム";
                 default: return "专辑";
-            }
-        }
-        public static string ModeStopAfter()
-        {
-            { var __p = LangPack.T(CurrentCode, "ModeStopAfter"); if (__p != null) return __p; }
-            switch (Current)
-            {
-                case AppLanguage.EnUs: return "Stop after";
-                case AppLanguage.JaJp: return "再生後停止";
-                default: return "播完停止";
             }
         }
         public static string StayInListRow()

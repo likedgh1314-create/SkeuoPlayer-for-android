@@ -23,7 +23,6 @@ public sealed class PlaylistDocument
     public bool HashMatched { get; set; }
     public bool CountMatched { get; set; }
     public List<PlaylistDocumentTrack> Tracks { get; } = new List<PlaylistDocumentTrack>();
-    public bool ContentChanged => !HashMatched || !CountMatched;
     public static string CleanField(string value)
     {
         if (string.IsNullOrWhiteSpace(value)) return string.Empty;
@@ -80,32 +79,6 @@ public sealed class PlaylistDocument
         byte[] bytes = Encoding.UTF8.GetBytes(canonicalBody ?? string.Empty);
         byte[] hash = SHA256.HashData(bytes);
         return Convert.ToHexString(hash).ToLowerInvariant();
-    }
-    public static string BuildDocument(string id, string name, IList<PlaylistDocumentTrack> tracks, DateTime exportedUtc, out string sha256)
-    {
-        var list = tracks ?? new List<PlaylistDocumentTrack>();
-        int count = 0;
-        if (tracks != null)
-        {
-            foreach (var track in tracks)
-            {
-                if (track != null) count++;
-            }
-        }
-        string body = BuildBody(list);
-        sha256 = ComputeSha256(body);
-        var sb = new StringBuilder();
-        sb.Append("---\n");
-        sb.Append("format: ").Append(FormatName).Append('\n');
-        if (!string.IsNullOrWhiteSpace(id))
-            sb.Append("id: ").Append(CleanHeaderValue(id)).Append('\n');
-        sb.Append("name: ").Append(CleanHeaderValue(name)).Append('\n');
-        sb.Append("exported: ").Append(exportedUtc.ToUniversalTime().ToString("yyyy-MM-ddTHH:mm:ssZ", CultureInfo.InvariantCulture)).Append('\n');
-        sb.Append("count: ").Append(count.ToString(CultureInfo.InvariantCulture)).Append('\n');
-        sb.Append("sha256: ").Append(sha256).Append('\n');
-        sb.Append("---\n\n");
-        sb.Append(body);
-        return sb.ToString();
     }
     public static PlaylistDocument Parse(string text, out string error)
     {

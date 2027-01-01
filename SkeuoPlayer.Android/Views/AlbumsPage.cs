@@ -19,6 +19,7 @@ public sealed class AlbumsPage : FrameLayout
         Year
     }
     public event Action<List<TrackInfo>, int>? TrackSelected;
+    public event Action<string>? TrackLongPressed;
     public event Action? BackRequested;
     private readonly LinearLayout _content;
     private readonly IconButton _backButton;
@@ -26,6 +27,7 @@ public sealed class AlbumsPage : FrameLayout
     private readonly TextView _sortTitle;
     private readonly TextView _sortCount;
     private readonly TextView _sortYear;
+    private readonly IconButton _sortDirButton;
     private readonly LinearLayout _sortsBar;
     private readonly ListView _list;
     private readonly TextView _emptyView;
@@ -36,6 +38,7 @@ public sealed class AlbumsPage : FrameLayout
     private ThemePalette? _palette;
     private AlbumGroup? _openGroup;
     private AlbumSort _sort = AlbumSort.Title;
+    private bool _descending;
     private bool _glassEnabled;
     private Bitmap? _glassBackdropBitmap;
     private ImageView? _glassBackdropImage;
@@ -101,6 +104,11 @@ public sealed class AlbumsPage : FrameLayout
         _sortYear.Click += (_, _) => SetSort(AlbumSort.Year);
         sorts.AddView(_sortYear, new LinearLayout.LayoutParams(
             ViewGroup.LayoutParams.WrapContent, Dp(30)));
+        _sortDirButton = new IconButton(context);
+        _sortDirButton.SetIcon(IconKind.SortAsc);
+        _sortDirButton.StrokePx = Dp(1.5f);
+        _sortDirButton.Click += (_, _) => ToggleDescending();
+        sorts.AddView(_sortDirButton, new LinearLayout.LayoutParams(Dp(32), Dp(32)) { LeftMargin = Dp(6) });
         _content.AddView(sorts);
         var holder = new FrameLayout(context);
         _list = new ListView(context) { Divider = null };
@@ -139,6 +147,7 @@ public sealed class AlbumsPage : FrameLayout
     {
         _tracks = tracks ?? new List<TrackInfo>();
         _palette = palette;
+        _descending = ListSortState.LoadDescending();
         _openGroup = null;
         _enrichGeneration++;
         BuildGroups();
@@ -190,6 +199,8 @@ public sealed class AlbumsPage : FrameLayout
         StyleChip(_sortTitle, _sort == AlbumSort.Title, accentCol, panel, textPri, textMut);
         StyleChip(_sortCount, _sort == AlbumSort.Count, accentCol, panel, textPri, textMut);
         StyleChip(_sortYear, _sort == AlbumSort.Year, accentCol, panel, textPri, textMut);
+        _sortDirButton.SetTint(accentCol);
+        _sortDirButton.SetIcon(_descending ? IconKind.SortDesc : IconKind.SortAsc);
         _list.SetBackgroundColor(Color.Transparent);
         _adapter?.NotifyDataSetChanged();
     }
@@ -235,6 +246,7 @@ public sealed class AlbumsPage : FrameLayout
                     ordered.Sort((a, b) => string.Compare(a.Name, b.Name, StringComparison.OrdinalIgnoreCase));
                     break;
             }
+            if (_descending) ordered.Reverse();
             foreach (var group in ordered)
                 _rows.Add(new Row { Group = group });
             _titleView.Text = I18n.AlbumsTitleWithCount(ordered.Count);
@@ -244,6 +256,7 @@ public sealed class AlbumsPage : FrameLayout
         {
             _sortsBar.Visibility = ViewStates.Gone;
             _openGroup.Tracks.Sort(CompareTracksByDiscAndTrack);
+            if (_descending) _openGroup.Tracks.Reverse();
             bool multiDisc = false;
             foreach (var t in _openGroup.Tracks)
             {
@@ -329,6 +342,12 @@ public sealed class AlbumsPage : FrameLayout
     {
         if (_sort == sort) return;
         _sort = sort;
+        Refresh();
+    }
+    private void ToggleDescending()
+    {
+        _descending = !_descending;
+        ListSortState.Store(_descending);
         Refresh();
     }
     private void OnRowClick(int position)
@@ -426,6 +445,7 @@ public sealed class AlbumsPage : FrameLayout
         public TextView Title = null!;
         public TextView Sub = null!;
         public TextView AccentBar = null!;
+        public EventHandler<View.LongClickEventArgs>? LongClickHandler;
         public int Position;
     }
     private sealed class AlbumAdapter : BaseAdapter
@@ -485,6 +505,16 @@ public sealed class AlbumsPage : FrameLayout
             holder.Position = position;
             view.Click -= RowClick;
             view.Click += RowClick;
+            view.LongClick -= holder.LongClickHandler;
+            holder.LongClickHandler = (_, e) =>
+            {
+                if (holder.Position < 0 || holder.Position >= _rows.Count) return;
+                var entry = _rows[holder.Position];
+                if (entry.Track == null) return;
+                e.Handled = true;
+                _owner.TrackLongPressed?.Invoke(entry.Track.FilePath);
+            };
+            view.LongClick += holder.LongClickHandler;
             SkeuoPlayer.Android.AppFont.ApplyTree(view);
             return view;
         }

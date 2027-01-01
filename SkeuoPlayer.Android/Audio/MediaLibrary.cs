@@ -202,11 +202,11 @@ internal static class MediaLibrary
         {
             cursor = resolver.Query(MediaStore.Audio.Media.ExternalContentUri!, projection, selection, args, null);
         }
-        catch { }
+        catch (Exception ex) { AppLog.Warn("Media", "query cursor failed: " + ex.Message); }
         if (cursor == null)
         {
             try { cursor = resolver.Query(MediaStore.Audio.Media.ExternalContentUri!, projection, null, null, null); }
-            catch { }
+            catch (Exception ex) { AppLog.Warn("Media", "query cursor fallback failed: " + ex.Message); }
         }
         return cursor;
     }
@@ -356,57 +356,6 @@ internal static class MediaLibrary
         list.Sort((a, b) => string.Compare(a.DisplayTitle, b.DisplayTitle, StringComparison.OrdinalIgnoreCase));
         return list;
     }
-    public static List<TrackInfo> ScanFolderByMediaStore(Context ctx, string folder)
-    {
-        var list = new List<TrackInfo>();
-        var resolver = ctx?.ContentResolver;
-        if (resolver == null || string.IsNullOrWhiteSpace(folder)) return list;
-        string norm = NormalizeFolderPath(folder);
-        if (string.IsNullOrEmpty(norm)) return list;
-        var projectionList = BuildProjectionList(out bool wantSpecCols);
-        string[] baseProjection = projectionList.ToArray();
-        string[] projection = projectionList.ToArray();
-        string pattern = EscapeLike(norm) + "/%";
-        ICursor? cursor = null;
-        try
-        {
-            cursor = QueryCursor(resolver, projection, "is_music=1 AND _data LIKE ? ESCAPE '\\'", new[] { pattern });
-            if (cursor == null && wantSpecCols)
-                cursor = QueryCursor(resolver, baseProjection, "is_music=1 AND _data LIKE ? ESCAPE '\\'", new[] { pattern });
-            if (cursor == null) return list;
-            var col = ResolveCols(cursor, wantSpecCols);
-            var candidates = new List<(TrackInfo Track, long Bucket)>();
-            var bucketCounts = new Dictionary<long, int>();
-            while (cursor.MoveToNext())
-            {
-                var t = ReadTrack(cursor, col);
-                if (t == null) continue;
-                long bucket = col.BucketId >= 0 ? cursor.GetLong(col.BucketId) : 0;
-                candidates.Add((t, bucket));
-                if (bucket > 0) bucketCounts[bucket] = bucketCounts.TryGetValue(bucket, out int n) ? n + 1 : 1;
-            }
-            long dominantBucket = 0;
-            int bestCount = 0;
-            foreach (var kv in bucketCounts)
-            {
-                if (kv.Value > bestCount) { bestCount = kv.Value; dominantBucket = kv.Key; }
-            }
-            foreach (var cand in candidates)
-            {
-                if (dominantBucket > 0 && cand.Bucket > 0 && cand.Bucket != dominantBucket) continue;
-                list.Add(cand.Track);
-            }
-        }
-        catch
-        {
-        }
-        finally
-        {
-            try { cursor?.Close(); } catch { }
-        }
-        list.Sort((a, b) => string.Compare(a.DisplayTitle, b.DisplayTitle, StringComparison.OrdinalIgnoreCase));
-        return list;
-    }
     internal static byte[]? ReadAlbumArt(ContentResolver resolver, long albumId)
     {
         try
@@ -510,7 +459,7 @@ internal static class MediaLibrary
                 byte[]? art = ReadAlbumArt(resolver, id);
                 lock (gate) cache[id] = art;
             }
-            catch { }
+            catch (Exception ex) { AppLog.Warn("Media", "album art read failed: " + ex.Message); }
             finally { sem.Release(); }
         })).ToArray();
         Task.WhenAll(tasks).GetAwaiter().GetResult();
@@ -695,7 +644,7 @@ internal static class MediaLibrary
                 }
                 if (disc > 0) t.DiscNumber = disc;
             }
-            catch { }
+            catch (Exception ex) { AppLog.Warn("Media", "metadata read (number) failed: " + ex.Message); }
             finally
             {
                 try { mmr?.Release(); } catch { }
@@ -767,7 +716,7 @@ internal static class MediaLibrary
             if (string.IsNullOrEmpty(TrackInfo.NormalizeField(t.Album)) && mmrAlbum.Length > 0) t.Album = mmrAlbum;
             if (string.IsNullOrEmpty(TrackInfo.NormalizeField(t.Title)) && mmrTitle.Length > 0) t.Title = mmrTitle;
         }
-        catch { }
+        catch (Exception ex) { AppLog.Warn("Media", "metadata read (meta) failed: " + ex.Message); }
         finally
         {
             try { mmr?.Release(); } catch { }

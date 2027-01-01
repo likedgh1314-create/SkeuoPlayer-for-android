@@ -59,14 +59,6 @@ public sealed class PlaybackKeepAliveService : Service
         {
         }
     }
-    public static void StopKeepAlive(Context? ctx)
-    {
-        _playing = false;
-        if (_instance != null) _instance._foreground = false;
-        if (ctx == null) return;
-        try { ctx.StopService(new Intent(ctx, typeof(PlaybackKeepAliveService))); }
-        catch { }
-    }
     public static void StopPlaybackService(Context? ctx)
     {
         _playing = false;

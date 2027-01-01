@@ -23,6 +23,7 @@ internal sealed class PlayerSwipeController : Java.Lang.Object, View.IOnTouchLis
     private const float EdgeWidthRatio = 0.04f;
     private const float EdgeHeightRatio = 0.035f;
     private const long MaxSwipeDurationMs = 1100L;
+    private const long TapMaxMs = 420L;
     private readonly Func<bool> _canInteract;
     private readonly Action<PlayerSwipeDirection> _onSwipe;
     private readonly float _density;
@@ -35,6 +36,7 @@ internal sealed class PlayerSwipeController : Java.Lang.Object, View.IOnTouchLis
     private float _downX;
     private float _downY;
     private long _downTime;
+    public Action<float, float>? TapSink { get; set; }
     public PlayerSwipeController(Context context, Func<bool> canInteract, Action<PlayerSwipeDirection> onSwipe)
     {
         _canInteract = canInteract;
@@ -90,25 +92,37 @@ internal sealed class PlayerSwipeController : Java.Lang.Object, View.IOnTouchLis
             case MotionEventActions.Up:
                 if (!_tracking) return false;
                 bool fire = false;
+                bool rejected = _rejected;
                 PlayerSwipeDirection direction = PlayerSwipeDirection.Left;
+                float upX = 0f;
+                float upY = 0f;
+                float dx = 0f;
+                float dy = 0f;
+                long elapsed = -1L;
                 if (!_rejected && e.PointerCount <= 1)
                 {
                     int upIndex = e.FindPointerIndex(_activePointerId);
                     if (upIndex >= 0)
                     {
-                        long elapsed = e.EventTime - _downTime;
+                        upX = e.GetX(upIndex);
+                        upY = e.GetY(upIndex);
+                        dx = upX - _downX;
+                        dy = upY - _downY;
+                        elapsed = e.EventTime - _downTime;
                         if (elapsed >= 0 && elapsed <= MaxSwipeDurationMs)
-                        {
-                            float dx = e.GetX(upIndex) - _downX;
-                            float dy = e.GetY(upIndex) - _downY;
                             fire = TryResolveSwipe(v, dx, dy, out direction);
-                        }
                     }
                 }
                 ResetState();
                 if (fire)
                 {
                     try { _onSwipe?.Invoke(direction); } catch { }
+                }
+                else if (!rejected && elapsed >= 0 && elapsed <= TapMaxMs &&
+                         Math.Abs(dx) <= _touchSlop * 2.5f && Math.Abs(dy) <= _touchSlop * 2.5f)
+                {
+                    var sink = TapSink;
+                    if (sink != null) { try { sink(upX, upY); } catch { } }
                 }
                 return true;
             case MotionEventActions.Cancel:

@@ -7,17 +7,11 @@ public class ThemeEngine
     public bool IsDark { get; private set; } = true;
     public bool AutoCoverAccent { get; set; } = false;
     public RgbaColor MonetAccent { get; private set; } = DefaultAccent;
-    public event EventHandler ThemeChanged;
     public ThemeEngine() { Rebuild(); }
     public void SetDark(bool isDark)
     {
         if (IsDark == isDark) return;
         IsDark = isDark;
-        Rebuild();
-    }
-    public void ToggleDark()
-    {
-        IsDark = !IsDark;
         Rebuild();
     }
     public void SetAccent(RgbaColor accent)
@@ -69,6 +63,5 @@ public class ThemeEngine
             p.ProgressTrack  = RgbaColor.FromRgb(205, 208, 214);
         }
         Palette = p;
-        ThemeChanged?.Invoke(this, EventArgs.Empty);
     }
 }

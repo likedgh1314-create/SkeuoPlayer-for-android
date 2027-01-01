@@ -16,7 +16,6 @@ internal static class AudioFormatUtils
     private const string ExtractorMpeg4 = "mpeg4extractor";
     private const string ExtractorMp3 = "mp3extractor";
     private const string ExtractorFlac = "flacextractor";
-    private const string ExtractorWav = "wavextractor";
     private const string ExtractorAmr = "amrextractor";
     private const string ExtractorMidi = "midiextractor";
     public const string CodecMp3 = "mp3";

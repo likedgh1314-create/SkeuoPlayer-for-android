@@ -18,12 +18,14 @@ public sealed class ArtistsPage : FrameLayout
         Count
     }
     public event Action<List<TrackInfo>, int>? TrackSelected;
+    public event Action<string>? TrackLongPressed;
     public event Action? BackRequested;
     private readonly LinearLayout _content;
     private readonly IconButton _backButton;
     private readonly TextView _titleView;
     private readonly TextView _sortTitle;
     private readonly TextView _sortCount;
+    private readonly IconButton _sortDirButton;
     private readonly LinearLayout _sortsBar;
     private readonly ListView _list;
     private readonly TextView _emptyView;
@@ -34,6 +36,7 @@ public sealed class ArtistsPage : FrameLayout
     private ThemePalette? _palette;
     private ArtistGroup? _openGroup;
     private ArtistSort _sort = ArtistSort.Title;
+    private bool _descending;
     private bool _glassEnabled;
     private Bitmap? _glassBackdropBitmap;
     private ImageView? _glassBackdropImage;
@@ -87,6 +90,11 @@ public sealed class ArtistsPage : FrameLayout
         _sortCount.Click += (_, _) => SetSort(ArtistSort.Count);
         sorts.AddView(_sortCount, new LinearLayout.LayoutParams(
             ViewGroup.LayoutParams.WrapContent, Dp(30)));
+        _sortDirButton = new IconButton(context);
+        _sortDirButton.SetIcon(IconKind.SortAsc);
+        _sortDirButton.StrokePx = Dp(1.5f);
+        _sortDirButton.Click += (_, _) => ToggleDescending();
+        sorts.AddView(_sortDirButton, new LinearLayout.LayoutParams(Dp(32), Dp(32)) { LeftMargin = Dp(6) });
         _content.AddView(sorts);
         var holder = new FrameLayout(context);
         _list = new ListView(context) { Divider = null };
@@ -125,6 +133,7 @@ public sealed class ArtistsPage : FrameLayout
     {
         _tracks = tracks ?? new List<TrackInfo>();
         _palette = palette;
+        _descending = ListSortState.LoadDescending();
         _openGroup = null;
         BuildGroups();
         _adapter ??= new ArtistAdapter(this, _rows);
@@ -174,6 +183,8 @@ public sealed class ArtistsPage : FrameLayout
         Color panel = Color.Argb(255, Math.Min(255, bg.R + 14), Math.Min(255, bg.G + 14), Math.Min(255, bg.B + 14));
         StyleChip(_sortTitle, _sort == ArtistSort.Title, accentCol, panel, textPri, textMut);
         StyleChip(_sortCount, _sort == ArtistSort.Count, accentCol, panel, textPri, textMut);
+        _sortDirButton.SetTint(accentCol);
+        _sortDirButton.SetIcon(_descending ? IconKind.SortDesc : IconKind.SortAsc);
         _list.SetBackgroundColor(Color.Transparent);
         _adapter?.NotifyDataSetChanged();
     }
@@ -210,6 +221,7 @@ public sealed class ArtistsPage : FrameLayout
                     ordered.Sort((a, b) => string.Compare(a.Name, b.Name, StringComparison.OrdinalIgnoreCase));
                     break;
             }
+            if (_descending) ordered.Reverse();
             foreach (var group in ordered)
                 _rows.Add(new Row { Group = group });
             _titleView.Text = I18n.ArtistsTitle();
@@ -219,6 +231,7 @@ public sealed class ArtistsPage : FrameLayout
         {
             _sortsBar.Visibility = ViewStates.Gone;
             _openGroup.Tracks.Sort((a, b) => string.Compare(a?.DisplayTitle, b?.DisplayTitle, StringComparison.OrdinalIgnoreCase));
+            if (_descending) _openGroup.Tracks.Reverse();
             foreach (var track in _openGroup.Tracks)
             {
                 if (track != null) _rows.Add(new Row { Group = _openGroup, Track = track });
@@ -262,6 +275,12 @@ public sealed class ArtistsPage : FrameLayout
     {
         if (_sort == sort) return;
         _sort = sort;
+        Refresh();
+    }
+    private void ToggleDescending()
+    {
+        _descending = !_descending;
+        ListSortState.Store(_descending);
         Refresh();
     }
     private void OnRowClick(int position)
@@ -327,6 +346,7 @@ public sealed class ArtistsPage : FrameLayout
         public TextView Title = null!;
         public TextView Sub = null!;
         public TextView AccentBar = null!;
+        public EventHandler<View.LongClickEventArgs>? LongClickHandler;
         public int Position;
     }
     private sealed class ArtistAdapter : BaseAdapter
@@ -386,6 +406,16 @@ public sealed class ArtistsPage : FrameLayout
             holder.Position = position;
             view.Click -= RowClick;
             view.Click += RowClick;
+            view.LongClick -= holder.LongClickHandler;
+            holder.LongClickHandler = (_, e) =>
+            {
+                if (holder.Position < 0 || holder.Position >= _rows.Count) return;
+                var entry = _rows[holder.Position];
+                if (entry.Track == null) return;
+                e.Handled = true;
+                _owner.TrackLongPressed?.Invoke(entry.Track.FilePath);
+            };
+            view.LongClick += holder.LongClickHandler;
             SkeuoPlayer.Android.AppFont.ApplyTree(view);
             return view;
         }

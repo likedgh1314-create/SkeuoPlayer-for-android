@@ -7,8 +7,6 @@ using Android.Content;
 using Android.Media;
 using Java.Nio;
 using SkeuoPlayer.Core.Abstractions;
-using SkeuoPlayer.Core.AudioEffect;
-using SkeuoPlayer.Core.Logic;
 using Uri = Android.Net.Uri;
 namespace SkeuoPlayer.Android.Audio;
 internal sealed class CodecAudioPipelinePlayer : IAudioPlayer
@@ -58,8 +56,6 @@ internal sealed class CodecAudioPipelinePlayer : IAudioPlayer
     private readonly object _sync = new();
     private Session? _session;
     private string? _path;
-    private AudioNormalizer? _normalizer;
-    private AudioEffectPipeline? _pipeline;
     private FormatAppliedCallback? _formatCallback;
     private bool _desiredPlay;
     private bool _seeking;
@@ -159,7 +155,6 @@ internal sealed class CodecAudioPipelinePlayer : IAudioPlayer
     {
         get { lock (_sync) { return _session?.AudioSessionId ?? 0; } }
     }
-    public float ActiveGain => 1f;
     public bool HasWrittenAudio
     {
         get
@@ -188,7 +183,7 @@ internal sealed class CodecAudioPipelinePlayer : IAudioPlayer
     public void SetNextTrack(string nextPath)
     {
     }
-    public void StartStream(string path, AudioNormalizer normalizer, FormatAppliedCallback onFormat, AudioEffectPipeline pipeline, bool autoPlay = true)
+    public void StartStream(string path, FormatAppliedCallback onFormat, bool autoPlay = true)
     {
         if (string.IsNullOrWhiteSpace(path)) throw new ArgumentException("Empty audio path", nameof(path));
         Session? old;
@@ -200,8 +195,6 @@ internal sealed class CodecAudioPipelinePlayer : IAudioPlayer
             _session = null;
             gen = ++_generation;
             _path = path;
-            _normalizer = normalizer;
-            _pipeline = pipeline;
             _formatCallback = onFormat;
             _desiredPlay = autoPlay;
             _seeking = false;
@@ -630,7 +623,7 @@ internal sealed class CodecAudioPipelinePlayer : IAudioPlayer
                 var cb = s.FormatCallback;
                 if (cb != null)
                 {
-                    try { cb(s.SrcRate, s.SrcBits, s.SrcKbps, s.SampleRate, s.Channels, 1f); } catch { }
+                    try { cb(s.SrcRate, s.SrcBits, s.SrcKbps, s.SampleRate, s.Channels); } catch { }
                 }
             }
             s.TrackReady.Set();

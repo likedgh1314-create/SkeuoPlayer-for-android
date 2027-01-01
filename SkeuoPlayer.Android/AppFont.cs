@@ -23,9 +23,7 @@ internal static class AppFont
     private static readonly HierarchyListener _listener = new();
     private static Typeface? _normal;
     private static Typeface? _bold;
-    private static string _path = string.Empty;
     public static bool HasCustom => _normal != null;
-    public static string LoadedPath => _path;
     public static bool Load(string? path)
     {
         Reset();
@@ -37,7 +35,6 @@ internal static class AppFont
             if (tf == null) return false;
             _normal = tf;
             _bold = Typeface.Create(tf, TypefaceStyle.Bold) ?? tf;
-            _path = path!;
             return true;
         }
         catch
@@ -52,7 +49,6 @@ internal static class AppFont
         var bold = _bold;
         _normal = null;
         _bold = null;
-        _path = string.Empty;
         try { normal?.Dispose(); } catch { }
         try { if (!ReferenceEquals(bold, normal)) bold?.Dispose(); } catch { }
     }

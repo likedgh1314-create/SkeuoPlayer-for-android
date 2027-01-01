@@ -13,7 +13,6 @@ public static class ColorUtil
             ClampByte(a.G + (b.G - a.G) * t),
             ClampByte(a.B + (b.B - a.B) * t));
     }
-    public static RgbaColor Lighten(RgbaColor c, float t) => Blend(c, RgbaColor.White, t);
     public static RgbaColor Darken(RgbaColor c, float t) => Blend(c, RgbaColor.Black, t);
     public static void RgbToHsv(RgbaColor c, out float h, out float s, out float v)
     {

@@ -3,16 +3,13 @@ using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
 using SkeuoPlayer.Core.Abstractions;
-using SkeuoPlayer.Core.AudioEffect;
 using SkeuoPlayer.Core.Model;
 using SkeuoPlayer.Core.Theme;
 namespace SkeuoPlayer.Core.Logic;
 public class PlaybackController : IDisposable
 {
     private List<TrackInfo> _playlist;
-    private readonly AudioNormalizer _normalizer;
-    private readonly MutualAudioEffectCoordinator _effectCoordinator;
-    private readonly AudioEffectPipeline _effectPipeline;
+    private readonly object _listLock = new();
     private readonly IAudioPlayer _player;
     private readonly IPlatformTimer _timer;
     private readonly Random _rng = new Random();
@@ -43,12 +40,23 @@ public class PlaybackController : IDisposable
         }
     }
     public int CurrentIndex => _index;
-    public IReadOnlyList<TrackInfo> Playlist => _playlist;
-    public TrackInfo CurrentTrack => _index >= 0 && _index < _playlist.Count ? _playlist[_index] : null;
+    public IReadOnlyList<TrackInfo> Playlist
+    {
+        get { lock (_listLock) return new List<TrackInfo>(_playlist); }
+    }
+    public TrackInfo CurrentTrack
+    {
+        get
+        {
+            lock (_listLock)
+            {
+                return _index >= 0 && _index < _playlist.Count ? _playlist[_index] : null;
+            }
+        }
+    }
     public bool IsPlaying => _player.IsPlaying;
     public bool IsPaused => _player.IsPaused;
     public long TotalDurationMs => _player.TotalDurationMs;
-    public MutualAudioEffectCoordinator EffectCoordinator => _effectCoordinator;
     public float Volume
     {
         get => _player.Volume;
@@ -61,15 +69,10 @@ public class PlaybackController : IDisposable
     public event Action<string> PlaybackError;
     public PlaybackController(
         List<TrackInfo> playlist,
-        AudioNormalizer normalizer,
-        MutualAudioEffectCoordinator effectCoordinator,
         IAudioPlayer player,
         IPlatformTimer timer)
     {
         _playlist = playlist;
-        _normalizer = normalizer;
-        _effectCoordinator = effectCoordinator ?? new MutualAudioEffectCoordinator();
-        _effectPipeline = new AudioEffectPipeline(_effectCoordinator);
         _player = player ?? throw new ArgumentNullException(nameof(player));
         _timer = timer ?? throw new ArgumentNullException(nameof(timer));
         _syncCtx = SynchronizationContext.Current;
@@ -91,10 +94,10 @@ public class PlaybackController : IDisposable
                 if (gen != _loadGeneration) return;
                 if (_player.IsPlaying) return;
                 _timer.Stop();
-                PlayStateChanged?.Invoke(false);
+                InvokeSafe(PlayStateChanged, false);
                 string text = I18n.PlayFailed(msg);
-                StatusMessage?.Invoke(text);
-                PlaybackError?.Invoke(text);
+                InvokeSafeStr(StatusMessage, text);
+                InvokeSafeStr(PlaybackError, text);
                 ScheduleSkipFailedTrack();
             });
         };
@@ -145,6 +148,46 @@ public class PlaybackController : IDisposable
         }
         if (_shufflePos < 0 && _shuffleOrder.Count > 0) _shufflePos = 0;
     }
+    private bool TryShuffleStep(int direction, out int target)
+    {
+        target = -1;
+        if (_playlist == null || _playlist.Count == 0) return false;
+        if (_shuffleOrder.Count != _playlist.Count) RebuildShuffleOrder();
+        int n = _shuffleOrder.Count;
+        if (n == 0) return false;
+        int pos = _shufflePos < 0
+            ? (direction > 0 ? 0 : n - 1)
+            : (_shufflePos + direction + n) % n;
+        _shufflePos = pos;
+        int index = _shuffleOrder[pos];
+        if (index >= 0 && index < _playlist.Count)
+        {
+            target = index;
+            return true;
+        }
+        RebuildShuffleOrder();
+        n = _shuffleOrder.Count;
+        if (n == 0) return false;
+        pos = Math.Max(0, Math.Min(_shufflePos, n - 1));
+        _shufflePos = pos;
+        index = _shuffleOrder[pos];
+        if (index < 0 || index >= _playlist.Count) return false;
+        target = index;
+        return true;
+    }
+    public void RefreshShuffleTracking()
+    {
+        if (_playlist == null || _playlist.Count == 0)
+        {
+            _shuffleOrder.Clear();
+            _shufflePos = -1;
+            UpdateGaplessHint();
+            return;
+        }
+        if (_index >= _playlist.Count) _index = -1;
+        RebuildShuffleOrder();
+        UpdateGaplessHint();
+    }
     private void OnGaplessAdvanced(string path)
     {
         if (string.IsNullOrWhiteSpace(path) || _playlist == null) return;
@@ -175,20 +218,17 @@ public class PlaybackController : IDisposable
         _index = idx;
         _completedHandled = false;
         var track = _playlist[idx];
-        _effectCoordinator.SetCurrentTrackExtension(track.FilePath);
         track.SampleRate = _player.ActiveSampleRate;
         track.Channels = _player.ActiveChannels;
-        track.AppliedGain = _player.ActiveGain;
-        TrackChanged?.Invoke(track);
-        PlayStateChanged?.Invoke(_player.IsPlaying);
-        ProgressChanged?.Invoke(0, _player.TotalDurationMs);
-        StatusMessage?.Invoke(I18n.PlayingStatus(
+        InvokeSafe(TrackChanged, track);
+        InvokeSafe(PlayStateChanged, _player.IsPlaying);
+        InvokeSafe(ProgressChanged, 0L, _player.TotalDurationMs);
+        InvokeSafeStr(StatusMessage, I18n.PlayingStatus(
             track.DisplayTitle,
             track.Extension.TrimStart('.').ToUpperInvariant(),
             _player.ActiveSampleRate,
             track.SourceBitsPerSample > 0 ? track.SourceBitsPerSample : 16,
             _player.ActiveChannels,
-            _player.ActiveGain,
             track.IsHiRes));
         if (_player.IsPlaying) _timer.Start();
         UpdateGaplessHint();
@@ -216,15 +256,21 @@ public class PlaybackController : IDisposable
     public void SetQueue(List<TrackInfo> queue, int startIndex)
     {
         if (queue == null || queue.Count == 0) return;
-        _playlist = new List<TrackInfo>(queue);
-        _index = Math.Max(0, Math.Min(startIndex, _playlist.Count - 1));
+        lock (_listLock)
+        {
+            _playlist = new List<TrackInfo>(queue);
+            _index = Math.Max(0, Math.Min(startIndex, _playlist.Count - 1));
+        }
         RebuildShuffleOrder();
         UpdateGaplessHint();
     }
     public void ResetPlaylist(List<TrackInfo> playlist)
     {
-        _playlist = playlist ?? new List<TrackInfo>();
-        if (_index >= _playlist.Count) _index = -1;
+        lock (_listLock)
+        {
+            _playlist = playlist ?? new List<TrackInfo>();
+            if (_index >= _playlist.Count) _index = -1;
+        }
         RebuildShuffleOrder();
         UpdateGaplessHint();
     }
@@ -234,7 +280,12 @@ public class PlaybackController : IDisposable
     }
     public async void PlayAt(int index, bool autoPlay = true)
     {
-        if (index < 0 || index >= _playlist.Count) return;
+        TrackInfo track;
+        lock (_listLock)
+        {
+            if (index < 0 || index >= _playlist.Count) return;
+            track = _playlist[index];
+        }
         var cts = new CancellationTokenSource();
         var prev = _loadCts;
         _loadCts = cts;
@@ -264,9 +315,7 @@ public class PlaybackController : IDisposable
             if (_shuffleOrder[i] == index) { _shufflePos = i; break; }
         }
         if (_shufflePos < 0 && _shuffleOrder.Count > 0) _shufflePos = 0;
-        var track = _playlist[index];
         UpdateGaplessHint();
-        _effectCoordinator.SetCurrentTrackExtension(track.FilePath);
         InvokeSafe(TrackChanged, track);
         InvokeSafe(PlayStateChanged, false);
         InvokeSafe(ProgressChanged, 0L, 0L);
@@ -285,7 +334,7 @@ public class PlaybackController : IDisposable
                 await Task.Run(() =>
                 {
                     ct.ThrowIfCancellationRequested();
-                    _player.StartStream(track.FilePath, _normalizer, (srcRate, srcBits, srcBr, outRate, outCh, gain) =>
+                    _player.StartStream(track.FilePath, (srcRate, srcBits, srcBr, outRate, outCh) =>
                     {
                         if (srcRate > 0 && track.SourceSampleRate <= 0) track.SourceSampleRate = srcRate;
                         if (srcBits > 0 && track.SourceBitsPerSample <= 0) track.SourceBitsPerSample = srcBits;
@@ -294,8 +343,7 @@ public class PlaybackController : IDisposable
                         track.SampleRate = outRate > 0 ? outRate : srcRate;
                         track.Channels = outCh;
                         track.BitsPerSample = srcBits > 0 ? srcBits : 16;
-                        track.AppliedGain = gain;
-                    }, _effectPipeline, autoPlay);
+                    }, autoPlay);
                 }, ct);
             }
             finally
@@ -306,7 +354,6 @@ public class PlaybackController : IDisposable
             _failedSkipCount = 0;
             track.SampleRate = _player.ActiveSampleRate;
             track.Channels = _player.ActiveChannels;
-            track.AppliedGain = _player.ActiveGain;
             InvokeSafe(TrackChanged, track);
             InvokeSafe(PlayStateChanged, autoPlay);
             if (autoPlay)
@@ -318,7 +365,6 @@ public class PlaybackController : IDisposable
                     _player.ActiveSampleRate,
                     track.SourceBitsPerSample > 0 ? track.SourceBitsPerSample : 16,
                     _player.ActiveChannels,
-                    _player.ActiveGain,
                     track.IsHiRes));
                 _timer.Start();
             }
@@ -404,7 +450,7 @@ public class PlaybackController : IDisposable
         {
             _player.Pause();
             _timer.Stop();
-            PlayStateChanged?.Invoke(false);
+            InvokeSafe(PlayStateChanged, false);
             return;
         }
         if (!_player.IsLoaded)
@@ -416,13 +462,13 @@ public class PlaybackController : IDisposable
         {
             _player.PlayOrResume();
             _timer.Start();
-            PlayStateChanged?.Invoke(true);
+            InvokeSafe(PlayStateChanged, true);
         }
         catch (Exception ex)
         {
             string text = I18n.PlayFailed(ex.Message);
-            StatusMessage?.Invoke(text);
-            PlaybackError?.Invoke(text);
+            InvokeSafeStr(StatusMessage, text);
+            InvokeSafeStr(PlaybackError, text);
             PlayAt(_index);
         }
     }
@@ -432,8 +478,8 @@ public class PlaybackController : IDisposable
         _loadGeneration++;
         _timer.Stop();
         _player.Stop();
-        PlayStateChanged?.Invoke(false);
-        ProgressChanged?.Invoke(0, 0);
+        InvokeSafe(PlayStateChanged, false);
+        InvokeSafe(ProgressChanged, 0L, 0L);
     }
     public void Next(bool autoAdvance = false)
     {
@@ -445,10 +491,8 @@ public class PlaybackController : IDisposable
         }
         if (Mode == PlayMode.Shuffle && _playlist.Count > 1)
         {
-            if (_shuffleOrder.Count == 0) RebuildShuffleOrder();
-            _shufflePos = (_shufflePos + 1) % _shuffleOrder.Count;
-            int next = _shuffleOrder[_shufflePos];
-            PlayAt(next);
+            if (TryShuffleStep(1, out int next)) PlayAt(next);
+            else PlayAt(0);
             return;
         }
         if (Mode == PlayMode.StopAfter && autoAdvance && _index == _playlist.Count - 1)
@@ -469,10 +513,8 @@ public class PlaybackController : IDisposable
         }
         if (Mode == PlayMode.Shuffle && _playlist.Count > 1)
         {
-            if (_shuffleOrder.Count == 0) RebuildShuffleOrder();
-            _shufflePos = (_shufflePos - 1 + _shuffleOrder.Count) % _shuffleOrder.Count;
-            int prev = _shuffleOrder[_shufflePos];
-            PlayAt(prev);
+            if (TryShuffleStep(-1, out int prev)) PlayAt(prev);
+            else PlayAt(0);
             return;
         }
         int target = _index < 0 ? 0 : (_index - 1 + _playlist.Count) % _playlist.Count;
@@ -488,13 +530,13 @@ public class PlaybackController : IDisposable
         catch (Exception ex)
         {
             _timer.Stop();
-            PlayStateChanged?.Invoke(false);
+            InvokeSafe(PlayStateChanged, false);
             string text = I18n.SeekFailed(ex.Message);
-            StatusMessage?.Invoke(text);
-            PlaybackError?.Invoke(text);
+            InvokeSafeStr(StatusMessage, text);
+            InvokeSafeStr(PlaybackError, text);
             return false;
         }
-        ProgressChanged?.Invoke(_player.GetPositionMs(), _player.TotalDurationMs);
+        InvokeSafe(ProgressChanged, _player.GetPositionMs(), _player.TotalDurationMs);
         return true;
     }
     public PlayMode CycleMode()
@@ -510,7 +552,7 @@ public class PlaybackController : IDisposable
         if (!_player.IsLoaded) return;
         long pos = _player.GetPositionMs();
         long total = _player.TotalDurationMs;
-        ProgressChanged?.Invoke(pos, total);
+        InvokeSafe(ProgressChanged, pos, total);
         if (!_completedHandled
             && !_player.IsPaused
             && !_player.IsPlaying

@@ -20,6 +20,7 @@ public sealed class PlaylistsPage : FrameLayout
         Created
     }
     public event Action<List<TrackInfo>, int>? TrackSelected;
+    public event Action<string, bool>? TrackLongPressed;
     public event Action? BackRequested;
     public event Action? CreateRequested;
     public event Action<CustomPlaylist, string>? RemoveTrackRequested;
@@ -38,6 +39,7 @@ public sealed class PlaylistsPage : FrameLayout
     private readonly TextView _clearGuessButton;
     private readonly TextView _sortTitle;
     private readonly TextView _sortCreated;
+    private readonly IconButton _sortDirButton;
     private readonly ListView _list;
     private readonly TextView _emptyView;
     private readonly List<Row> _rows = new List<Row>();
@@ -48,6 +50,7 @@ public sealed class PlaylistsPage : FrameLayout
     private ThemePalette? _palette;
     private string? _openPlaylistId;
     private PlaylistSort _sort = PlaylistSort.Title;
+    private bool _descending;
     private bool _glassEnabled;
     private Bitmap? _glassBackdropBitmap;
     private ImageView? _glassBackdropImage;
@@ -159,6 +162,11 @@ public sealed class PlaylistsPage : FrameLayout
         _sortCreated.Click += (_, _) => SetSort(PlaylistSort.Created);
         sorts.AddView(_sortCreated, new LinearLayout.LayoutParams(
             ViewGroup.LayoutParams.WrapContent, Dp(30)));
+        _sortDirButton = new IconButton(context);
+        _sortDirButton.SetIcon(IconKind.SortAsc);
+        _sortDirButton.StrokePx = Dp(1.5f);
+        _sortDirButton.Click += (_, _) => ToggleDescending();
+        sorts.AddView(_sortDirButton, new LinearLayout.LayoutParams(Dp(32), Dp(32)) { LeftMargin = Dp(6) });
         _content.AddView(sorts);
         var holder = new FrameLayout(context);
         _list = new ListView(context) { Divider = null };
@@ -199,6 +207,7 @@ public sealed class PlaylistsPage : FrameLayout
         _playlists = playlists ?? new List<CustomPlaylist>();
         _guessTracks = guessTracks ?? new List<TrackInfo>();
         _palette = palette;
+        _descending = ListSortState.LoadDescending();
         if (_openPlaylistId != null && FindPlaylist(_openPlaylistId) == null)
             _openPlaylistId = null;
         _adapter ??= new TrackAdapter(this, _rows);
@@ -254,6 +263,8 @@ public sealed class PlaylistsPage : FrameLayout
         Color panel = Color.Argb(255, Math.Min(255, bg.R + 14), Math.Min(255, bg.G + 14), Math.Min(255, bg.B + 14));
         StyleChip(_sortTitle, _sort == PlaylistSort.Title, accentCol, panel, textPri, textMut);
         StyleChip(_sortCreated, _sort == PlaylistSort.Created, accentCol, panel, textPri, textMut);
+        _sortDirButton.SetTint(accentCol);
+        _sortDirButton.SetIcon(_descending ? IconKind.SortDesc : IconKind.SortAsc);
         _list.SetBackgroundColor(Color.Transparent);
         _adapter?.NotifyDataSetChanged();
     }
@@ -291,6 +302,7 @@ public sealed class PlaylistsPage : FrameLayout
                     ordered.Sort((a, b) => string.Compare(a.Name, b.Name, StringComparison.OrdinalIgnoreCase));
                     break;
             }
+            if (_descending) ordered.Reverse();
             foreach (var pl in ordered)
                 _rows.Add(new Row { Playlist = pl });
             _titleView.Text = I18n.PlaylistsTitleWithCount(ordered.Count + 1);
@@ -311,7 +323,9 @@ public sealed class PlaylistsPage : FrameLayout
                 return;
             }
             bool isGuess = IsGuessPlaylist(open);
-            foreach (var track in Resolve(open))
+            var openTracks = Resolve(open);
+            if (_descending) openTracks.Reverse();
+            foreach (var track in openTracks)
                 _rows.Add(new Row { Playlist = open, Track = track });
             _titleView.Text = string.IsNullOrWhiteSpace(open.Name) ? I18n.PlaylistsTitle() : open.Name;
             _emptyView.Text = isGuess ? I18n.EmptyGuessTracks() : I18n.EmptyPlaylistTracks();
@@ -336,6 +350,12 @@ public sealed class PlaylistsPage : FrameLayout
     {
         if (_sort == sort) return;
         _sort = sort;
+        Refresh();
+    }
+    private void ToggleDescending()
+    {
+        _descending = !_descending;
+        ListSortState.Store(_descending);
         Refresh();
     }
     private CustomPlaylist? FindPlaylist(string? id)
@@ -389,6 +409,7 @@ public sealed class PlaylistsPage : FrameLayout
         if (row.Track != null)
         {
             var queue = Resolve(row.Playlist);
+            if (_descending) queue.Reverse();
             int idx = -1;
             for (int i = 0; i < queue.Count; i++)
             {
@@ -407,7 +428,13 @@ public sealed class PlaylistsPage : FrameLayout
     }
     private void OnLongPress(Row row)
     {
-        if (row.Playlist != null && row.Track == null && !IsGuessPlaylist(row.Playlist))
+        if (row == null) return;
+        if (row.Track != null)
+        {
+            TrackLongPressed?.Invoke(row.Track.FilePath, !IsGuessPlaylist(row.Playlist));
+            return;
+        }
+        if (row.Playlist != null && !IsGuessPlaylist(row.Playlist))
             PlaylistLongPressed?.Invoke(row.Playlist);
     }
     private TextView BuildChip(Context context, string text)

@@ -3,7 +3,6 @@ using System.Collections.Generic;
 using System.Threading;
 using Android.Content;
 using SkeuoPlayer.Android.Audio;
-using SkeuoPlayer.Core.AudioEffect;
 using SkeuoPlayer.Core.Logic;
 using SkeuoPlayer.Core.Model;
 namespace SkeuoPlayer.Android;
@@ -13,7 +12,6 @@ internal static class PlaybackHost
     private static AndroidAudioPlayer? _player;
     private static bool _resumeOnFocus;
     public static readonly List<TrackInfo> Tracks = new List<TrackInfo>();
-    public static bool Ready => _controller != null;
     public static PlaybackController? Controller => _controller;
     public static AndroidAudioPlayer? Player => _player;
     public static PlaybackController Ensure(Context context, PlayMode mode)
@@ -38,8 +36,6 @@ internal static class PlaybackHost
         _player = new AndroidAudioPlayer(appCtx);
         var controller = new PlaybackController(
             Tracks,
-            new AudioNormalizer(),
-            new MutualAudioEffectCoordinator(),
             _player,
             new CoreTimer())
         {
@@ -71,8 +67,7 @@ internal static class PlaybackHost
         player.FocusLostPermanent += () => RunOnMain(() =>
         {
             _resumeOnFocus = false;
-            try { controller.Stop(); } catch { }
-            try { PlaybackKeepAliveService.StopPlaybackService(global::Android.App.Application.Context); } catch { }
+            try { if (controller.IsPlaying) controller.TogglePlayPause(); } catch { }
         });
         player.FocusLostTransient += () => RunOnMain(() =>
         {
@@ -267,6 +262,30 @@ internal static class PlaybackHost
             try { PlaybackMediaSession.UpdateState(playing, positionMs); } catch { }
         });
     }
+    public static bool RequestSeek(long targetMs)
+    {
+        var c = _controller;
+        if (c == null) return false;
+        long target = Math.Max(0, targetMs);
+        NotifySeekRequested(target);
+        bool applied = false;
+        try { applied = c.SeekTo(target); } catch { }
+        NotifySeekCommitted(c.IsPlaying, applied ? target : c.GetCurrentPositionMs());
+        return applied;
+    }
+    private static AppSettings? _settingsCache;
+    internal static AppSettings ResolveSettings()
+    {
+        var live = MainActivity.Current?.Settings;
+        if (live != null) return live;
+        var cached = _settingsCache;
+        if (cached == null)
+        {
+            cached = AppSettings.Load();
+            _settingsCache = cached;
+        }
+        return cached;
+    }
     public static void PersistState()
     {
         if (global::Android.OS.Looper.MyLooper() != global::Android.OS.Looper.MainLooper)
@@ -286,7 +305,7 @@ internal static class PlaybackHost
                 track = Tracks[idx];
             }
             if (track == null || string.IsNullOrWhiteSpace(track.FilePath)) return;
-            var s = MainActivity.Current?.Settings ?? AppSettings.Load();
+            var s = ResolveSettings();
             s.LastTrackPath = track.FilePath;
             s.LastPositionMs = Math.Max(0, c.GetCurrentPositionMs());
             s.LastWasPlaying = c.IsPlaying;
@@ -350,11 +369,6 @@ internal static class PlaybackHost
         PersistState();
         SleepStateChanged?.Invoke();
     }
-    public static void Shutdown(Context? ctx)
-    {
-        ShutdownPlaybackOnly();
-        try { PlaybackKeepAliveService.StopKeepAlive(ctx); } catch { }
-    }
     internal static void ShutdownPlaybackOnly()
     {
         System.Threading.Interlocked.Increment(ref _nowPlayingGen);
@@ -366,6 +380,7 @@ internal static class PlaybackHost
         _currentTrack = null;
         _lastPlayState = -1;
         _lastPlayStateAtMs = 0;
+        _settingsCache = null;
         Interlocked.Increment(ref _sessionEpoch);
         Interlocked.Exchange(ref _lastSessionSyncMs, 0);
         _lastStateSaveMs = 0;

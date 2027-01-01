@@ -48,6 +48,7 @@ public sealed class LibraryPage : FrameLayout
     private readonly TextView _sortArtist;
     private readonly TextView _sortAlbum;
     private readonly TextView _sortLabel;
+    private readonly IconButton _sortDirButton;
     private readonly EditText _searchBox;
     private readonly TextView _searchClear;
     private readonly LinearLayout _historyBar;
@@ -67,6 +68,7 @@ public sealed class LibraryPage : FrameLayout
     private ThemePalette? _palette;
     private Category _category = Category.All;
     private SortOrder _sort = SortOrder.Title;
+    private bool _descending;
     private string? _currentPath;
     private string? _currentTitle;
     private bool _glassEnabled;
@@ -77,7 +79,7 @@ public sealed class LibraryPage : FrameLayout
     public event Action? BackRequested;
     public event Action<string>? FavoriteToggled;
     public event Action<string>? AddToPlaylistRequested;
-    public event Action<string>? DetailRequested;
+    public event Action<string>? TrackLongPressed;
     public event Action? RecentClearRequested;
     public event Action? PlayPauseRequested;
     public LibraryPage(Context context) : base(context)
@@ -205,6 +207,13 @@ public sealed class LibraryPage : FrameLayout
         _sortAlbum = BuildChip(context, I18n.SortAlbum());
         _sortAlbum.Click += (_, _) => SetSort(SortOrder.Album);
         sorts.AddView(_sortAlbum, new LinearLayout.LayoutParams(global::Android.Views.ViewGroup.LayoutParams.WrapContent, Dp(30)));
+        _sortDirButton = new IconButton(context);
+        _sortDirButton.SetIcon(IconKind.SortAsc);
+        _sortDirButton.StrokePx = Dp(1.5f);
+        _sortDirButton.Click += (_, _) => SetDescending(!_descending);
+        var sortDirParams = new LinearLayout.LayoutParams(Dp(32), Dp(32));
+        sortDirParams.LeftMargin = Dp(6);
+        sorts.AddView(_sortDirButton, sortDirParams);
         var sortsScroll = new HorizontalScrollView(context) { HorizontalScrollBarEnabled = false };
         sortsScroll.AddView(sorts);
         content.AddView(sortsScroll);
@@ -293,6 +302,7 @@ public sealed class LibraryPage : FrameLayout
         _sortYear.Text = I18n.SortYear();
         _sortArtist.Text = I18n.SortArtist();
         _sortAlbum.Text = I18n.SortAlbum();
+        RefreshSortDirIcon();
         _searchBox.Hint = I18n.SearchHint();
         Refresh();
     }
@@ -301,6 +311,9 @@ public sealed class LibraryPage : FrameLayout
         _tracks = tracks ?? new List<TrackInfo>();
         _settings = settings;
         _palette = palette;
+        bool remember = settings?.RememberSortOrder == true;
+        _descending = remember && settings!.LibrarySortDescending;
+        if (!remember && settings != null) settings.LibrarySortDescending = false;
         _adapter ??= new TrackAdapter(this, _rows);
         if (!ReferenceEquals(_list.Adapter, _adapter)) _list.Adapter = _adapter;
         ApplyPalette(palette);
@@ -363,6 +376,8 @@ public sealed class LibraryPage : FrameLayout
         StyleChip(_sortYear, _sort == SortOrder.Year, accentCol, panel, textPri, textMut);
         StyleChip(_sortArtist, _sort == SortOrder.Artist, accentCol, panel, textPri, textMut);
         StyleChip(_sortAlbum, _sort == SortOrder.Album, accentCol, panel, textPri, textMut);
+        _sortDirButton.SetTint(accentCol);
+        _sortDirButton.SetIcon(_descending ? IconKind.SortDesc : IconKind.SortAsc);
         _emptyView.SetTextColor(textMut);
         var searchBg = new GradientDrawable();
         searchBg.SetCornerRadius(Dp(14));
@@ -421,6 +436,7 @@ public sealed class LibraryPage : FrameLayout
                     if (_keyword.Length > 0 && !MatchKeyword(track, _keyword)) continue;
                     _rows.Add(new Row { Track = track });
                 }
+                if (_descending) _rows.Reverse();
             }
         }
         else
@@ -520,7 +536,10 @@ public sealed class LibraryPage : FrameLayout
                 cmp = (a, b) => CompareTitle(a.Track, b.Track);
                 break;
         }
-        _rows.Sort(cmp);
+        if (_descending)
+            _rows.Sort((a, b) => -cmp(a, b));
+        else
+            _rows.Sort(cmp);
     }
     private static int CompareTitle(TrackInfo a, TrackInfo b)
     {
@@ -538,6 +557,29 @@ public sealed class LibraryPage : FrameLayout
     {
         if (_sort == sort) return;
         _sort = sort;
+        Refresh();
+    }
+    private void RefreshSortDirIcon()
+    {
+        _sortDirButton.SetIcon(_descending ? IconKind.SortDesc : IconKind.SortAsc);
+    }
+    private void SetDescending(bool descending)
+    {
+        if (_descending == descending) return;
+        _descending = descending;
+        RefreshSortDirIcon();
+        if (_settings != null)
+        {
+            if (_settings.RememberSortOrder)
+            {
+                _settings.LibrarySortDescending = descending;
+                try { _settings.Save(); } catch { }
+            }
+            else
+            {
+                _settings.LibrarySortDescending = false;
+            }
+        }
         Refresh();
     }
     private static bool MatchKeyword(TrackInfo t, string keyword)
@@ -809,7 +851,11 @@ public sealed class LibraryPage : FrameLayout
             BindRow(ctx, holder, position);
             holder.Position = position;
             holder.RowView.LongClick -= holder.LongClickHandler;
-            holder.LongClickHandler = (_, _) => _owner.DetailRequested?.Invoke(holder.Path);
+            holder.LongClickHandler = (_, e) =>
+            {
+                e.Handled = true;
+                _owner.TrackLongPressed?.Invoke(holder.Path);
+            };
             holder.RowView.LongClick += holder.LongClickHandler;
             holder.RowView.Click -= RowClick;
             holder.RowView.Click += RowClick;
